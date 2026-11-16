@@ -9,8 +9,16 @@ import {
   errorResponse,
 } from '@/lib/response';
 
+import {
+  NotFoundError,
+  ValidationError,
+} from '@/lib/errors';
 import * as service
   from './referral.service';
+import {
+  isReferralAction,
+  REFERRAL_ACTION_RULES,
+} from './referral.workflow';
 
 const REFERRAL_PERMISSIONS = {
   READ:
@@ -22,6 +30,27 @@ const REFERRAL_PERMISSIONS = {
   DELETE:
     'referrals.delete',
 } as const;
+
+const LIFECYCLE_FIELDS =
+  ['status', 'acceptedAt', 'completedAt'] as const;
+
+/**
+ * Status and its timestamps change only through the lifecycle actions, so that
+ * accept/complete permissions and the audit trail cannot be bypassed.
+ */
+function rejectLifecycleFields(
+  body: unknown,
+  message: string,
+  fields: readonly string[] = LIFECYCLE_FIELDS
+) {
+  if (
+    body &&
+    typeof body === 'object' &&
+    fields.some((field) => field in body)
+  ) {
+    throw new ValidationError(message);
+  }
+}
 
 type RequiredPermission =
   Parameters<
@@ -48,6 +77,23 @@ export async function createReferralHandler(
           REFERRAL_PERMISSIONS.CREATE
         )
       );
+
+    if (
+      body &&
+      typeof body === 'object' &&
+      'status' in body &&
+      (body as { status?: unknown }).status !== 'requested'
+    ) {
+      throw new ValidationError(
+        "New referrals start as 'requested'; accept or complete them through the referral actions."
+      );
+    }
+
+    rejectLifecycleFields(
+      body,
+      "New referrals start as 'requested'; accept or complete them through the referral actions.",
+      ['acceptedAt', 'completedAt']
+    );
 
     const referral =
       await service.createReferralService(
@@ -150,6 +196,11 @@ export async function updateReferralHandler(
     const body =
       await req.json();
 
+    rejectLifecycleFields(
+      body,
+      'Use POST /api/v1/referrals/{id}/actions/{accept|decline|complete|cancel} to change a referral status.'
+    );
+
     const referral =
       await service.updateReferralService(
         result.organizationId,
@@ -186,6 +237,61 @@ export async function deleteReferralHandler(
       await service.deleteReferralService(
         result.organizationId,
         referralId
+      );
+
+    return successResponse(
+      referral
+    );
+  } catch (error: unknown) {
+    return errorResponse(error);
+  }
+}
+export async function referralActionHandler(
+  req: NextRequest,
+  {
+    referralId,
+    action,
+  }: {
+    referralId: string;
+    action: string;
+  }
+) {
+  try {
+    if (!isReferralAction(action)) {
+      throw new NotFoundError(
+        `Unknown referral action '${action}'.`
+      );
+    }
+
+    const auth =
+      await requirePermission(
+        req,
+        permission(
+          REFERRAL_ACTION_RULES[action].permission
+        )
+      );
+
+    const text =
+      await req.text();
+
+    let body: unknown = {};
+    if (text.trim()) {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        throw new ValidationError(
+          'Invalid JSON request body.'
+        );
+      }
+    }
+
+    const referral =
+      await service.transitionReferralService(
+        auth.organizationId,
+        auth.userId,
+        referralId,
+        action,
+        body
       );
 
     return successResponse(

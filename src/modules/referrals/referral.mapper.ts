@@ -19,6 +19,11 @@ export interface ReferralRow {
   accepted_at: string | Date | null;
   completed_at: string | Date | null;
   notes: string | null;
+  // Present on list/search rows only.
+  patient_name?: string | null;
+  patient_mrn?: string | null;
+  from_department_name?: string | null;
+  to_department_name?: string | null;
 }
 
 function mapDateTime(
@@ -90,5 +95,14 @@ export function mapReferralRowToDomain(
 
     notes:
       row.notes,
+
+    ...(row.patient_name !== undefined || row.patient_mrn !== undefined
+      ? {
+          patientName: row.patient_name ?? null,
+          patientMrn: row.patient_mrn ?? null,
+          fromDepartmentName: row.from_department_name ?? null,
+          toDepartmentName: row.to_department_name ?? null,
+        }
+      : {}),
   };
 }

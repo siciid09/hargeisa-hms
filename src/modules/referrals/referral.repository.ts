@@ -1,6 +1,10 @@
+import type { PoolClient } from 'pg';
+
 import {
   query,
 } from '@/lib/database';
+
+import { OPEN_REFERRAL_STATUSES } from './referral.workflow';
 
 import type {
   CreateReferralDTO,
@@ -438,7 +442,13 @@ export async function searchReferrals(
     );
   }
 
-  if (options.status) {
+  if (options.status === 'open') {
+    // Work-queue view: everything still awaiting a decision or completion.
+    addCondition(
+      `r.status = ANY($INDEX::text[])`,
+      [...OPEN_REFERRAL_STATUSES]
+    );
+  } else if (options.status) {
     addCondition(
       `r.status = $INDEX`,
       options.status
@@ -466,6 +476,8 @@ export async function searchReferrals(
         OR r.notes ILIKE $${index}
         OR r.referral_type ILIKE $${index}
         OR r.to_organization_name ILIKE $${index}
+        OR p.medical_record_number ILIKE $${index}
+        OR concat_ws(' ', p.first_name, p.middle_name, p.last_name) ILIKE $${index}
       )
     `;
 
@@ -511,10 +523,18 @@ export async function searchReferrals(
           r.accepted_at,
           r.completed_at,
           r.notes,
+          p.medical_record_number AS patient_mrn,
+          NULLIF(concat_ws(' ', p.first_name, p.last_name), '') AS patient_name,
+          fd.name AS from_department_name,
+          td.name AS to_department_name,
           COUNT(*) OVER() AS total_count
         FROM hms.referrals r
         INNER JOIN hms.patients p
           ON p.id = r.patient_id
+        LEFT JOIN hms.departments fd
+          ON fd.id = r.from_department_id
+        LEFT JOIN hms.departments td
+          ON td.id = r.to_department_id
 
         ${where}
 
@@ -712,5 +732,71 @@ export async function deleteReferral(
       ]
     );
 
+  return result.rows[0] ?? null;
+}
+/**
+ * Lock one referral (scoped to the organization through its patient) for a status
+ * transition. Must run inside a transaction.
+ */
+export async function lockReferralForTransition(
+  client: PoolClient,
+  referralId: string,
+  organizationId: string
+): Promise<ReferralRow | null> {
+  const result = await client.query<ReferralRow>(
+    `
+      SELECT r.id, r.patient_id, r.encounter_id, r.service_request_id, r.referral_type,
+        r.from_department_id, r.to_department_id, r.to_organization_name,
+        r.referred_by_staff_id, r.reason, r.priority, r.status, r.referred_at,
+        r.accepted_at, r.completed_at, r.notes
+      FROM hms.referrals r
+      INNER JOIN hms.patients p ON p.id = r.patient_id
+      WHERE r.id = $1
+        AND p.organization_id = $2
+      FOR UPDATE OF r
+    `,
+    [referralId, organizationId]
+  );
+  return result.rows[0] ?? null;
+}
+
+/**
+ * Apply a planned status change. The `status = expected` guard makes a concurrent
+ * transition fail closed (0 rows) instead of overwriting another user's decision.
+ */
+export async function applyReferralTransition(
+  client: PoolClient,
+  referralId: string,
+  expectedStatus: string,
+  change: {
+    status: string;
+    acceptedAt?: string;
+    completedAt?: string;
+    notes: string | null;
+  }
+): Promise<ReferralRow | null> {
+  const result = await client.query<ReferralRow>(
+    `
+      UPDATE hms.referrals
+      SET status = $3,
+          accepted_at = COALESCE($4::timestamptz, accepted_at),
+          completed_at = COALESCE($5::timestamptz, completed_at),
+          notes = $6
+      WHERE id = $1
+        AND status = $2
+      RETURNING id, patient_id, encounter_id, service_request_id, referral_type,
+        from_department_id, to_department_id, to_organization_name,
+        referred_by_staff_id, reason, priority, status, referred_at,
+        accepted_at, completed_at, notes
+    `,
+    [
+      referralId,
+      expectedStatus,
+      change.status,
+      change.acceptedAt ?? null,
+      change.completedAt ?? null,
+      change.notes,
+    ]
+  );
   return result.rows[0] ?? null;
 }

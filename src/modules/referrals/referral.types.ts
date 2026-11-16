@@ -15,6 +15,11 @@ export interface Referral {
   acceptedAt: string | null;
   completedAt: string | null;
   notes: string | null;
+  // Present on list/search results only.
+  patientName?: string | null;
+  patientMrn?: string | null;
+  fromDepartmentName?: string | null;
+  toDepartmentName?: string | null;
 }
 
 export interface CreateReferralDTO {

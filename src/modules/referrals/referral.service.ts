@@ -1,13 +1,32 @@
+import { z } from 'zod';
+
+import { transaction } from '@/lib/database';
 import {
+  ConflictError,
   NotFoundError,
   ValidationError,
 } from '@/lib/errors';
+import { writeAuditEvent } from '@/modules/audit/audit.writer';
 
 import {
   createReferralSchema,
   updateReferralSchema,
   referralSearchSchema,
 } from './referral.validation';
+
+import {
+  appendReferralNote,
+  planReferralTransition,
+  type ReferralAction,
+} from './referral.workflow';
+
+const referralIdSchema = z.uuid();
+
+const referralActionBodySchema = z
+  .object({
+    reason: z.string().trim().max(1000).nullable().optional(),
+  })
+  .strict();
 
 import {
   mapReferralRowToDomain,
@@ -624,4 +643,73 @@ export async function getReferralScopeService(
     referralId,
     organizationId
   );
+}
+/**
+ * Move a referral through its lifecycle (accept / decline / complete / cancel).
+ * The status change and its audit entry are written in one transaction; a
+ * concurrent change by someone else is rejected with a conflict, not overwritten.
+ * Permission for the action is checked by the controller before this is called.
+ */
+export async function transitionReferralService(
+  organizationId: string,
+  authUserId: string,
+  referralId: string,
+  action: ReferralAction,
+  body: unknown,
+  now: Date = new Date()
+): Promise<Referral> {
+  const parsedId = referralIdSchema.safeParse(referralId);
+  if (!parsedId.success) {
+    throw new ValidationError('Referral id must be a valid identifier.');
+  }
+  const parsedBody = referralActionBodySchema.safeParse(body ?? {});
+  if (!parsedBody.success) {
+    throw new ValidationError(
+      parsedBody.error.issues[0]?.message ?? 'Invalid referral action data.',
+      parsedBody.error.issues
+    );
+  }
+  const reason = parsedBody.data.reason ?? null;
+
+  return transaction(async (client) => {
+    const current = await repository.lockReferralForTransition(client, referralId, organizationId);
+    if (!current) {
+      throw new NotFoundError(`Referral '${referralId}' was not found in this organization.`);
+    }
+
+    const planned = planReferralTransition(current.status, action, reason, now);
+    if (!planned.ok) {
+      if (planned.code === 'INVALID_TRANSITION') throw new ConflictError(planned.message);
+      throw new ValidationError(planned.message);
+    }
+
+    const updated = await repository.applyReferralTransition(client, referralId, current.status, {
+      status: planned.plan.to,
+      acceptedAt: planned.plan.acceptedAt,
+      completedAt: planned.plan.completedAt,
+      notes: appendReferralNote(current.notes, planned.plan.noteLine),
+    });
+    if (!updated) {
+      throw new ConflictError('This referral was changed by someone else. Reload and try again.');
+    }
+
+    await writeAuditEvent(client, {
+      organizationId,
+      authUserId,
+      action: `referral.${action}`,
+      entityType: 'referral',
+      entityId: referralId,
+      patientId: current.patient_id,
+      encounterId: current.encounter_id ?? undefined,
+      oldValues: { status: current.status },
+      newValues: {
+        status: updated.status,
+        acceptedAt: updated.accepted_at,
+        completedAt: updated.completed_at,
+      },
+      reason: reason ?? undefined,
+    });
+
+    return mapReferralRowToDomain(updated);
+  });
 }
