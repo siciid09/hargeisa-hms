@@ -72,9 +72,7 @@ migration-dry-run.txt
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-/tests/artifacts/hms-reference-2026-10-01-schema.sql
 /database/hms-reference-2026-10-01-schema.sql
-/tests/reports/hms-live-schema-capture-2026-09-30.json
 /tests/reports/hms-domain-architecture-audit.json
 /tests/reports/main-system-schema-comparison.json
 /tests/reports/hms-phase4-canonical-baseline-execution-2026-09-30.json
@@ -89,7 +87,6 @@ next-env.d.ts
 /tests/reports/hms-canonical-baseline-plan-2026-09-30.json
 /tests/reports/hms-clean-install-rbac-migration-architecture-decision-2026-10-02.json
 /tests/reports/hms-migration-runner-remote-preflight-2026-10-01.json
-/tests/reports/hms-phase3-approved-decision-record-2026-09-30.json
 /tests/reports/hms-schema-reconciliation-2026-09-30.json
 /tests/reports/icu-critical-care-legacy-data-mapping-audit-2026-10-02.json
 /tests/reports/icu-critical-care-readiness-audit-2026-10-02.json

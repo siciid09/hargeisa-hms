@@ -1,0 +1,1772 @@
+{
+    "phase":  "3",
+    "title":  "HMS Phase 3 Approved Decision Record",
+    "date":  "2026-09-30",
+    "read_only":  true,
+    "database_connected":  false,
+    "database_modified":  false,
+    "source_modified":  false,
+    "migrations_modified":  false,
+    "baseline_created":  false,
+    "baseline_executed":  false,
+    "production_adopted":  false,
+    "source_reports":  [
+                           "tests/reports/hms-canonical-baseline-plan-2026-09-30.md",
+                           "tests/reports/hms-canonical-baseline-plan-2026-09-30.json",
+                           "tests/reports/hms-migration-baseline-readiness.md",
+                           "tests/reports/hms-schema-reconciliation-2026-09-30.md",
+                           "tests/reports/hms-schema-reconciliation-2026-09-30.json",
+                           "tests/reports/emergency-triage-implementation-readiness.md",
+                           "tests/reports/emergency-triage-workflow-contract.md",
+                           "tests/reports/hms-domain-architecture-audit.md",
+                           "tests/reports/hms-domain-architecture-audit.json",
+                           "tests/reports/hms-live-schema-capture-2026-09-30.md",
+                           "tests/reports/hms-live-schema-capture-2026-09-30.json",
+                           "tests/reports/hms-canonical-baseline-execution-2026-09-30.md",
+                           "tests/reports/hms-canonical-baseline-execution-2026-09-30.json"
+                       ],
+    "current_reference":  {
+                              "project_ref":  "urcwaqwiqsoiomqovxrf",
+                              "database":  "postgres",
+                              "capture_timestamp":  "2026-09-30T15:56:27.050Z",
+                              "sha256":  "462364891f099fc736464c13f195ba51870cec650211b9d62cb4539159f348f8",
+                              "postgres_version":  "17.6",
+                              "tables":  199,
+                              "columns":  3004,
+                              "constraints":  1250,
+                              "indexes":  518,
+                              "functions":  42,
+                              "triggers":  104,
+                              "sequences":  3,
+                              "views":  1,
+                              "rls_enabled_tables":  0,
+                              "policies":  0
+                          },
+    "baseline_scope":  {
+                           "status":  "CANDIDATE_SCOPE_NOT_APPROVED",
+                           "candidate_includes":  [
+                                                      "hms schema",
+                                                      "captured HMS tables/columns/defaults/generated properties/comments",
+                                                      "constraints and indexes",
+                                                      "sequence definitions/ownership/default linkage excluding current values",
+                                                      "functions, triggers, views",
+                                                      "captured RLS state pending security approval",
+                                                      "only separately approved app grants"
+                                                  ],
+                           "candidate_excludes":  [
+                                                      "patient, clinical, financial, audit, organization, tenant and user operational rows",
+                                                      "secrets/credentials/environment configuration",
+                                                      "current sequence values",
+                                                      "Supabase auth users, storage objects, realtime state and provider operational state",
+                                                      "synthetic fixture rows",
+                                                      "backup data.sql"
+                                                  ],
+                           "approval_required":  [
+                                                     "public ownership",
+                                                     "managed schemas/extensions",
+                                                     "global roles and app grant allowlist",
+                                                     "RBAC/reference seeds and tenant assignments",
+                                                     "zero-RLS security target",
+                                                     "cutoff/adoption/ledger/recovery policy"
+                                                 ],
+                           "known_unknowns":  [
+                                                  "current public application objects",
+                                                  "current complete provider-managed state",
+                                                  "live RBAC rows at capture time",
+                                                  "data.sql row classification"
+                                              ]
+                       },
+    "migration_manifest":  {
+                               "classification":  "HISTORICAL_FORWARD_DELTA",
+                               "applied_status":  "UNVERIFIED",
+                               "summary":  {
+                                               "files":  24,
+                                               "allFilesHaveBeginAndCommit":  true,
+                                               "permanentTablesCreated":  23,
+                                               "temporaryTables":  15,
+                                               "createTableKeywordOccurrences":  38,
+                                               "alterTableKeywordOccurrences":  341,
+                                               "createIndexKeywordOccurrences":  109,
+                                               "createFunctionProcedureDeclarations":  42,
+                                               "createTriggerSourceKeywordOccurrences":  45,
+                                               "directTriggerStatementsFromPhase2":  35,
+                                               "dynamicTriggerInstancesFromPhase2":  30,
+                                               "insertIntoKeywordOccurrences":  40,
+                                               "dropObjectKeywordOccurrences":  26,
+                                               "phase2CrossCheck":  {
+                                                                        "addColumnClauses":  178,
+                                                                        "addConstraintClauses":  148,
+                                                                        "permissionCatalogInsertStatements":  9,
+                                                                        "rolePermissionInsertStatements":  16,
+                                                                        "roleInsertStatements":  3,
+                                                                        "noDropTableColumnDeleteOrTruncateFound":  true
+                                                                    },
+                                               "countMethod":  "Static local scan. Keyword counts exclude SQL comments but include routine/dynamic source text and temporary staging tables; they are not execution counts. Permanent table counts and direct/dynamic trigger classifications are cross-checked against Phase 2. HMS references are inferred from captured relations and Phase 2 create/alter lists."
+                                           },
+                               "files":  [
+                                             {
+                                                 "filename":  "20260925_pharmacy_inventory.sql",
+                                                 "sha256":  "a342e672dda83db0161f4b34de0b6e3f4d6d5a21b706a3731d8b4e9180928fe7",
+                                                 "sizeBytes":  10198,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  0,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  15,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  0,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  2,
+                                                 "dropObjectKeywordOccurrences":  1,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+                                                                          "inventory_items",
+                                                                          "inventory_locations",
+                                                                          "stock_balances",
+                                                                          "stock_transactions",
+                                                                          "stock_requisitions",
+                                                                          "stock_requisition_items"
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "inventory_items",
+                                                                             "inventory_locations",
+                                                                             "organizations",
+                                                                             "permissions",
+                                                                             "role_permissions",
+                                                                             "roles",
+                                                                             "stock_balances",
+                                                                             "stock_requisition_items",
+                                                                             "stock_requisitions",
+                                                                             "stock_transactions"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260926_laboratory_workflow.sql",
+                                                 "sha256":  "f9d71fbd9d049948866414620d71b2fc259eecceec199247d02b433b6f8ab12b",
+                                                 "sizeBytes":  17982,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  2,
+                                                 "permanentCreateTableCount":  2,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  15,
+                                                 "createIndexKeywordOccurrences":  12,
+                                                 "createFunctionProcedureDeclarations":  1,
+                                                 "createTriggerSourceKeywordOccurrences":  1,
+                                                 "directTriggerStatementsFromPhase2":  1,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  2,
+                                                 "dropObjectKeywordOccurrences":  1,
+                                                 "createdHmsTables":  [
+                                                                          "lab_order_items",
+                                                                          "lab_result_versions"
+                                                                      ],
+                                                 "alteredHmsTables":  [
+                                                                          "lab_order_items",
+                                                                          "lab_orders",
+                                                                          "specimens",
+                                                                          "lab_results"
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "lab_order_items",
+                                                                             "lab_orders",
+                                                                             "lab_result_versions",
+                                                                             "lab_results",
+                                                                             "lab_test_catalog",
+                                                                             "organizations",
+                                                                             "patients",
+                                                                             "permissions",
+                                                                             "specimens",
+                                                                             "staff"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260927_laboratory_rbac_assignments.sql",
+                                                 "sha256":  "18c0576c36d6e646a85f3da04586f8be6e51447a72ce2b4ecc59bcb64a48974f",
+                                                 "sizeBytes":  7770,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  0,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  0,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  0,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  2,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "organizations",
+                                                                             "permissions",
+                                                                             "role_permissions",
+                                                                             "roles"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260928_nursing_rbac_assignments.sql",
+                                                 "sha256":  "8af5a8631c39da228d92f6ed9b05836c0fa078766ce3111b7bd01e64c54c427c",
+                                                 "sizeBytes":  14553,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  2,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  2,
+                                                 "alterTableKeywordOccurrences":  0,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  0,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  4,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "organizations",
+                                                                             "permissions",
+                                                                             "role_permissions",
+                                                                             "roles",
+                                                                             "user_roles"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260928_nursing_rbac_catalog.sql",
+                                                 "sha256":  "c54ff286438cfff9d7e5ca7d2b258d98135559fa22e46a0d831b9dc894b88c43",
+                                                 "sizeBytes":  4365,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  0,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  0,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  0,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  1,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "permissions"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260928_nursing_workflow.sql",
+                                                 "sha256":  "19ed69d27918a66c1dc788272ba66c2ad954151a69c292cb661a4249b429a63b",
+                                                 "sizeBytes":  31533,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  11,
+                                                 "permanentCreateTableCount":  11,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  25,
+                                                 "createIndexKeywordOccurrences":  12,
+                                                 "createFunctionProcedureDeclarations":  5,
+                                                 "createTriggerSourceKeywordOccurrences":  5,
+                                                 "directTriggerStatementsFromPhase2":  2,
+                                                 "dynamicTriggerInstancesFromPhase2":  23,
+                                                 "insertIntoKeywordOccurrences":  0,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+                                                                          "nursing_assessment_revisions",
+                                                                          "nursing_task_events",
+                                                                          "nursing_observation_revisions",
+                                                                          "care_plan_revisions",
+                                                                          "care_plan_goal_revisions",
+                                                                          "care_plan_interventions",
+                                                                          "medication_administration_revisions",
+                                                                          "nursing_fluid_entries",
+                                                                          "nursing_fluid_entry_revisions",
+                                                                          "nursing_wound_records",
+                                                                          "nursing_wound_revisions"
+                                                                      ],
+                                                 "alteredHmsTables":  [
+                                                                          "nursing_assessments",
+                                                                          "nursing_tasks",
+                                                                          "care_plans",
+                                                                          "care_plan_goals",
+                                                                          "clinical_handovers",
+                                                                          "medication_administrations"
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "admissions",
+                                                                             "app_users",
+                                                                             "bed_assignments",
+                                                                             "care_plan_goal_revisions",
+                                                                             "care_plan_goals",
+                                                                             "care_plan_interventions",
+                                                                             "care_plan_revisions",
+                                                                             "care_plans",
+                                                                             "clinical_handovers",
+                                                                             "encounters",
+                                                                             "facilities",
+                                                                             "medication_administration_revisions",
+                                                                             "medication_administrations",
+                                                                             "medication_requests",
+                                                                             "medications",
+                                                                             "nursing_assessment_revisions",
+                                                                             "nursing_assessments",
+                                                                             "nursing_fluid_entries",
+                                                                             "nursing_fluid_entry_revisions",
+                                                                             "nursing_observation_revisions",
+                                                                             "nursing_task_events",
+                                                                             "nursing_tasks",
+                                                                             "nursing_wound_records",
+                                                                             "nursing_wound_revisions",
+                                                                             "observations",
+                                                                             "organizations",
+                                                                             "patients",
+                                                                             "service_requests",
+                                                                             "staff"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260928_radiology_admin_rbac.sql",
+                                                 "sha256":  "d349dc966584cf45d83c1f8b90b608991c0ce087130d10ce07674b2d3bc9eb15",
+                                                 "sizeBytes":  3604,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  0,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  0,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  0,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  1,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "organizations",
+                                                                             "permissions",
+                                                                             "role_permissions",
+                                                                             "roles"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260928_radiology_workflow.sql",
+                                                 "sha256":  "85889a730ce9ba4ae6983dce2ead0ff044bb59ae7e71b952825169ff010b7ad7",
+                                                 "sizeBytes":  36518,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  2,
+                                                 "permanentCreateTableCount":  2,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  20,
+                                                 "createIndexKeywordOccurrences":  8,
+                                                 "createFunctionProcedureDeclarations":  5,
+                                                 "createTriggerSourceKeywordOccurrences":  7,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  7,
+                                                 "insertIntoKeywordOccurrences":  1,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+                                                                          "imaging_report_versions",
+                                                                          "imaging_critical_events"
+                                                                      ],
+                                                 "alteredHmsTables":  [
+                                                                          "imaging_orders",
+                                                                          "imaging_studies",
+                                                                          "imaging_reports"
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "app_users",
+                                                                             "encounters",
+                                                                             "facilities",
+                                                                             "imaging_critical_events",
+                                                                             "imaging_orders",
+                                                                             "imaging_report_versions",
+                                                                             "imaging_reports",
+                                                                             "imaging_studies",
+                                                                             "organizations",
+                                                                             "patients",
+                                                                             "permissions",
+                                                                             "service_requests",
+                                                                             "staff"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_billing_invoice_refund_workflow.sql",
+                                                 "sha256":  "6f176c4de2fe48a81738354a24e57cfd041db63bd203ce23b3ca25bd30d23675",
+                                                 "sizeBytes":  3172,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  0,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  0,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  1,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  0,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "invoices",
+                                                                             "organizations"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_billing_invoice_updated_at.sql",
+                                                 "sha256":  "d26c718cdefbc82d5022f75c35cddb83e7e5de4fbc09b28606a7423dbb768382",
+                                                 "sizeBytes":  784,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  0,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  1,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  0,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  0,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+                                                                          "invoices"
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "invoices",
+                                                                             "organizations"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_billing_rbac.sql",
+                                                 "sha256":  "963fadc26e03dbe15dedfb8f23b7213aef80ea2b98d4bc3fc6c79546512309d8",
+                                                 "sizeBytes":  13095,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  4,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  4,
+                                                 "alterTableKeywordOccurrences":  0,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  0,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  8,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "organizations",
+                                                                             "permissions",
+                                                                             "role_permissions",
+                                                                             "roles",
+                                                                             "user_roles"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_billing_refund_allocation.sql",
+                                                 "sha256":  "814e69adb84317c45a85ae4ba8692d7083e5e6bb5f2c2bbb5d72db638ce16ee8",
+                                                 "sizeBytes":  1280,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  0,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  3,
+                                                 "createIndexKeywordOccurrences":  1,
+                                                 "createFunctionProcedureDeclarations":  0,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  0,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+                                                                          "refunds"
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "invoices",
+                                                                             "organizations",
+                                                                             "refunds"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_billing_workflow.sql",
+                                                 "sha256":  "74777de10eaef623286e5103b7daa4c79979183bb2fe3355fe49527072f81107",
+                                                 "sizeBytes":  50674,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  2,
+                                                 "permanentCreateTableCount":  2,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  140,
+                                                 "createIndexKeywordOccurrences":  26,
+                                                 "createFunctionProcedureDeclarations":  11,
+                                                 "createTriggerSourceKeywordOccurrences":  11,
+                                                 "directTriggerStatementsFromPhase2":  11,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  0,
+                                                 "dropObjectKeywordOccurrences":  11,
+                                                 "createdHmsTables":  [
+                                                                          "billing_number_sequences",
+                                                                          "billing_discounts"
+                                                                      ],
+                                                 "alteredHmsTables":  [
+                                                                          "price_lists",
+                                                                          "price_list_items",
+                                                                          "patient_accounts",
+                                                                          "encounter_charges",
+                                                                          "invoices",
+                                                                          "invoice_items",
+                                                                          "payments",
+                                                                          "payment_allocations",
+                                                                          "refunds",
+                                                                          "charge_catalog",
+                                                                          "claims",
+                                                                          "expenses",
+                                                                          "billing_discounts"
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "admissions",
+                                                                             "app_users",
+                                                                             "billing_discounts",
+                                                                             "billing_number_sequences",
+                                                                             "charge_catalog",
+                                                                             "claims",
+                                                                             "encounter_charges",
+                                                                             "expenses",
+                                                                             "facilities",
+                                                                             "invoice_items",
+                                                                             "invoices",
+                                                                             "organizations",
+                                                                             "patient_accounts",
+                                                                             "patient_coverages",
+                                                                             "patients",
+                                                                             "payers",
+                                                                             "payment_allocations",
+                                                                             "payments",
+                                                                             "price_list_items",
+                                                                             "price_lists",
+                                                                             "refunds",
+                                                                             "staff"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_expenses_created_at_fix.sql",
+                                                 "sha256":  "4faa92f225ee1ee2b9b3860c71ff46a0533c8dcaff2312de14e0c1ebcea71e9a",
+                                                 "sizeBytes":  1217,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  0,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  1,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  0,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  0,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+                                                                          "expenses"
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "expenses",
+                                                                             "organizations"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_expenses_rbac.sql",
+                                                 "sha256":  "d8dd8a4fd7fe39abd79d8c581f479dd78ff03fa36a033629bf1b3481b2fce47a",
+                                                 "sizeBytes":  9463,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  4,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  4,
+                                                 "alterTableKeywordOccurrences":  0,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  0,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  6,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "organizations",
+                                                                             "permissions",
+                                                                             "role_permissions",
+                                                                             "roles",
+                                                                             "user_roles"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_expenses_workflow.sql",
+                                                 "sha256":  "bc4ef6a93fe38392d58eb9d8f2cfeca0ea6ddfd0ca0c5a6a501dd785e5ce26f1",
+                                                 "sizeBytes":  18231,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  2,
+                                                 "permanentCreateTableCount":  2,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  32,
+                                                 "createIndexKeywordOccurrences":  11,
+                                                 "createFunctionProcedureDeclarations":  2,
+                                                 "createTriggerSourceKeywordOccurrences":  2,
+                                                 "directTriggerStatementsFromPhase2":  2,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  0,
+                                                 "dropObjectKeywordOccurrences":  2,
+                                                 "createdHmsTables":  [
+                                                                          "expense_number_sequences",
+                                                                          "expense_events"
+                                                                      ],
+                                                 "alteredHmsTables":  [
+                                                                          "expenses"
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "app_users",
+                                                                             "departments",
+                                                                             "expense_events",
+                                                                             "expense_number_sequences",
+                                                                             "expenses",
+                                                                             "facilities",
+                                                                             "organizations",
+                                                                             "suppliers"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_insurance_guards.sql",
+                                                 "sha256":  "fe0bab84320a8c1c13893025c60a646b64a3e3b614628cdf91b1cf3d5ff18e26",
+                                                 "sizeBytes":  13862,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  0,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  0,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  6,
+                                                 "createTriggerSourceKeywordOccurrences":  5,
+                                                 "directTriggerStatementsFromPhase2":  5,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  0,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "app_users",
+                                                                             "claims",
+                                                                             "insurance_claim_items",
+                                                                             "insurance_eligibility_checks",
+                                                                             "patient_coverages",
+                                                                             "payers",
+                                                                             "staff"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_insurance_rbac.sql",
+                                                 "sha256":  "888016d8208bdbc140f77ebd2080b2caa53a0746c98fa5ec4394ec3ff91e562b",
+                                                 "sizeBytes":  10732,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  5,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  5,
+                                                 "alterTableKeywordOccurrences":  0,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  0,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  5,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "organizations",
+                                                                             "permissions",
+                                                                             "role_permissions",
+                                                                             "roles",
+                                                                             "user_roles"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_insurance_workflow.sql",
+                                                 "sha256":  "342484ef61195474ac75e5b46c31b6dc7c0f4151e463121d6a6e59ca90617d36",
+                                                 "sizeBytes":  17748,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  3,
+                                                 "permanentCreateTableCount":  3,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  20,
+                                                 "createIndexKeywordOccurrences":  20,
+                                                 "createFunctionProcedureDeclarations":  0,
+                                                 "createTriggerSourceKeywordOccurrences":  3,
+                                                 "directTriggerStatementsFromPhase2":  3,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  0,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+                                                                          "insurance_number_sequences",
+                                                                          "insurance_eligibility_checks",
+                                                                          "insurance_claim_items"
+                                                                      ],
+                                                 "alteredHmsTables":  [
+                                                                          "payers",
+                                                                          "patient_coverages",
+                                                                          "claims"
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "app_users",
+                                                                             "claims",
+                                                                             "encounter_charges",
+                                                                             "insurance_claim_items",
+                                                                             "insurance_eligibility_checks",
+                                                                             "insurance_number_sequences",
+                                                                             "invoice_items",
+                                                                             "invoices",
+                                                                             "organizations",
+                                                                             "patient_coverages",
+                                                                             "patients",
+                                                                             "payers"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_procurement_rbac.sql",
+                                                 "sha256":  "2e0021569c74e0901c6af4094da464ac7728f2b958b8a0d09f2bccafede1af2a",
+                                                 "sizeBytes":  9935,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  0,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  0,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  0,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  3,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "organizations",
+                                                                             "permissions",
+                                                                             "role_permissions",
+                                                                             "roles",
+                                                                             "user_roles"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_procurement_workflow.sql",
+                                                 "sha256":  "b83b2738505c72b20d9ab4e48b856ff2bb4d130c3d08d5d7a1c4605e2be56ef1",
+                                                 "sizeBytes":  37236,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  1,
+                                                 "permanentCreateTableCount":  1,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  56,
+                                                 "createIndexKeywordOccurrences":  15,
+                                                 "createFunctionProcedureDeclarations":  7,
+                                                 "createTriggerSourceKeywordOccurrences":  7,
+                                                 "directTriggerStatementsFromPhase2":  7,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  1,
+                                                 "dropObjectKeywordOccurrences":  7,
+                                                 "createdHmsTables":  [
+                                                                          "procurement_document_counters"
+                                                                      ],
+                                                 "alteredHmsTables":  [
+                                                                          "purchase_orders",
+                                                                          "purchase_order_items",
+                                                                          "goods_receipts",
+                                                                          "goods_receipt_items"
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "app_users",
+                                                                             "departments",
+                                                                             "facilities",
+                                                                             "goods_receipt_items",
+                                                                             "goods_receipts",
+                                                                             "inventory_batches",
+                                                                             "inventory_items",
+                                                                             "inventory_locations",
+                                                                             "organizations",
+                                                                             "procurement_document_counters",
+                                                                             "purchase_order_items",
+                                                                             "purchase_orders",
+                                                                             "stock_balances",
+                                                                             "stock_transactions",
+                                                                             "suppliers"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_suppliers_goods_receipt_scope_fix.sql",
+                                                 "sha256":  "e688f980660e5ac62d5ad07af7168d70906d0cb701823a0bd4d8e5742f11b68e",
+                                                 "sizeBytes":  2733,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  0,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  0,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  1,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  0,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "facilities",
+                                                                             "goods_receipts",
+                                                                             "inventory_locations",
+                                                                             "organizations",
+                                                                             "purchase_orders",
+                                                                             "suppliers"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_suppliers_rbac.sql",
+                                                 "sha256":  "b73bbc8224a4dc867ceaa16501cd891cd88f8f2749b2cb30d868616e13dc2a6a",
+                                                 "sizeBytes":  8172,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  0,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  0,
+                                                 "createIndexKeywordOccurrences":  0,
+                                                 "createFunctionProcedureDeclarations":  0,
+                                                 "createTriggerSourceKeywordOccurrences":  0,
+                                                 "directTriggerStatementsFromPhase2":  0,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  4,
+                                                 "dropObjectKeywordOccurrences":  0,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "organizations",
+                                                                             "permissions",
+                                                                             "role_permissions",
+                                                                             "roles",
+                                                                             "suppliers",
+                                                                             "user_roles"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             },
+                                             {
+                                                 "filename":  "20260929_suppliers_workflow.sql",
+                                                 "sha256":  "0e421259cd801003641326ad0769d2b8817d18ceaf2fac648d50e01e254f8f3b",
+                                                 "sizeBytes":  11491,
+                                                 "classification":  "HISTORICAL_FORWARD_DELTA",
+                                                 "beginPresent":  true,
+                                                 "commitPresent":  true,
+                                                 "createTableKeywordOccurrences":  0,
+                                                 "permanentCreateTableCount":  0,
+                                                 "temporaryCreateTableKeywordOccurrences":  0,
+                                                 "alterTableKeywordOccurrences":  13,
+                                                 "createIndexKeywordOccurrences":  4,
+                                                 "createFunctionProcedureDeclarations":  3,
+                                                 "createTriggerSourceKeywordOccurrences":  4,
+                                                 "directTriggerStatementsFromPhase2":  4,
+                                                 "dynamicTriggerInstancesFromPhase2":  0,
+                                                 "insertIntoKeywordOccurrences":  0,
+                                                 "dropObjectKeywordOccurrences":  4,
+                                                 "createdHmsTables":  [
+
+                                                                      ],
+                                                 "alteredHmsTables":  [
+                                                                          "suppliers",
+                                                                          "purchase_orders"
+                                                                      ],
+                                                 "referencedHmsTables":  [
+                                                                             "app_users",
+                                                                             "expenses",
+                                                                             "facilities",
+                                                                             "goods_receipts",
+                                                                             "inventory_batches",
+                                                                             "inventory_items",
+                                                                             "inventory_locations",
+                                                                             "organizations",
+                                                                             "purchase_orders",
+                                                                             "suppliers"
+                                                                         ],
+                                                 "migrationHashPreviouslyRecorded":  false
+                                             }
+                                         ]
+                           },
+    "emergency_triage":  {
+                             "tables":  [
+                                            "hms.emergency_events",
+                                            "hms.triage_assessments"
+                                        ],
+                             "present_live_and_backup":  true,
+                             "structurally_matched_live_backup":  true,
+                             "created_or_altered_by_24_migrations":  false,
+                             "pre_backup_origin":  "UNKNOWN",
+                             "workflow_redesign_approved":  false,
+                             "standardization":  "Represent existing definitions once and unchanged in a future approved HMS baseline; no separate invented historical migration.",
+                             "modified_this_phase":  false
+                         },
+    "fingerprint":  {
+                        "status":  "PROPOSED_STANDARD_NOT_APPROVED_OR_IMPLEMENTED",
+                        "version":  "hms-schema-fingerprint/v1",
+                        "serialization":  "UTF-8 canonical JSON; stable keys; arrays sorted by qualified object identity; normalized catalog-deparsed definitions",
+                        "hash":  "SHA-256",
+                        "includes":  [
+                                         "tables",
+                                         "columns",
+                                         "types",
+                                         "defaults",
+                                         "identity/generated properties",
+                                         "constraints",
+                                         "indexes",
+                                         "sequence definitions and ownership",
+                                         "routines",
+                                         "triggers",
+                                         "views",
+                                         "RLS state and policies"
+                                     ],
+                        "excludes":  [
+                                         "OIDs",
+                                         "timestamps",
+                                         "current sequence values",
+                                         "environment owners without approved mapping",
+                                         "operational rows",
+                                         "secrets",
+                                         "ledger rows"
+                                     ],
+                        "actual_database_fingerprint_generated":  false
+                    },
+    "public_and_managed_objects":  {
+                                       "public":  {
+                                                      "captured_current_schema":  "public",
+                                                      "public_object_inventory_captured":  false,
+                                                      "backup_explicit_public_schema":  false,
+                                                      "absence_established":  false,
+                                                      "ownership":  "PENDING",
+                                                      "proposed_owner":  "Unresolved; enumerate/approve any application-owned public objects before scope is set",
+                                                      "approval_required":  true
+                                                  },
+                                       "managed_schemas":  {
+                                                               "historical_dump":  [
+                                                                                       "auth",
+                                                                                       "storage",
+                                                                                       "realtime",
+                                                                                       "extensions",
+                                                                                       "graphql",
+                                                                                       "graphql_public",
+                                                                                       "pgbouncer",
+                                                                                       "vault"
+                                                                                   ],
+                                                               "current_full_state":  "UNKNOWN",
+                                                               "proposed_owner":  "Supabase/platform",
+                                                               "approval_required":  true
+                                                           },
+                                       "extensions":  [
+                                                          {
+                                                              "name":  "pg_stat_statements",
+                                                              "version":  "1.11",
+                                                              "ownership":  "PENDING",
+                                                              "proposed_owner":  "Supabase/platform prerequisite (proposal)",
+                                                              "approval_required":  true
+                                                          },
+                                                          {
+                                                              "name":  "pgcrypto",
+                                                              "version":  "1.3",
+                                                              "ownership":  "PENDING",
+                                                              "proposed_owner":  "Supabase/platform prerequisite (proposal)",
+                                                              "approval_required":  true
+                                                          },
+                                                          {
+                                                              "name":  "plpgsql",
+                                                              "version":  "1.0",
+                                                              "ownership":  "PENDING",
+                                                              "proposed_owner":  "Supabase/platform prerequisite (proposal)",
+                                                              "approval_required":  true
+                                                          },
+                                                          {
+                                                              "name":  "supabase_vault",
+                                                              "version":  "0.3.1",
+                                                              "ownership":  "PENDING",
+                                                              "proposed_owner":  "Supabase/platform prerequisite (proposal)",
+                                                              "approval_required":  true
+                                                          },
+                                                          {
+                                                              "name":  "uuid-ossp",
+                                                              "version":  "1.1",
+                                                              "ownership":  "PENDING",
+                                                              "proposed_owner":  "Supabase/platform prerequisite (proposal)",
+                                                              "approval_required":  true
+                                                          }
+                                                      ],
+                                       "schema_ownership_review":  [
+                                                                       {
+                                                                           "object":  "public",
+                                                                           "type":  "schema",
+                                                                           "evidence":  "Phase 1 records current_schema=public but contains no public-object inventory; the historical backup has no explicit public schema entry, which does not prove absence.",
+                                                                           "current_known_state":  "UNKNOWN_OBJECTS",
+                                                                           "proposed_owner":  "Unresolved pending inventory and named scope decision",
+                                                                           "approval_required":  true
+                                                                       },
+                                                                       {
+                                                                           "object":  "auth",
+                                                                           "type":  "schema",
+                                                                           "evidence":  "Present in historical backup; current complete provider state was not captured.",
+                                                                           "current_known_state":  "CURRENT_FULL_STATE_UNKNOWN",
+                                                                           "proposed_owner":  "Supabase/platform (proposal)",
+                                                                           "approval_required":  true
+                                                                       },
+                                                                       {
+                                                                           "object":  "storage",
+                                                                           "type":  "schema",
+                                                                           "evidence":  "Present in historical backup; current complete provider state was not captured.",
+                                                                           "current_known_state":  "CURRENT_FULL_STATE_UNKNOWN",
+                                                                           "proposed_owner":  "Supabase/platform (proposal)",
+                                                                           "approval_required":  true
+                                                                       },
+                                                                       {
+                                                                           "object":  "realtime",
+                                                                           "type":  "schema",
+                                                                           "evidence":  "Present in historical backup; current complete provider state was not captured.",
+                                                                           "current_known_state":  "CURRENT_FULL_STATE_UNKNOWN",
+                                                                           "proposed_owner":  "Supabase/platform (proposal)",
+                                                                           "approval_required":  true
+                                                                       },
+                                                                       {
+                                                                           "object":  "supabase_vault",
+                                                                           "type":  "extension",
+                                                                           "evidence":  "Phase 1/3 records extension version 0.3.1; the historical dump also includes a vault schema.",
+                                                                           "current_known_state":  "VERSION_CAPTURED_0.3.1",
+                                                                           "proposed_owner":  "Supabase/platform prerequisite (proposal)",
+                                                                           "approval_required":  true
+                                                                       },
+                                                                       {
+                                                                           "object":  "pg_stat_statements",
+                                                                           "type":  "extension",
+                                                                           "evidence":  "Phase 1/3 records version 1.11.",
+                                                                           "current_known_state":  "VERSION_CAPTURED_1.11",
+                                                                           "proposed_owner":  "Supabase/platform prerequisite (proposal)",
+                                                                           "approval_required":  true
+                                                                       },
+                                                                       {
+                                                                           "object":  "pgcrypto",
+                                                                           "type":  "extension",
+                                                                           "evidence":  "Phase 1/3 records version 1.3.",
+                                                                           "current_known_state":  "VERSION_CAPTURED_1.3",
+                                                                           "proposed_owner":  "Supabase/platform prerequisite (proposal)",
+                                                                           "approval_required":  true
+                                                                       },
+                                                                       {
+                                                                           "object":  "plpgsql",
+                                                                           "type":  "extension",
+                                                                           "evidence":  "Phase 1/3 records version 1.0.",
+                                                                           "current_known_state":  "VERSION_CAPTURED_1.0",
+                                                                           "proposed_owner":  "Supabase/platform prerequisite (proposal)",
+                                                                           "approval_required":  true
+                                                                       },
+                                                                       {
+                                                                           "object":  "uuid-ossp",
+                                                                           "type":  "extension",
+                                                                           "evidence":  "Phase 1/3 records version 1.1.",
+                                                                           "current_known_state":  "VERSION_CAPTURED_1.1",
+                                                                           "proposed_owner":  "Supabase/platform prerequisite (proposal)",
+                                                                           "approval_required":  true
+                                                                       }
+                                                                   ]
+                                   },
+    "adoption":  {
+                     "fresh_environment":  "approved baseline then approved post-cutoff migrations and separately approved seeds",
+                     "existing_environment":  "read-only identity/schema/seed compatibility checks then explicit approved adoption marker and future migrations",
+                     "historical_files_marked_applied":  false,
+                     "approval_required":  true,
+                     "status":  "POLICY_APPROVED_NOT_EXECUTED",
+                     "ledger_location":  "HMS-owned migration ledger table",
+                     "ledger_design_review_required":  true,
+                     "ledger_created":  false,
+                     "production_adopted":  false,
+                     "approval_authority":  "Mubarik / project owner"
+                 },
+    "disposable_environment":  {
+                                   "required":  true,
+                                   "old_candidate_authorized":  false,
+                                   "current_target_verified":  false,
+                                   "connection_variable_configured":  false,
+                                   "requirements":  [
+                                                        "separate environment",
+                                                        "identity verified before reset/use",
+                                                        "empty or disposable without production data",
+                                                        "compatible PostgreSQL version",
+                                                        "strict TLS/CA verification",
+                                                        "approved hms-only reset",
+                                                        "dedicated connection variable",
+                                                        "independent verification"
+                                                    ]
+                               },
+    "rollback":  {
+                     "status":  "PROPOSED_NOT_APPROVED",
+                     "proposal":  "Forward/compensating changes by default; immutable baseline; explicit approval for destructive changes; verified snapshot/PITR recovery to separate target where available.",
+                     "replay_or_restore_proven":  false,
+                     "approval_required":  true
+                 },
+    "safety":  {
+                   "navigation_ui_changes":  0,
+                   "created_files":  [
+                                         "tests/reports/hms-phase3-approved-decision-record-2026-09-30.md",
+                                         "tests/reports/hms-phase3-approved-decision-record-2026-09-30.json"
+                                     ],
+                   "database_connections":  0,
+                   "sql_executions":  0,
+                   "database_writes":  0,
+                   "migrations_executed":  0,
+                   "baseline_created":  false,
+                   "baseline_replayed":  false,
+                   "source_changes":  0,
+                   "migration_changes":  0,
+                   "emergency_triage_changes":  0,
+                   "ui_changes":  0,
+                   "navigation_changes":  0
+               },
+    "status":  "APPROVED_FOR_PHASE_4_GATE",
+    "phase4_allowed":  true,
+    "approval_authority":  "Mubarik / project owner",
+    "approval_recorded_date":  "2026-10-01",
+    "decision_register":  [
+                              {
+                                  "id":  "D1",
+                                  "name":  "Canonical application schema boundary",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "Phase 1 inventories hms but not public objects; Phase 3 lists public ownership pending; the historical backup spans nine schemas."
+                                               ],
+                                  "already_established":  "The live object inventory is HMS-scoped; required public app objects are unknown.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Candidate hms only; exclude public unless current inventory identifies named app objects and the scope is approved.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "Required public objects could be omitted, or provider/application objects replayed under wrong ownership.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Approved as stated in the human approval checkpoint."
+                              },
+                              {
+                                  "id":  "D2",
+                                  "name":  "Which Supabase schemas remain managed",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "Historical dump includes auth, storage, realtime, extensions, graphql, graphql_public, pgbouncer, vault, and hms; current provider state is unknown."
+                                               ],
+                                  "already_established":  "The historical dump is not an approved replay boundary.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Candidate: provider/platform provisions managed schemas and state; baseline hms only.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "Replayed managed DDL could conflict with Supabase or omit prerequisites.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Approved as stated in the human approval checkpoint."
+                              },
+                              {
+                                  "id":  "D3",
+                                  "name":  "Who provisions extensions",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "Five versions were captured: pg_stat_statements 1.11, pgcrypto 1.3, plpgsql 1.0, supabase_vault 0.3.1, uuid-ossp 1.1; ownership is undecided."
+                                               ],
+                                  "already_established":  "Versions are known; provisioning owner is not.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Candidate: platform provisions prerequisites; no blind CREATE EXTENSION in the baseline.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "Unauthorized privilege, provider conflict, or unavailable extension could block replay.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Approved as stated in the human approval checkpoint."
+                              },
+                              {
+                                  "id":  "D4",
+                                  "name":  "How PostgreSQL roles and grants are handled",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "Live capture has 13,500 privilege rows; backup has 328 whole-project GRANT statements; Phase 3 requires a logical app grant allowlist and excludes global roles/passwords."
+                                               ],
+                                  "already_established":  "Exact application grant set is not established.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Candidate: platform owns global roles; use a separate approved logical app-grant allowlist; never replay production role/password dumps.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "Over-granting, lockout, privilege escalation, or environment-specific owner errors.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Approved as stated in the human approval checkpoint."
+                              },
+                              {
+                                  "id":  "D5",
+                                  "name":  "Which HMS RBAC rows are deterministic seeds",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "Migrations insert permission/role rows; live capture is schema-only and Phase 3 says RBAC row contents were not captured."
+                                               ],
+                                  "already_established":  "RBAC schema exists; canonical seed contents are unknown.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Candidate: separately version only explicitly approved deterministic permission catalogs/global templates.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "Fresh deployments could gain unintended privileges or authorization mismatches.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Approved as stated in the human approval checkpoint."
+                              },
+                              {
+                                  "id":  "D6",
+                                  "name":  "Are organization role assignments seeded",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "Phase 3 treats user_roles and tenant role assignments as environment-specific and outside the baseline; live rows were not captured."
+                                               ],
+                                  "already_established":  "Production assignments must not be copied as production data.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Candidate: no production tenant assignments; synthetic test assignments only unless separately approved.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "Unintended or cross-tenant user access.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Approved as stated in the human approval checkpoint."
+                              },
+                              {
+                                  "id":  "D7",
+                                  "name":  "Is disabled HMS RLS the approved target",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "Capture has 0 RLS tables/policies. Domain audit notes application-layer scope and a stated architecture decision not to add RLS; Phase 3 still marks D7 pending without formal security approval."
+                                               ],
+                                  "already_established":  "Current state/context is known, but canonical security approval is not established.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Do not change RLS or invent policies; preserve state in a future baseline only after explicit security-owner approval.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "An unreviewed tenant-security posture could be formalized or policies could break access.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Approved as stated in the human approval checkpoint."
+                              },
+                              {
+                                  "id":  "D8",
+                                  "name":  "Which baseline cutoff is authoritative",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "The 2026-09-30T15:56:27.050Z capture/hash are fixed evidence; Phase 3 says later state is unknown and cutoff remains pending."
+                                               ],
+                                  "already_established":  "Capture time/hash are known; their adoption as cutoff is not.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Candidate: use this capture or obtain a newer approved capture before selecting a later cutoff.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "Omitted/duplicated objects or incorrect migration boundary.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Approved as stated in the human approval checkpoint."
+                              },
+                              {
+                                  "id":  "D9",
+                                  "name":  "How the 24 historical migrations are treated",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "They are deltas, not bootstrap; 23 permanent tables occur in live but not the old backup. No runner, ledger, Git/deployment history, or applied status is verified. Phase 3 calls preserve/adopt a recommendation."
+                                               ],
+                                  "already_established":  "Do not treat the files as an empty-database bootstrap; individual applied status is unknown.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Candidate: preserve exact bytes as historical forward deltas; no blind replay or applied marking by schema appearance; separately approve adoption boundary.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "Historical effects could run twice or be falsely recorded as applied.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Approved as stated in the human approval checkpoint."
+                              },
+                              {
+                                  "id":  "D10",
+                                  "name":  "Where the migration/adoption ledger is stored",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "No runner/ledger exists; Phase 3 leaves HMS-owned versus external storage undecided."
+                                               ],
+                                  "already_established":  "No ledger has been implemented; ownership is unknown.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Choose HMS-owned or external ledger only after ownership/privilege decisions.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "Migration state could be unavailable or controlled by the wrong principal.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "HMS-owned migration ledger table",
+                                  "selected_option":  "HMS-owned migration ledger table",
+                                  "implementation_note":  "Design review required before implementation; no ledger created now."
+                              },
+                              {
+                                  "id":  "D11",
+                                  "name":  "What version/checksum policy is used",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "No runner/policy exists. Phase 3 proposes monotonic versions, deterministic order, SHA-256 exact bytes, and checksum mismatch blocking."
+                                               ],
+                                  "already_established":  "These are proposals, not approved policy.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Candidate: monotonic versions and SHA-256 over exact committed bytes with deterministic ordering and immutable applied checksums.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "Ordering conflicts or undetected file changes could diverge deployments.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Approved as stated in the human approval checkpoint."
+                              },
+                              {
+                                  "id":  "D12",
+                                  "name":  "Which disposable replay environment is authorized",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "Phase 4 found no TEST_DATABASE_URL. Older harnesses use a partial fixture and do not authorize full-schema reset; the user says not to treat the old candidate as approved."
+                                               ],
+                                  "already_established":  "A new separate target must be selected and verified; none is approved now.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Candidate: new isolated PostgreSQL/Supabase target with dedicated variable, strict CA, safe reset, and non-production/empty-data assurance.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "Reset could destroy production or operational data.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Approved as stated in the human approval checkpoint."
+                              },
+                              {
+                                  "id":  "D13",
+                                  "name":  "What production verification gate is required",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "Phase 1 recorded strict TLS, identity verification, BEGIN READ ONLY and schema capture; Phase 3 read-only/DBA/combined options remain pending."
+                                               ],
+                                  "already_established":  "Prior capture succeeded; future production gate is undecided.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Candidate: strict-TLS identity, read-only schema/seed fingerprint, and independent database/platform review before adoption.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "Production adoption without adequate independent review.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Approved as stated in the human approval checkpoint."
+                              },
+                              {
+                                  "id":  "D14",
+                                  "name":  "How Emergency/Triage are represented",
+                                  "classification":  "B",
+                                  "current_status":  "STANDARDIZED",
+                                  "status":  "STANDARDIZED",
+                                  "evidence":  [
+                                                   "Both tables exist live and in backup; compared column properties/constraints match; none of the 24 migrations creates/alters them. Provenance unknown; workflow redesign not approved."
+                                               ],
+                                  "already_established":  "They are existing HMS structures; this phase adds no workflow schema.",
+                                  "standardization_possible":  true,
+                                  "proposed_value":  "If HMS baseline is separately approved, represent existing definitions once and unchanged; no separate invented historical migration.",
+                                  "human_approval_required":  false,
+                                  "risk_if_guessed":  "Treating this as permission for workflow changes would change clinical behavior and fabricate history."
+                              },
+                              {
+                                  "id":  "D15",
+                                  "name":  "What data may be seeded",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "Backup data.sql has 214 COPY sections with uninspected row contents; Phase 3 excludes operational data but leaves seed policy pending."
+                                               ],
+                                  "already_established":  "Operational rows are excluded; non-sensitive deterministic seeds remain undecided.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Candidate: no operational data; only separately reviewed/approved non-sensitive reference seeds; never restore data.sql.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "Sensitive or production data could enter source control or a disposable environment.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Approved as stated in the human approval checkpoint."
+                              },
+                              {
+                                  "id":  "D16",
+                                  "name":  "What rollback/recovery standard applies",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "Phase 3 proposes transaction rollback, forward repair, separate restore/PITR; no recovery procedure has been proven."
+                                               ],
+                                  "already_established":  "Proposal exists; rollback policy is unapproved/unrehearsed.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Candidate: immutable baseline; forward/compensating change by default; explicit approval for destructive changes; verified separate-target snapshot/PITR recovery.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "Unsafe rollback could cause irreversible clinical-data loss.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Approved as stated in the human approval checkpoint."
+                              },
+                              {
+                                  "id":  "D17",
+                                  "name":  "Who approves baseline and adoption",
+                                  "classification":  "C",
+                                  "current_status":  "APPROVED",
+                                  "status":  "APPROVED",
+                                  "evidence":  [
+                                                   "No named approver or approval record exists; Phase 3 proposes database/platform and application/security owners or formal governance."
+                                               ],
+                                  "already_established":  "Approval authority is unidentified.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "User/project authority must name authorized database/platform and application/security approvers.",
+                                  "human_approval_required":  true,
+                                  "risk_if_guessed":  "An unauthorized party could approve production adoption.",
+                                  "approval_record":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner",
+                                                          "recorded_date":  "2026-10-01"
+                                                      },
+                                  "approved_value":  "Mubarik / project owner",
+                                  "approval_authority":  "Mubarik / project owner"
+                              },
+                              {
+                                  "id":  "D18",
+                                  "name":  "How the capture byte-size discrepancy is resolved",
+                                  "classification":  "D",
+                                  "current_status":  "DEFERRED_DOCUMENTED_LIMITATION",
+                                  "status":  "DEFERRED_DOCUMENTED_LIMITATION",
+                                  "evidence":  [
+                                                   "Phase 3 reports 6,446,770 current bytes versus 6,446,510 prior bytes; expected SHA-256 matches; no provenance explains the difference."
+                                               ],
+                                  "already_established":  "Measurements and matching digest are known; cause/authoritative size are not.",
+                                  "standardization_possible":  false,
+                                  "proposed_value":  "Retain both as an annotated discrepancy pending provenance review; do not overwrite history.",
+                                  "human_approval_required":  null,
+                                  "risk_if_guessed":  "Guessing could weaken auditability or conceal artifact version differences."
+                              }
+                          ],
+    "decisions":  {
+                      "D1":  "APPROVED",
+                      "D2":  "APPROVED",
+                      "D3":  "APPROVED",
+                      "D4":  "APPROVED",
+                      "D5":  "APPROVED",
+                      "D6":  "APPROVED",
+                      "D7":  "APPROVED",
+                      "D8":  "APPROVED",
+                      "D9":  "APPROVED",
+                      "D10":  {
+                                  "status":  "APPROVED",
+                                  "option":  "HMS-owned migration ledger table"
+                              },
+                      "D11":  "APPROVED",
+                      "D12":  "APPROVED",
+                      "D13":  "APPROVED",
+                      "D14":  "STANDARDIZED",
+                      "D15":  "APPROVED",
+                      "D16":  "APPROVED",
+                      "D17":  {
+                                  "status":  "APPROVED",
+                                  "authority":  "Mubarik / project owner"
+                              },
+                      "D18":  {
+                                  "status":  "DEFERRED_DOCUMENTED_LIMITATION",
+                                  "reason":  "Matching SHA-256 with unresolved historical byte-size provenance"
+                              }
+                  },
+    "decision_classification_counts":  {
+                                           "established_decisions":  0,
+                                           "safe_standardizations":  1,
+                                           "human_approval_required":  16,
+                                           "unknown_decisions":  1,
+                                           "by_classification":  {
+                                                                     "A":  0,
+                                                                     "B":  1,
+                                                                     "C":  16,
+                                                                     "D":  1
+                                                                 }
+                                       },
+    "decision_counts":  {
+                            "approved":  16,
+                            "standardized":  1,
+                            "deferred_documented_limitation":  1,
+                            "pending":  0,
+                            "total":  18
+                        },
+    "approval_record":  {
+                            "authority":  "Mubarik / project owner",
+                            "recorded_date":  "2026-10-01",
+                            "decisions":  {
+                                              "D1":  "APPROVED",
+                                              "D2":  "APPROVED",
+                                              "D3":  "APPROVED",
+                                              "D4":  "APPROVED",
+                                              "D5":  "APPROVED",
+                                              "D6":  "APPROVED",
+                                              "D7":  "APPROVED",
+                                              "D8":  "APPROVED",
+                                              "D9":  "APPROVED",
+                                              "D10":  {
+                                                          "status":  "APPROVED",
+                                                          "option":  "HMS-owned migration ledger table"
+                                                      },
+                                              "D11":  "APPROVED",
+                                              "D12":  "APPROVED",
+                                              "D13":  "APPROVED",
+                                              "D14":  "STANDARDIZED",
+                                              "D15":  "APPROVED",
+                                              "D16":  "APPROVED",
+                                              "D17":  {
+                                                          "status":  "APPROVED",
+                                                          "authority":  "Mubarik / project owner"
+                                                      },
+                                              "D18":  {
+                                                          "status":  "DEFERRED_DOCUMENTED_LIMITATION",
+                                                          "reason":  "Matching SHA-256 with unresolved historical byte-size provenance"
+                                                      }
+                                          },
+                            "phase4_eligibility":  "Eligible to begin Phase 4 safety gate only; not execution authorization."
+                        },
+    "final_gate":  {
+                       "status":  "APPROVED_FOR_PHASE_4_GATE",
+                       "phase4_allowed":  true,
+                       "approval_complete":  true,
+                       "approval_authority":  "Mubarik / project owner",
+                       "pending_human_decision_ids":  [
+
+                                                      ],
+                       "standardized_decision_ids":  [
+                                                         "D14"
+                                                     ],
+                       "deferred_documented_limitation_ids":  [
+                                                                  "D18"
+                                                              ],
+                       "unknown_decision_ids":  [
+                                                    "D18"
+                                                ],
+                       "phase4_execution_status":  "NOT_STARTED",
+                       "phase4_execution_authorized":  false
+                   },
+    "phase4_execution":  {
+                             "status":  "NOT_STARTED",
+                             "eligible_to_begin_safety_gate":  true,
+                             "production_writes_authorized":  false,
+                             "unverified_disposable_target_use_authorized":  false,
+                             "baseline_creation_or_replay_authorized":  false,
+                             "migration_execution_authorized":  false
+                         },
+    "phase3_preapproval_blockers":  [
+                                        "16 decisions remain C — HUMAN APPROVAL REQUIRED.",
+                                        "D18 remains D — UNKNOWN pending artifact provenance review.",
+                                        "No current disposable database is verified/authorized; old candidate is not approved.",
+                                        "No current public schema object inventory is in the Phase 1 artifact.",
+                                        "No executable canonical baseline, verified runner/ledger, or full-schema replay exists."
+                                    ],
+    "blockers":  [
+                     "Verify a brand-new isolated disposable target; kncrcyvzyqyzgcsdaoeh is not approved for reuse.",
+                     "Inventory public objects and provider prerequisites before baseline implementation.",
+                     "No executable baseline, runner, ledger implementation, or full-schema replay exists; D10 approves ledger ownership, not creation.",
+                     "Carry D18 as a documented non-blocking limitation and use SHA-256 as artifact identity.",
+                     "Phase 4 execution has not started; no production writes or migrations are authorized by this record."
+                 ],
+    "phase4_entry_criteria":  [
+                                  "Phase 3 approvals are complete; carry D18 forward and use SHA-256 rather than byte size as artifact identity.",
+                                  "Verify public objects and provider-managed prerequisites against the approved boundary.",
+                                  "Select and verify a brand-new isolated disposable target with strict CA, verified identity, non-production/empty state, and hms-only reset boundary.",
+                                  "Restore a proper version-controlled checkout and establish historical migration provenance/status.",
+                                  "Obtain an approved executable schema source; do not reconstruct DDL by hand from catalog JSON or rely solely on the stale backup.",
+                                  "Review the HMS-owned ledger design before implementation; it has not been created.",
+                                  "Review concrete grant/seed content; exclude tenant assignments and operational rows.",
+                                  "Complete independent review and replay/fingerprint/integrity/isolation gates before separate adoption authorization."
+                              ],
+    "d18_evidence":  {
+                         "id":  "D18",
+                         "status":  "DEFERRED_DOCUMENTED_LIMITATION",
+                         "current_measurement_bytes":  6446770,
+                         "prior_measurement_bytes":  6446510,
+                         "sha256":  "462364891f099fc736464c13f195ba51870cec650211b9d62cb4539159f348f8",
+                         "reason":  "Matching SHA-256 with unresolved historical byte-size provenance",
+                         "non_blocking_if_carried_forward":  true,
+                         "artifact_identity_uses_sha256":  true
+                     }
+}

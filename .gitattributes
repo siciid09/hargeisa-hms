@@ -1,0 +1,12 @@
+# Byte-exact files: their SHA-256 checksums are pinned by
+# database/hms-migration-baseline.json, database/clean-install-seeds/manifest.json
+# and database/migration-out-of-order-policy.json. Git must never convert their
+# line endings, or the migration runner refuses to start on a fresh clone.
+database/migrations/*.sql -text
+database/clean-install-seeds/* -text
+database/*.json -text
+tests/artifacts/hms-reference-2026-10-01-schema.sql -text
+tests/reports/hms-live-schema-capture-2026-09-30.json -text
+tests/reports/hms-phase3-approved-decision-record-2026-09-30.json -text
+tests/reports/hms-schema-fingerprint-reconciliation-2026-10-01.md -text
+tests/reports/emergency-triage-admin-rbac-final-result.md -text
