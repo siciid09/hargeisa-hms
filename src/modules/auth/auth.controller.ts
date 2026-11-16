@@ -1,4 +1,7 @@
+import { headers } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
+
+import { buildCorsHeaders } from '@/lib/cors';
 
 import {
   AuthServiceError,
@@ -16,35 +19,28 @@ import {
   registerSchema,
 } from './auth.validation';
 
-function corsHeaders(): HeadersInit {
-  return {
-    'Access-Control-Allow-Origin':
-        process.env.CORS_ALLOWED_ORIGIN ?? '*',
-    'Access-Control-Allow-Headers':
-        'Content-Type, Authorization, Accept, X-Client, X-Client-Version, X-Organization-Id, X-Facility-Id',
-    'Access-Control-Allow-Methods':
-        'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'Cache-Control':
-        'no-store',
-  };
+async function corsHeaders(): Promise<Record<string, string>> {
+  return buildCorsHeaders(
+    (await headers()).get('origin')
+  );
 }
 
-function jsonResponse(
+async function jsonResponse(
   body: unknown,
   status = 200
-): NextResponse {
+): Promise<NextResponse> {
   const response =
       NextResponse.json(
     body,
     { status }
   );
 
-  const headers =
-      corsHeaders();
+  const cors =
+      await corsHeaders();
 
   for (
     const [key, value]
-    of Object.entries(headers)
+    of Object.entries(cors)
   ) {
     response.headers.set(
       key,
@@ -58,7 +54,7 @@ function jsonResponse(
 function successResponse(
   data: unknown,
   status = 200
-): NextResponse {
+): Promise<NextResponse> {
   return jsonResponse(
     {
       success: true,
@@ -71,7 +67,7 @@ function successResponse(
 
 function errorResponse(
   error: unknown
-): NextResponse {
+): Promise<NextResponse> {
   if (
     error instanceof
     AuthServiceError
@@ -125,12 +121,12 @@ function errorResponse(
   );
 }
 
-export function optionsHandler(): NextResponse {
+export async function optionsHandler(): Promise<NextResponse> {
   return new NextResponse(
     null,
     {
       status: 204,
-      headers: corsHeaders(),
+      headers: await corsHeaders(),
     }
   );
 }

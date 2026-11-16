@@ -1,4 +1,7 @@
+import { headers } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
+
+import { buildCorsHeaders } from '@/lib/cors';
 
 import {
   changePasswordService,
@@ -7,28 +10,21 @@ import {
   updateProfileService,
 } from './profile.service';
 
-function corsHeaders(): HeadersInit {
-  return {
-    'Access-Control-Allow-Origin': process.env.CORS_ALLOWED_ORIGIN ?? '*',
-    'Access-Control-Allow-Headers':
-      'Content-Type, Authorization, Accept, X-Client, X-Client-Version, X-Organization-Id, X-Facility-Id',
-    'Access-Control-Allow-Methods':
-      'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'Cache-Control': 'no-store',
-  };
+async function corsHeaders(): Promise<Record<string, string>> {
+  return buildCorsHeaders((await headers()).get('origin'));
 }
 
-function jsonResponse(body: unknown, status = 200): NextResponse {
+async function jsonResponse(body: unknown, status = 200): Promise<NextResponse> {
   const response = NextResponse.json(body, { status });
 
-  for (const [key, value] of Object.entries(corsHeaders())) {
+  for (const [key, value] of Object.entries(await corsHeaders())) {
     response.headers.set(key, value);
   }
 
   return response;
 }
 
-function successResponse(data: unknown, status = 200): NextResponse {
+function successResponse(data: unknown, status = 200): Promise<NextResponse> {
   return jsonResponse(
     {
       success: true,
@@ -39,7 +35,7 @@ function successResponse(data: unknown, status = 200): NextResponse {
   );
 }
 
-function errorResponse(error: unknown): NextResponse {
+function errorResponse(error: unknown): Promise<NextResponse> {
   if (error instanceof ProfileServiceError) {
     return jsonResponse(
       {
@@ -107,10 +103,10 @@ function getBearerToken(req: NextRequest): string {
   return token;
 }
 
-export function optionsHandler(): NextResponse {
+export async function optionsHandler(): Promise<NextResponse> {
   return new NextResponse(null, {
     status: 204,
-    headers: corsHeaders(),
+    headers: await corsHeaders(),
   });
 }
 
