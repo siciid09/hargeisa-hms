@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { createRemoteJWKSet, errors as JoseErrors, jwtVerify } from 'jose';
 import { UnauthorizedError } from './errors';
 import { query } from './database';
+import { ACTIVE_STAFF_EMPLOYMENT_SQL } from './staff-access';
 
 export interface AuthContext {
   userId: string;
@@ -68,6 +69,7 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
         INNER JOIN hms.organizations o ON o.id = s.organization_id
         WHERE u.auth_user_id = $1
           AND u.status = 'active'
+          AND ${ACTIVE_STAFF_EMPLOYMENT_SQL}
           AND ur.active = true
           AND r.active = true
           AND (ur.starts_at IS NULL OR ur.starts_at <= now())

@@ -1,6 +1,7 @@
 import { query } from '@/lib/database';
 import type { PoolClient } from 'pg';
 import type { PermissionCode } from '@/lib/permission-codes';
+import { ACTIVE_STAFF_EMPLOYMENT_SQL } from '@/lib/staff-access';
 
 /** Check an organization permission at the selected facility/department in the caller's transaction. */
 export async function hasPermissionForActor(
@@ -22,6 +23,7 @@ export async function hasPermissionForActor(
       JOIN hms.permissions p ON p.id = rp.permission_id
       WHERE u.auth_user_id = $1
         AND u.status = 'active'
+        AND ${ACTIVE_STAFF_EMPLOYMENT_SQL}
         AND s.organization_id = $2
         AND ur.active = true
         AND (ur.facility_id IS NULL OR ur.facility_id = $4)
@@ -52,6 +54,7 @@ export async function findUnscopedUserPermissionCodes(
       INNER JOIN hms.permissions p ON p.id = rp.permission_id
       WHERE u.auth_user_id = $1
         AND u.status = 'active'
+        AND ${ACTIVE_STAFF_EMPLOYMENT_SQL}
         AND s.organization_id = $2
         AND ur.active = true
         AND ur.facility_id IS NULL
@@ -116,6 +119,7 @@ export async function userBelongsToOrganization(
       u.auth_user_id = $1
       AND s.organization_id = $2
       AND u.status = 'active'
+      AND ${ACTIVE_STAFF_EMPLOYMENT_SQL}
     LIMIT 1;
   `;
 
@@ -179,6 +183,7 @@ export async function findUserPermissionAssignments(
       AND s.organization_id = $2
 
       AND u.status = 'active'
+      AND ${ACTIVE_STAFF_EMPLOYMENT_SQL}
 
       AND r.active = true
 
