@@ -3,6 +3,8 @@ import type { PoolClient, QueryResultRow } from 'pg';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { resolveConnectTimeoutMs } from './database-config';
+
 const bundledCaPath = path.resolve(
   process.cwd(),
   '.local-certs/prod-ca-2021.crt'
@@ -43,7 +45,10 @@ export const pool =
     connectionString: process.env.DATABASE_URL,
     max: 10,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 2000,
+    connectionTimeoutMillis: resolveConnectTimeoutMs(process.env.DATABASE_CONNECT_TIMEOUT_MS),
+    // Keep idle TCP connections alive through NAT so warm connections are reused
+    // instead of paying the multi-round-trip handshake again.
+    keepAlive: true,
     // Only a helper-verified, run-owned local disposable database may disable TLS.
     // Every other connection continues to require PostgreSQL TLS and verification.
     ssl: isVerifiedLocalDisposableDatabase(process.env.DATABASE_URL)

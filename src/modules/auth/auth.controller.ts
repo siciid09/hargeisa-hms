@@ -106,6 +106,14 @@ function errorResponse(
     );
   }
 
+  // Log the cause (never request bodies or tokens) so 500s are diagnosable.
+  console.error(
+    '[AUTH API ERROR]',
+    error instanceof Error
+      ? `${error.name}: ${error.message}`
+      : 'Non-Error thrown'
+  );
+
   return jsonResponse(
     {
       success: false,
