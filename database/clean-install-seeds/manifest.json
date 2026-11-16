@@ -1,0 +1,26 @@
+{
+  "formatVersion": 1,
+  "installMode": "clean-disposable-only",
+  "baseline": {
+    "version": "20260930",
+    "schemaArtifact": "tests/artifacts/hms-reference-2026-10-01-schema.sql",
+    "schemaArtifactSha256": "dbacff624428b4fc5500e00749cf803235d872711e2114d422843ea9414342d5",
+    "schemaFingerprintSha256": "d8381c8f9f615e466bc91f2cae5ebfb99bab3dbab3f2027fee7451d9d665dd92"
+  },
+  "seeds": [
+    {
+      "version": "20260930_emergency_triage_rbac_prerequisites",
+      "filename": "20260930_emergency_triage_rbac_prerequisites.sql",
+      "sha256": "da79d36a8d0dc5ded073e728922533ab1a8686278884a1c583d4b3cc8fb555b1",
+      "purpose": "Synthetic permission catalog and Administrator role prerequisites for the immutable Emergency/Triage RBAC migration.",
+      "requiresBefore": ["20261001_emergency_triage_admin_rbac"]
+    },
+    {
+      "version": "20260930_hargeisa_rbac_replay_prerequisites",
+      "filename": "20260930_hargeisa_rbac_replay_prerequisites.sql",
+      "sha256": "8bc8ca5976929ded31248780e48db9788aa6aaa10c82b3c42650b7d06ce0648b",
+      "purpose": "Synthetic organization, organization-scoped roles, permission catalog including historical Billing payment and refund permissions, and prerequisite Administrator and Laboratory Verifier grants for disposable replay of reviewed organization-scoped RBAC migrations.",
+      "requiresBefore": []
+    }
+  ]
+}

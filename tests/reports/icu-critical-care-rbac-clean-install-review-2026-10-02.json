@@ -1,0 +1,166 @@
+{
+  "title": "ICU Critical Care RBAC Clean-Install Path Review",
+  "date": "2026-10-02",
+  "finalStatus": "REQUIRES_MIGRATION_ARCHITECTURE_DECISION",
+  "scope": "Read-only repository/process review; no database access or migration execution",
+  "safety": {
+    "remoteDatabaseWrites": 0,
+    "remoteMigrations": 0,
+    "localDatabaseWrites": 0,
+    "localMigrations": 0,
+    "sourceChanges": 0,
+    "runnerChanges": 0,
+    "baselineChanges": 0,
+    "emergencyTriageMigrationChanges": 0,
+    "icuImplementationChanges": 0,
+    "databaseConnections": 0,
+    "sqlStatements": 0,
+    "environmentDatabaseUrlsRead": false,
+    "reportsCreated": 2
+  },
+  "sourcesReviewed": [
+    "scripts/hms-migration-runner.mjs",
+    "database/hms-migration-baseline.json",
+    "database/migrations/20261001_emergency_triage_admin_rbac.sql",
+    "database/migrations/20261001_emergency_triage_workflow.sql",
+    "tests/artifacts/hms-reference-2026-10-01-schema.sql",
+    "tests/hms-migration-runner.test.mjs",
+    "tests/hms-migration-runner.integration.test.mjs",
+    "tests/reports/hms-migration-runner-design-2026-10-01.md",
+    "tests/reports/hms-migration-runner-design-2026-10-01.json",
+    "tests/reports/emergency-triage-admin-rbac-final-result.md",
+    "tests/reports/icu-critical-care-disposable-target-review-2026-10-02.md",
+    "tests/reports/hms-phase4-second-local-replay-2026-10-01.md",
+    "tests/reports/hms-emergency-triage-local-fingerprint-verification-2026-10-01.md"
+  ],
+  "baseline": {
+    "manifest": "database/hms-migration-baseline.json",
+    "version": "20260930",
+    "cutoffVersion": "20260929",
+    "historicalMigrationCount": 24,
+    "fingerprintFormat": "hms-schema-fingerprint/v1",
+    "fingerprintSha256": "d8381c8f9f615e466bc91f2cae5ebfb99bab3dbab3f2027fee7451d9d665dd92",
+    "historicalMigrationsIndividuallyReplayed": false,
+    "postBaselineAdoptionCandidate": {
+      "filename": "20261001_emergency_triage_admin_rbac.sql",
+      "version": "20261001_emergency_triage_admin_rbac",
+      "sha256": "c22c245af71ccf76699f91972d7a33af09bb62c161521f4f5fec3bfda6028520",
+      "reason": "Previously applied out of band; adoption must be explicitly attested after reviewing the evidence and current postcondition.",
+      "evidenceReport": "tests/reports/emergency-triage-admin-rbac-final-result.md",
+      "evidenceSha256Pinned": true
+    },
+    "workflowMigration": {
+      "filename": "20261001_emergency_triage_workflow.sql",
+      "stateAfterBaseline": "pending normal forward migration"
+    }
+  },
+  "schemaArtifact": {
+    "path": "tests/artifacts/hms-reference-2026-10-01-schema.sql",
+    "sha256": "DBACFF624428B4FC5500E00749CF803235D872711E2114D422843EA9414342D5",
+    "priorReplayMatchedPinnedBaseline": true,
+    "directlyPinnedByBaselineManifest": false,
+    "rbacSeedRowsIncluded": false,
+    "onlyInsertTextFoundInFunctionBody": "hms.procurement_document_counters; function body definition does not execute it"
+  },
+  "rbacMigration": {
+    "effects": {
+      "persistentSchemaChanges": false,
+      "temporaryTransactionScopedSnapshotTables": 2,
+      "permissionCatalogRowsCreatedOrChanged": 0,
+      "roleRowsCreatedOrChanged": 0,
+      "rolePermissionRowsEnsuredPerMatchingAdministratorRole": 8,
+      "userRoleRowsChanged": 0,
+      "organizationRowsChanged": 0,
+      "clinicalRowsChanged": 0,
+      "rlsChanged": false
+    },
+    "prerequisites": [
+      "Eight permission catalog entries with exact codes and expected module values already exist.",
+      "At least one active role with code admin and name Administrator exists.",
+      "No conflicting active admin role names or duplicate role-permission pairs exist."
+    ],
+    "permissionEffects": [
+      "emergency_events.read",
+      "emergency_events.create",
+      "emergency_events.update",
+      "emergency_events.delete",
+      "triage_assessments.read",
+      "triage_assessments.create",
+      "triage_assessments.update",
+      "triage_assessments.delete"
+    ],
+    "assignmentScope": "Each qualifying active Administrator role receives each of the eight role-permission pairs.",
+    "safetyProperties": [
+      "Locks role_permissions and user_roles for the transaction.",
+      "Inserts missing pairs with ON CONFLICT DO NOTHING.",
+      "Validates the full role-permission delta against the reviewed grants.",
+      "Verifies user_roles remains unchanged."
+    ]
+  },
+  "adoptionBehavior": {
+    "classificationMeaning": "The RBAC effect was applied out of band to an existing database; adoption records that event without re-executing SQL.",
+    "runnerAdoptExecutesSql": false,
+    "requiresPinnedEvidenceReference": true,
+    "requiresExplicitVersionConfirmation": true,
+    "requiresFreshReadOnlyPostconditionAttestation": true,
+    "runnerApplyBlocksWhileAdoptionRequired": true,
+    "architecturallyExplicitlyExistingDatabasePath": true,
+    "architectureExplicitlySaysWholeSystemSupportsOnlyExistingDatabases": false
+  },
+  "existingEvidence": {
+    "report": "tests/reports/emergency-triage-admin-rbac-final-result.md",
+    "hashPinnedByBaseline": true,
+    "reportDate": "2026-10-01",
+    "configuredHmsPriorApplicationRecorded": true,
+    "hargeisaAdministratorGrantsBefore": 0,
+    "hargeisaAdministratorGrantsAfter": 8,
+    "duplicateRolePermissionGroupsAfter": 0,
+    "userRolesChanged": false,
+    "testHospitalBExistingEightGrantsChanged": false,
+    "authenticatedAdministratorContextIndependentlyVerified": false,
+    "freshDatabasePostconditionProven": false,
+    "currentStateRecheckedInThisReview": false
+  },
+  "cleanInstallAssessment": {
+    "schemaBaselineSuppliesPermissionOrRoleRows": false,
+    "repositoryProvidesApprovedPermissionRoleSeedBundle": false,
+    "repositoryProvidesCleanInstallModeForAdoptionCandidate": false,
+    "runnerIntegrationTestExecutesActualRbacMigration": false,
+    "runnerIntegrationTestUsesSyntheticBaseline": true,
+    "runnerIntegrationTestExercisesLedgerAdoptionMechanicsOnly": true,
+    "cleanInstallEndToEndPathSupported": false,
+    "reason": "Fresh schema has no RBAC seed rows; candidate is adoption-required, adoption does not execute SQL, and migration apply blocks while the candidate remains adoption-required."
+  },
+  "provisioning": {
+    "runnerLocalTestRequires": "HMS_MIGRATION_TEST_DATABASE_URL",
+    "runnerLocalTestLoopbackOnly": true,
+    "runnerLocalTestDatabasePrefix": "hms_migration_runner_test_",
+    "runnerCreatesOrDropsDatabase": false,
+    "integrationTestRequiresPrecreatedEmptyDatabase": true,
+    "integrationTestCreatesOrDropsDatabase": false,
+    "priorExternalTemporaryDbEvidence": true,
+    "approvedReusableProvisioningProcedureFound": false,
+    "optionsAssessment": {
+      "externalDeveloperOrPlatformPrerequisite": "Matches existing runner/test boundary; exact prior provisioning procedure is undocumented.",
+      "repositoryProvisioningScript": "None exists; would need privileged create/drop operations and strict exact-target guards.",
+      "testHarnessProvisioningHelper": "None exists; could own repeatable create-verify-test-drop separately from the migration runner, subject to review.",
+      "insideMigrationRunner": "Not recommended; broadens runner privileges and mixes database lifecycle with migration execution."
+    },
+    "recommendation": "Keep provisioning outside the migration runner; owner should select a reviewed local-only harness helper or documented platform ephemeral-PostgreSQL prerequisite."
+  },
+  "requiredArchitectureDecision": {
+    "ownerGroups": ["project owner", "database owner", "security owner"],
+    "decisions": [
+      "Approve distinct existing-database adoption and fresh-database clean-install semantics for the same immutable RBAC migration.",
+      "Approve a non-sensitive source for prerequisite permission catalog and synthetic Administrator role rows without production tenant/user assignment copying or historical migration replay.",
+      "Decide how fresh execution versus prior adoption is represented in the migration ledger while preserving checksum/history integrity.",
+      "Assign ownership for disposable database create/verify/drop and approve its least-privilege local-only guards."
+    ],
+    "implementationAuthorized": false
+  },
+  "finalStatus": "REQUIRES_MIGRATION_ARCHITECTURE_DECISION",
+  "reportsCreated": [
+    "tests/reports/icu-critical-care-rbac-clean-install-review-2026-10-02.md",
+    "tests/reports/icu-critical-care-rbac-clean-install-review-2026-10-02.json"
+  ]
+}

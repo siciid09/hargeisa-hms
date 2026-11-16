@@ -1,0 +1,99 @@
+import { Pool } from 'pg';
+import type { PoolClient, QueryResultRow } from 'pg';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+const bundledCaPath = path.resolve(
+  process.cwd(),
+  '.local-certs/prod-ca-2021.crt'
+);
+const configuredCaPath = process.env.DATABASE_CA_FILE;
+const caPath = configuredCaPath ?? (existsSync(bundledCaPath) ? bundledCaPath : undefined);
+if (configuredCaPath && !existsSync(configuredCaPath)) {
+  throw new Error('DATABASE_CA_FILE is configured but the CA file cannot be read.');
+}
+const databaseCa = caPath ? readFileSync(caPath, 'utf8') : undefined;
+
+function isVerifiedLocalDisposableDatabase(connectionString: string | undefined): boolean {
+  const verifiedTarget = process.env.HMS_DISPOSABLE_POSTGRES_TARGET;
+  if (!connectionString || !verifiedTarget || process.env.NODE_ENV === 'production') return false;
+
+  try {
+    const url = new URL(connectionString);
+    const database = decodeURIComponent(url.pathname.slice(1));
+    const allowedQueryParameters = ['sslmode', 'application_name'];
+    return ['postgres:', 'postgresql:'].includes(url.protocol)
+      && url.hostname === '127.0.0.1'
+      && url.port === '5433'
+      && /^hms_migration_runner_test_[a-f0-9_]+$/.test(database)
+      && database === verifiedTarget
+      && (!url.searchParams.has('sslmode') || url.searchParams.get('sslmode') === 'disable')
+      && [...url.searchParams.keys()].every((key) => allowedQueryParameters.includes(key));
+  } catch {
+    return false;
+  }
+}
+
+// Prevent multiple instances of the pool in Next.js development mode
+const globalForPg = global as unknown as { pgPool: Pool };
+
+export const pool =
+  globalForPg.pgPool ||
+  new Pool({
+    connectionString: process.env.DATABASE_URL,
+    max: 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 2000,
+    // Only a helper-verified, run-owned local disposable database may disable TLS.
+    // Every other connection continues to require PostgreSQL TLS and verification.
+    ssl: isVerifiedLocalDisposableDatabase(process.env.DATABASE_URL)
+      ? false
+      : {
+          rejectUnauthorized: true,
+          ...(databaseCa ? { ca: databaseCa } : {}),
+        },
+  });
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForPg.pgPool = pool;
+}
+
+/**
+ * A generic query helper to execute raw SQL against the database.
+ */
+export async function query<T extends QueryResultRow = QueryResultRow>(
+  text: string,
+  params?: unknown[]
+) {
+  const client = await pool.connect();
+  try {
+    const result = await client.query<T>(text, params);
+    return result;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * A helper to execute database transactions.
+ * STRICT TYPING: client is explicitly a PoolClient.
+ */
+export async function transaction<T>(
+  callback: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const result = await callback(client);
+
+    await client.query('COMMIT');
+    return result;
+  } catch (error: unknown) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

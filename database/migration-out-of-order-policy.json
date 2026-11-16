@@ -1,0 +1,390 @@
+{
+  "formatVersion": 1,
+  "policies": [
+    {
+      "version": "20261008_administrator_clinical_workflow_rbac",
+      "filename": "20261008_administrator_clinical_workflow_rbac.sql",
+      "sha256": "b6264c804f478bca8b0defef6fd3bc568a11527626a75cff09d2e00c84a2a80f",
+      "allowOutOfOrder": true,
+      "dependsOn": [],
+      "targetProjectRefs": [
+        "urcwaqwiqsoiomqovxrf"
+      ],
+      "requiredUniqueIndexes": [
+        {
+          "schema": "hms",
+          "table": "permissions",
+          "columns": ["code"]
+        },
+        {
+          "schema": "hms",
+          "table": "role_permissions",
+          "columns": ["role_id", "permission_id"]
+        }
+      ],
+      "schemaPreconditions": [
+        {
+          "schema": "hms",
+          "table": "organizations",
+          "columns": ["id", "name"]
+        },
+        {
+          "schema": "hms",
+          "table": "roles",
+          "columns": ["id", "organization_id", "code", "name", "active", "is_system_role"]
+        },
+        {
+          "schema": "hms",
+          "table": "permissions",
+          "columns": ["id", "code"]
+        },
+        {
+          "schema": "hms",
+          "table": "role_permissions",
+          "columns": ["role_id", "permission_id"]
+        },
+        {
+          "schema": "hms",
+          "table": "user_roles",
+          "columns": ["id", "user_id", "role_id", "facility_id", "department_id", "active", "starts_at", "ends_at"]
+        }
+      ]
+    },
+    {
+      "version": "20261010_support_helpdesk_workflow",
+      "filename": "20261010_support_helpdesk_workflow.sql",
+      "sha256": "7e9f6df8e50bfb92c50bd89e3ff64d31fd4474cace913dec0259705facbba12c",
+      "allowOutOfOrder": true,
+      "dependsOn": [],
+      "targetProjectRefs": [
+        "urcwaqwiqsoiomqovxrf"
+      ],
+      "requiredUniqueIndexes": [
+        {
+          "schema": "hms",
+          "table": "organizations",
+          "columns": ["id"]
+        },
+        {
+          "schema": "hms",
+          "table": "app_users",
+          "columns": ["id"]
+        },
+        {
+          "schema": "hms",
+          "table": "permissions",
+          "columns": ["code"]
+        }
+      ],
+      "schemaPreconditions": [
+        {
+          "schema": "hms",
+          "table": "organizations",
+          "columns": ["id"]
+        },
+        {
+          "schema": "hms",
+          "table": "app_users",
+          "columns": ["id"]
+        },
+        {
+          "schema": "hms",
+          "table": "staff",
+          "columns": ["id", "organization_id", "user_id"]
+        },
+        {
+          "schema": "hms",
+          "table": "facilities",
+          "columns": ["id", "organization_id"]
+        },
+        {
+          "schema": "hms",
+          "table": "departments",
+          "columns": ["id", "facility_id"]
+        },
+        {
+          "schema": "hms",
+          "table": "permissions",
+          "columns": ["code", "name", "module", "description"]
+        }
+      ]
+    },
+    {
+      "version": "20261012_laboratory_order_completion_rbac",
+      "filename": "20261012_laboratory_order_completion_rbac.sql",
+      "sha256": "2c1b30ff744807a78b65de076d1fc4b1a4d9515a8c866d082861c1b69454e8a9",
+      "allowOutOfOrder": true,
+      "dependsOn": [],
+      "targetProjectRefs": [
+        "urcwaqwiqsoiomqovxrf"
+      ],
+      "requiredUniqueIndexes": [
+        {
+          "schema": "hms",
+          "table": "permissions",
+          "columns": ["code"]
+        },
+        {
+          "schema": "hms",
+          "table": "role_permissions",
+          "columns": ["role_id", "permission_id"]
+        }
+      ],
+      "schemaPreconditions": [
+        {
+          "schema": "hms",
+          "table": "organizations",
+          "columns": ["id", "name"]
+        },
+        {
+          "schema": "hms",
+          "table": "roles",
+          "columns": ["id", "organization_id", "code", "name", "active", "is_system_role"]
+        },
+        {
+          "schema": "hms",
+          "table": "permissions",
+          "columns": ["id", "code", "name", "module", "description"]
+        },
+        {
+          "schema": "hms",
+          "table": "role_permissions",
+          "columns": ["role_id", "permission_id"]
+        },
+        {
+          "schema": "hms",
+          "table": "user_roles",
+          "columns": ["id", "user_id", "role_id", "facility_id", "department_id", "active", "starts_at", "ends_at"]
+        }
+      ]
+    },
+    {
+      "version": "20261013_administrator_pharmacy_dispense_rbac",
+      "filename": "20261013_administrator_pharmacy_dispense_rbac.sql",
+      "sha256": "47cb2c5ddcfaf5c78dce6213907242fca8124281f9477dee257ae9c1f2f0cbe7",
+      "allowOutOfOrder": true,
+      "dependsOn": [],
+      "targetProjectRefs": [
+        "urcwaqwiqsoiomqovxrf"
+      ],
+      "requiredUniqueIndexes": [
+        {
+          "schema": "hms",
+          "table": "permissions",
+          "columns": ["code"]
+        },
+        {
+          "schema": "hms",
+          "table": "role_permissions",
+          "columns": ["role_id", "permission_id"]
+        }
+      ],
+      "schemaPreconditions": [
+        {
+          "schema": "hms",
+          "table": "organizations",
+          "columns": ["id", "name"]
+        },
+        {
+          "schema": "hms",
+          "table": "roles",
+          "columns": ["id", "organization_id", "code", "name", "active", "is_system_role"]
+        },
+        {
+          "schema": "hms",
+          "table": "permissions",
+          "columns": ["id", "code"]
+        },
+        {
+          "schema": "hms",
+          "table": "role_permissions",
+          "columns": ["role_id", "permission_id"]
+        },
+        {
+          "schema": "hms",
+          "table": "user_roles",
+          "columns": ["id", "user_id", "role_id", "facility_id", "department_id", "active", "starts_at", "ends_at"]
+        }
+      ]
+    },
+    {
+      "version": "20261014_inventory_fefo_override_permission",
+      "filename": "20261014_inventory_fefo_override_permission.sql",
+      "sha256": "8dbf4b786c73a13141b4a0d88ed6c096e62449bea6b9c53e3cd29ca33662772e",
+      "allowOutOfOrder": true,
+      "dependsOn": [],
+      "targetProjectRefs": [
+        "urcwaqwiqsoiomqovxrf"
+      ],
+      "requiredUniqueIndexes": [
+        {
+          "schema": "hms",
+          "table": "permissions",
+          "columns": ["code"]
+        }
+      ],
+      "schemaPreconditions": [
+        {
+          "schema": "hms",
+          "table": "permissions",
+          "columns": ["code", "name", "module", "description"]
+        }
+      ]
+    },
+    {
+      "version": "20261015_hargeisa_administrator_patient_transfer_accept_rbac",
+      "filename": "20261015_hargeisa_administrator_patient_transfer_accept_rbac.sql",
+      "sha256": "e89b22fa0df2c02f48bc74e20f844fa696cba4ce3629346ae123af1506939e92",
+      "allowOutOfOrder": true,
+      "dependsOn": [],
+      "targetProjectRefs": [
+        "urcwaqwiqsoiomqovxrf"
+      ],
+      "requiredUniqueIndexes": [
+        {
+          "schema": "hms",
+          "table": "permissions",
+          "columns": ["code"]
+        },
+        {
+          "schema": "hms",
+          "table": "role_permissions",
+          "columns": ["role_id", "permission_id"]
+        }
+      ],
+      "schemaPreconditions": [
+        {
+          "schema": "hms",
+          "table": "organizations",
+          "columns": ["id", "name"]
+        },
+        {
+          "schema": "hms",
+          "table": "roles",
+          "columns": ["id", "organization_id", "code", "name", "active", "is_system_role"]
+        },
+        {
+          "schema": "hms",
+          "table": "permissions",
+          "columns": ["id", "code", "name", "module", "description"]
+        },
+        {
+          "schema": "hms",
+          "table": "role_permissions",
+          "columns": ["role_id", "permission_id"]
+        },
+        {
+          "schema": "hms",
+          "table": "user_roles",
+          "columns": ["id", "user_id", "role_id", "facility_id", "department_id", "active", "starts_at", "ends_at"]
+        }
+      ]
+    },
+    {
+      "version": "20261016_imaging_critical_follow_up",
+      "filename": "20261016_imaging_critical_follow_up.sql",
+      "sha256": "08fa7555aa9f8eb3eb4ca0ca1c789997fabf2f8667e73e7005cbeba024f12e7c",
+      "allowOutOfOrder": true,
+      "dependsOn": [],
+      "targetProjectRefs": [
+        "urcwaqwiqsoiomqovxrf"
+      ],
+      "requiredUniqueIndexes": [
+        {
+          "schema": "hms",
+          "table": "imaging_critical_events",
+          "columns": ["id"]
+        },
+        {
+          "schema": "hms",
+          "table": "organizations",
+          "columns": ["id"]
+        },
+        {
+          "schema": "hms",
+          "table": "imaging_reports",
+          "columns": ["id"]
+        },
+        {
+          "schema": "hms",
+          "table": "staff",
+          "columns": ["id"]
+        },
+        {
+          "schema": "hms",
+          "table": "app_users",
+          "columns": ["id"]
+        },
+        {
+          "schema": "hms",
+          "table": "permissions",
+          "columns": ["code"]
+        }
+      ],
+      "schemaPreconditions": [
+        {
+          "schema": "hms",
+          "table": "imaging_critical_events",
+          "columns": ["id", "organization_id", "imaging_report_id", "event_type", "recipient"]
+        },
+        {
+          "schema": "hms",
+          "table": "imaging_reports",
+          "columns": ["id", "organization_id", "is_critical", "status"]
+        },
+        {
+          "schema": "hms",
+          "table": "organizations",
+          "columns": ["id"]
+        },
+        {
+          "schema": "hms",
+          "table": "staff",
+          "columns": ["id", "organization_id", "employment_status"]
+        },
+        {
+          "schema": "hms",
+          "table": "app_users",
+          "columns": ["id"]
+        },
+        {
+          "schema": "hms",
+          "table": "permissions",
+          "columns": ["code", "name", "module", "description"]
+        }
+      ]
+    },
+    {
+      "version": "20261017_imaging_critical_follow_up_actor_scope",
+      "filename": "20261017_imaging_critical_follow_up_actor_scope.sql",
+      "sha256": "973a176a64f9d2bc4d9d548fdde485314057b172f281006b502e72399151ae09",
+      "allowOutOfOrder": true,
+      "dependsOn": ["20261016_imaging_critical_follow_up"],
+      "targetProjectRefs": [
+        "local-test",
+        "urcwaqwiqsoiomqovxrf"
+      ],
+      "requiredUniqueIndexes": [],
+      "schemaPreconditions": [
+        {
+          "schema": "hms",
+          "table": "imaging_critical_followups",
+          "columns": [
+            "id", "organization_id", "created_by_user_id", "updated_by_user_id",
+            "completed_by_user_id", "resolved_by_user_id"
+          ]
+        },
+        {
+          "schema": "hms",
+          "table": "app_users",
+          "columns": ["id", "status"]
+        },
+        {
+          "schema": "hms",
+          "table": "staff",
+          "columns": ["user_id", "organization_id", "employment_status"]
+        }
+      ]
+    }
+  ]
+}

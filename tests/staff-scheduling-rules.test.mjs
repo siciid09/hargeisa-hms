@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  LEAVE_STATES, SHIFT_STATES, canonicalJson, compareOperationalTiming, intervalsOverlap,
+  resolveCorrectionTransition, resolveLeaveTransition, resolveShiftTransition, validateLocalShiftWindow,
+} from '../src/modules/staff-scheduling/staff-scheduling.rules.mjs';
+
+const cases = [
+  ['the shift vocabulary contains only active workflow states', () => assert.deepEqual(SHIFT_STATES, ['scheduled','in_progress','completed','cancelled','missed'])],
+  ['the leave vocabulary contains only explicit lifecycle states', () => assert.deepEqual(LEAVE_STATES, ['requested','under_review','approved','rejected','cancelled'])],
+  ['a scheduled shift may start', () => assert.equal(resolveShiftTransition('scheduled','clock_in')?.to, 'in_progress')],
+  ['a duplicate clock-in is rejected', () => assert.equal(resolveShiftTransition('in_progress','clock_in'), null)],
+  ['an in-progress shift may end', () => assert.equal(resolveShiftTransition('in_progress','clock_out')?.to, 'completed')],
+  ['a scheduled shift may be cancelled', () => assert.equal(resolveShiftTransition('scheduled','cancel')?.to, 'cancelled')],
+  ['an in-progress shift cannot be cancelled through the schedule action', () => assert.equal(resolveShiftTransition('in_progress','cancel'), null)],
+  ['a scheduled shift may be marked missed', () => assert.equal(resolveShiftTransition('scheduled','mark_missed')?.to, 'missed')],
+  ['a completed shift cannot be marked missed', () => assert.equal(resolveShiftTransition('completed','mark_missed'), null)],
+  ['a scheduled shift may be rescheduled', () => assert.equal(resolveShiftTransition('scheduled','reschedule')?.to, 'scheduled')],
+  ['an active shift cannot be rescheduled', () => assert.equal(resolveShiftTransition('in_progress','reschedule'), null)],
+  ['a scheduled shift may be reassigned', () => assert.equal(resolveShiftTransition('scheduled','reassign')?.to, 'scheduled')],
+  ['unknown shift actions are rejected', () => assert.equal(resolveShiftTransition('scheduled','delete'), null)],
+  ['a requested leave request may enter review', () => assert.equal(resolveLeaveTransition('requested','review')?.to, 'under_review')],
+  ['leave may be approved directly from requested', () => assert.equal(resolveLeaveTransition('requested','approve')?.to, 'approved')],
+  ['leave may be approved after review', () => assert.equal(resolveLeaveTransition('under_review','approve')?.to, 'approved')],
+  ['a reviewed request may be rejected', () => assert.equal(resolveLeaveTransition('under_review','reject')?.to, 'rejected')],
+  ['a requested leave request may be cancelled', () => assert.equal(resolveLeaveTransition('requested','cancel')?.to, 'cancelled')],
+  ['a reviewed leave request cannot be cancelled', () => assert.equal(resolveLeaveTransition('under_review','cancel'), null)],
+  ['an approved leave request is terminal', () => assert.equal(resolveLeaveTransition('approved','reject'), null)],
+  ['a pending correction may be approved once', () => assert.equal(resolveCorrectionTransition('requested','approve')?.to, 'approved')],
+  ['a pending correction may be rejected', () => assert.equal(resolveCorrectionTransition('requested','reject')?.to, 'rejected')],
+  ['a decided correction cannot be approved again', () => assert.equal(resolveCorrectionTransition('approved','approve'), null)],
+  ['a local overnight window is valid in the organization timezone', () => assert.equal(validateLocalShiftWindow({shiftDate:'2026-10-04',startTime:'22:00',endDate:'2026-10-05',endTime:'06:00',timezone:'Africa/Nairobi'}), true)],
+  ['a same-day increasing interval is valid', () => assert.equal(validateLocalShiftWindow({shiftDate:'2026-10-04',startTime:'08:00',endDate:'2026-10-04',endTime:'16:00',timezone:'Africa/Nairobi'}), true)],
+  ['a same-day non-increasing interval is invalid', () => assert.equal(validateLocalShiftWindow({shiftDate:'2026-10-04',startTime:'16:00',endDate:'2026-10-04',endTime:'08:00',timezone:'Africa/Nairobi'}), false)],
+  ['an end date before the start date is invalid', () => assert.equal(validateLocalShiftWindow({shiftDate:'2026-10-05',startTime:'08:00',endDate:'2026-10-04',endTime:'16:00',timezone:'Africa/Nairobi'}), false)],
+  ['an impossible calendar date is invalid', () => assert.equal(validateLocalShiftWindow({shiftDate:'2026-02-30',startTime:'08:00',endDate:'2026-03-01',endTime:'16:00',timezone:'Africa/Nairobi'}), false)],
+  ['an invalid timezone is rejected', () => assert.equal(validateLocalShiftWindow({shiftDate:'2026-10-04',startTime:'08:00',endDate:'2026-10-04',endTime:'16:00',timezone:'Mars/Olympus'}), false)],
+  ['an invalid clock value is rejected', () => assert.equal(validateLocalShiftWindow({shiftDate:'2026-10-04',startTime:'25:00',endDate:'2026-10-04',endTime:'26:00',timezone:'Africa/Nairobi'}), false)],
+  ['adjacent shifts do not overlap', () => assert.equal(intervalsOverlap('2026-10-04T08:00:00Z','2026-10-04T12:00:00Z','2026-10-04T12:00:00Z','2026-10-04T16:00:00Z'), false)],
+  ['intersecting shifts overlap', () => assert.equal(intervalsOverlap('2026-10-04T08:00:00Z','2026-10-04T13:00:00Z','2026-10-04T12:00:00Z','2026-10-04T16:00:00Z'), true)],
+  ['a contained interval overlaps', () => assert.equal(intervalsOverlap('2026-10-04T08:00:00Z','2026-10-04T18:00:00Z','2026-10-04T10:00:00Z','2026-10-04T11:00:00Z'), true)],
+  ['invalid overlap intervals are not treated as conflicts', () => assert.equal(intervalsOverlap('bad','2026-10-04T12:00:00Z','2026-10-04T10:00:00Z','2026-10-04T11:00:00Z'), false)],
+  ['operational timing reports a late offset in milliseconds', () => assert.equal(compareOperationalTiming('2026-10-04T08:10:00Z','2026-10-04T08:00:00Z'), 600000)],
+  ['operational timing reports an early offset in milliseconds', () => assert.equal(compareOperationalTiming('2026-10-04T07:55:00Z','2026-10-04T08:00:00Z'), -300000)],
+  ['operational timing does not invent a lateness threshold', () => assert.equal(compareOperationalTiming('2026-10-04T08:01:00Z','2026-10-04T08:00:00Z'), 60000)],
+  ['invalid operational timestamps have no calculated delta', () => assert.equal(compareOperationalTiming('bad','2026-10-04T08:00:00Z'), null)],
+  ['canonical request hashing input ignores object key order', () => assert.equal(canonicalJson({b:2,a:1}),canonicalJson({a:1,b:2}))],
+  ['canonical request hashing input preserves array order', () => assert.notEqual(canonicalJson([1,2]),canonicalJson([2,1]))],
+];
+
+for (const [name, run] of cases) test(name, run);

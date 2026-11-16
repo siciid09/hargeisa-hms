@@ -1,0 +1,211 @@
+{
+  "title": "Emergency/Triage Implementation Report",
+  "date": "2026-10-01",
+  "status": "COMPLETE_WITH_ENVIRONMENT_LIMITATION",
+  "completion": {
+    "implementation": "PASS",
+    "summary": "Automated, local authenticated API/security, TypeScript, lint, and production build checks passed. Headless browser rendering remains blocked because Edge DevTools commands time out before page navigation.",
+    "icuStarted": false
+  },
+  "implementation": {
+    "additiveMigration": {
+      "path": "database/migrations/20261001_emergency_triage_workflow.sql",
+      "appliedBeforeThisVerification": true,
+      "reexecutedThisRun": false,
+      "target": {
+        "host": "127.0.0.1",
+        "port": 5433,
+        "database": "hms_baseline_replay",
+        "user": "postgres",
+        "postgresVersion": "17.11",
+        "serverSsl": "off"
+      },
+      "sha256": "4311642FDA31DD94B6B7B1EF499EE84E4EA35940EA5CCFA8B0D6CC8119C21A27",
+      "rlsAdded": false,
+      "permissionsGrantedByMigration": false
+    },
+    "backend": {
+      "implementedBeforeThisVerification": true,
+      "features": [
+        "Emergency lifecycle and versioned updates",
+        "Triage draft/finalization/reassessment/correction/void lineage",
+        "Provisional identity workflow",
+        "Idempotency and organization-scoped assignment",
+        "Pending disposition acknowledgement to owning modules"
+      ],
+      "emergencyTriageLogicModifiedThisRun": false
+    },
+    "api": {
+      "routeParentBinding": "Nested encounter/patient route IDs are authoritative and validated.",
+      "hardDeleteHandlersForEmergencyOrTriage": false,
+      "automaticRoleGrants": 0
+    },
+    "ui": {
+      "directRoute": "/emergency",
+      "navigationModified": false,
+      "priorServerResponse": 200,
+      "authenticatedBrowserRenderingVerified": false,
+      "onlyBuildRelatedVisualChangeThisRun": "Google-hosted Geist font loading replaced with system sans/monospace CSS stacks; no Emergency/Triage component or navigation changes."
+    }
+  },
+  "localSchemaAfterPriorMigration": {
+    "ordinaryTables": 202,
+    "columns": 3070,
+    "constraints": 1308,
+    "indexes": 536,
+    "sequences": 3,
+    "functions": 47,
+    "nonInternalTriggers": 114,
+    "views": 1,
+    "rlsEnabledTables": 0,
+    "policies": 0,
+    "note": "Counts are carried forward from the prior local migration verification; no schema change was made in this verification run."
+  },
+  "verification": {
+    "focusedAutomatedSuite": {
+      "command": "npm.cmd run test:emergency-triage",
+      "status": "PASS",
+      "passed": 6,
+      "failed": 0,
+      "breakdown": {
+        "ruleTests": 5,
+        "syntheticDatabaseInvariantTests": 1
+      },
+      "databaseInvariantTransactionRolledBack": true
+    },
+    "authenticatedApiSecurity": {
+      "status": "PASS",
+      "harness": "tests/emergency-triage-authenticated-local.integration.cjs",
+      "target": {
+        "host": "127.0.0.1",
+        "port": 5433,
+        "database": "hms_baseline_replay",
+        "user": "postgres",
+        "postgresMajor": "17",
+        "ssl": "disabled on the local disposable server"
+      },
+      "checksPassed": 27,
+      "checksFailed": 0,
+      "checksBlocked": 1,
+      "covered": [
+        "Authentication and existing-permission denial",
+        "Organization context and cross-organization event read",
+        "Encounter/patient parent binding",
+        "Cross-organization staff assignment rejection",
+        "Actor spoofing rejection and authenticated actor attribution",
+        "Idempotent event creation",
+        "Triage finalization, history, and finalized-record immutability",
+        "Optimistic version conflict",
+        "Audit row creation",
+        "Clinical DELETE rejection"
+      ],
+      "remoteConnections": 0,
+      "syntheticRowsRetained": false
+    },
+    "browser": {
+      "status": "BROWSER_ENVIRONMENT_BLOCKED",
+      "executable": "Microsoft Edge",
+      "attemptedFlags": [
+        "--headless=new",
+        "--disable-gpu",
+        "--use-gl=angle",
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
+        "--disable-features=Vulkan"
+      ],
+      "devToolsActivePortCreated": true,
+      "exactError": "Browser DevTools command timed out: Page.enable.",
+      "pageNavigationReached": false,
+      "authenticatedWorkspaceRendered": false
+    },
+    "typescript": {
+      "status": "PASS",
+      "command": "node_modules/.bin/tsc.cmd --noEmit"
+    },
+    "eslint": {
+      "status": "PASS",
+      "command": "npm.cmd run lint -- --no-warn-ignored",
+      "errors": 0,
+      "repositoryWarnings": 52
+    },
+    "productionBuild": {
+      "status": "PASS",
+      "command": "npm.cmd run build",
+      "nextVersion": "16.3.5",
+      "staticPagesGenerated": 130,
+      "networkFontFetchRequired": false,
+      "environmentObservation": "Next reported .env.local as an environment source; no values were inspected or emitted."
+    },
+    "route": {
+      "status": "PASS_SERVER_ONLY",
+      "path": "/emergency",
+      "httpStatus": 200,
+      "authenticatedBrowserView": false
+    },
+    "ownerModuleIntegration": {
+      "status": "PARTIAL",
+      "admissionTransferDischargeOwnerApisInvokedThisRun": false,
+      "note": "Disposition remains an acknowledgement request for the owning workflow; direct owner API integration was outside this verification run."
+    },
+    "localFixtureCleanup": {
+      "status": "PASS",
+      "postflightReadOnly": true,
+      "database": "hms_baseline_replay",
+      "sessionReplicationRole": "origin",
+      "syntheticOrganizations": 0,
+      "syntheticUsers": 0,
+      "syntheticEmergencyEvents": 0,
+      "syntheticTriageAssessments": 0,
+      "testPermissionEntries": 0
+    }
+  },
+  "environmentLimitation": {
+    "id": "headless_browser_devtools_unavailable",
+    "exactError": "Browser DevTools command timed out: Page.enable.",
+    "prevents": "Authenticated visual and interactive verification of /emergency.",
+    "doesNotInvalidate": [
+      "27 passing local API/security checks",
+      "6 passing focused automated tests",
+      "TypeScript pass",
+      "ESLint pass",
+      "production build pass"
+    ],
+    "nextAction": "Rerun only the authenticated direct /emergency browser check in an execution environment where headless Edge accepts loopback CDP commands."
+  },
+  "safety": {
+    "thisRun": {
+      "supabaseConnections": 0,
+      "supabaseSqlStatements": 0,
+      "supabaseWrites": 0,
+      "historicalMigrationsExecuted": 0,
+      "baselineReplayOrReset": 0,
+      "localAdditiveMigrationExecuted": 0,
+      "databaseSchemaChanges": 0,
+      "localSyntheticRowsInsertedAndRemoved": true,
+      "localSyntheticRowsRetained": 0,
+      "productionPatientRowsInspected": false,
+      "emergencyTriageApplicationLogicModified": false,
+      "navigationModified": false,
+      "icuStarted": false
+    },
+    "localCleanupDetail": "A prior interrupted browser attempt was cleaned in one transaction, scoped to its two verified synthetic organizations. SET LOCAL session_replication_role=replica was transaction-scoped for that cleanup only; no persistent setting or schema object changed.",
+    "filesCreatedOrUpdated": [
+      "tests/emergency-triage-authenticated-local.integration.cjs",
+      "src/app/layout.tsx",
+      "src/app/globals.css",
+      "tests/reports/emergency-triage-implementation-report-2026-10-01.md",
+      "tests/reports/emergency-triage-implementation-report-2026-10-01.json"
+    ],
+    "navigationChanges": 0
+  },
+  "blockers": [
+    {
+      "id": "headless_browser_devtools_unavailable",
+      "reason": "Edge CDP Page.enable timed out before page navigation; the browser could not render the authenticated workspace.",
+      "preventsImplementationComplete": false,
+      "preventsBrowserVerification": true
+    }
+  ],
+  "finalClassification": "COMPLETE_WITH_ENVIRONMENT_LIMITATION",
+  "nextAction": "Stop here. Do not begin Phase 6 or ICU work. Repeat only browser verification when a usable local headless-browser DevTools environment is available."
+}

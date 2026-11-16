@@ -1,0 +1,370 @@
+{
+  "title": "Emergency / Triage Implementation Specification",
+  "date": "2026-10-01",
+  "status": "BLOCKED_BY_DECISION",
+  "mode": "specification_only",
+  "scope": {
+    "databaseConnections": 0,
+    "sqlStatements": 0,
+    "databaseWrites": 0,
+    "supabaseConnections": 0,
+    "supabaseWrites": 0,
+    "historicalMigrationsExecuted": 0,
+    "baselineReplayOrResetPerformed": false,
+    "sourceModified": false,
+    "schemaModified": false,
+    "emergencyTriageImplementationStarted": false,
+    "uiModified": false,
+    "navigationModified": false,
+    "createdFiles": [
+      "tests/reports/emergency-triage-implementation-specification-2026-10-01.md",
+      "tests/reports/emergency-triage-implementation-specification-2026-10-01.json"
+    ]
+  },
+  "evidence": {
+    "reviewedReports": [
+      "tests/reports/emergency-triage-readiness-audit.md",
+      "tests/reports/emergency-triage-workflow-contract.md",
+      "tests/reports/emergency-triage-implementation-readiness.md",
+      "tests/reports/hms-domain-architecture-audit.md",
+      "tests/reports/hms-phase3-approved-decision-record-2026-09-30.md",
+      "tests/reports/hms-phase3-human-approval-checklist-2026-09-30.md",
+      "tests/reports/hms-phase4-first-local-replay-2026-10-01.md",
+      "tests/reports/hms-phase4-second-local-replay-2026-10-01.md"
+    ],
+    "reviewedSource": [
+      "src/lib/auth.ts",
+      "src/lib/database.ts",
+      "src/lib/permission-codes.ts",
+      "src/lib/response.ts",
+      "src/lib/errors.ts",
+      "src/modules/audit/audit.writer.ts",
+      "src/modules/emergency-events/*",
+      "src/modules/triage-assessments/*",
+      "src/modules/nursing/nursing-workflow.service.ts",
+      "tests/artifacts/hms-reference-2026-10-01-schema.sql"
+    ],
+    "baselineReplay": {
+      "firstReplay": "PASS",
+      "secondReplay": "PASS_WITH_DOCUMENTED_DISCREPANCIES",
+      "secondReplayCatalogMatchesReference": true,
+      "emergencyTriageSchemaMatches": true,
+      "historicalMigrationHashesMatched": "24/24",
+      "replayWorkRepeatedInThisTask": false,
+      "knownDiscrepancies": [
+        "Earlier aggregate fingerprint digest cannot be reproduced because the temporary first-run serializer was not retained; the recomputed second-run reference/local fingerprints match and section comparisons match.",
+        "One redundant reference trigger summary conflicts with its trigger definition; the replay comparison uses the authoritative definition/enabled state, which matches."
+      ]
+    },
+    "phase3EmergencyTreatment": "Existing Emergency/Triage definitions included unchanged only; this does not approve workflow changes."
+  },
+  "currentState": {
+    "schemaCounts": {
+      "hmsOrdinaryTables": 199,
+      "hmsColumns": 3004,
+      "hmsConstraints": 1250,
+      "hmsIndexes": 518,
+      "hmsRoutines": 42,
+      "hmsTriggers": 104,
+      "hmsSequences": 3,
+      "hmsViews": 1,
+      "rlsEnabledTables": 0,
+      "policies": 0
+    },
+    "emergencyEvents": {
+      "columns": [
+        "id uuid PK DEFAULT gen_random_uuid() NOT NULL",
+        "encounter_id uuid NOT NULL FK encounters(id)",
+        "patient_id uuid NOT NULL FK patients(id)",
+        "event_type text NOT NULL",
+        "severity text NULL",
+        "started_at timestamptz NOT NULL DEFAULT now()",
+        "ended_at timestamptz NULL",
+        "lead_staff_id uuid NULL FK staff(id)",
+        "summary text NULL",
+        "outcome text NULL",
+        "metadata jsonb NOT NULL DEFAULT {}"
+      ],
+      "constraints": 4,
+      "indexes": 1,
+      "triggers": 0,
+      "rls": false,
+      "currentWorkflowStatus": false,
+      "history": false,
+      "tenantCompositeGuard": false
+    },
+    "triageAssessments": {
+      "columns": [
+        "id uuid PK DEFAULT gen_random_uuid() NOT NULL",
+        "patient_id uuid NOT NULL FK patients(id)",
+        "encounter_id uuid NOT NULL FK encounters(id)",
+        "triage_level text NULL",
+        "chief_complaint text NULL",
+        "arrival_mode text NULL",
+        "assessed_by_staff_id uuid NULL FK staff(id)",
+        "assessed_at timestamptz NOT NULL DEFAULT now()",
+        "pain_score numeric NULL",
+        "consciousness_level text NULL",
+        "notes text NULL",
+        "metadata jsonb NOT NULL DEFAULT {}"
+      ],
+      "constraints": 4,
+      "indexes": 1,
+      "triggers": 0,
+      "rls": false,
+      "episodeLink": false,
+      "statusVersionHistory": false
+    },
+    "routes": [
+      { "method": "GET", "path": "/api/v1/encounters/{encounterId}/emergency-events", "permission": "emergency_events.read", "exists": true },
+      { "method": "POST", "path": "/api/v1/encounters/{encounterId}/emergency-events", "permission": "emergency_events.create", "exists": true, "gap": "Route encounterId is not passed to create handler." },
+      { "method": "GET", "path": "/api/v1/emergency-events/{emergencyEventId}", "permission": "emergency_events.read", "exists": true },
+      { "method": "PATCH", "path": "/api/v1/emergency-events/{emergencyEventId}", "permission": "emergency_events.update", "exists": true, "gap": "Mutable in-place update; no lifecycle/version guard." },
+      { "method": "DELETE", "path": "/api/v1/emergency-events/{emergencyEventId}", "permission": "emergency_events.delete", "exists": true, "gap": "Physical delete." },
+      { "method": "GET", "path": "/api/v1/patients/{patientId}/triage-assessments", "permission": "triage_assessments.read", "exists": true },
+      { "method": "POST", "path": "/api/v1/patients/{patientId}/triage-assessments", "permission": "triage_assessments.create", "exists": true, "gap": "Route patientId is not passed to create handler." },
+      { "method": "GET", "path": "/api/v1/triage-assessments/{triageAssessmentId}", "permission": "triage_assessments.read", "exists": true },
+      { "method": "PATCH", "path": "/api/v1/triage-assessments/{triageAssessmentId}", "permission": "triage_assessments.update", "exists": true, "gap": "Mutable in-place update; no finalized immutability/version guard." },
+      { "method": "DELETE", "path": "/api/v1/triage-assessments/{triageAssessmentId}", "permission": "triage_assessments.delete", "exists": true, "gap": "Physical delete." }
+    ],
+    "codeFindings": {
+      "moduleFiles": ["controller", "service", "repository", "validation", "mapper", "types"],
+      "validation": "Zod; free-text triage values; painScore any finite number; client assessor/lead IDs accepted; partial timestamp validation does not verify merged persisted state.",
+      "organizationScope": "Application scoped via auth organization, patient organization, encounter facility, and staff organization; checks and writes currently use separate pool queries.",
+      "transactionHelper": "src/lib/database.ts transaction(callback) supplies PoolClient and handles BEGIN/COMMIT/ROLLBACK.",
+      "authContext": "Verified auth user, organization and role; no staffId in AuthContext.",
+      "auditWriter": "writeAuditEvent(client,event) records app user, organization, action, resource, old/new values, reason, request ID and timestamp in caller transaction.",
+      "auditIntegratedByEmergencyTriage": false,
+      "directCrossModuleCalls": false,
+      "currentRls": "Disabled; retain disabled per approved Phase 3 decision D7."
+    },
+    "permissionCodes": {
+      "emergency_events": ["emergency_events.read", "emergency_events.create", "emergency_events.update", "emergency_events.delete"],
+      "triage_assessments": ["triage_assessments.read", "triage_assessments.create", "triage_assessments.update", "triage_assessments.delete"],
+      "sourceDrift": "PERMISSIONS.TRIAGE currently declares triage.read/create/update; implementation must align to the existing triage_assessments.* catalog and remove controller casts.",
+      "automaticRoleGrants": false
+    },
+    "integrations": {
+      "patientsAndEncounters": "Existing domains; Emergency requires existing patient/encounter; unknown patient unsupported today.",
+      "observations": "Canonical patient/optional encounter measurements; no Emergency integration today.",
+      "nursing": "Assessment/task/monitoring workflows exist; no Emergency integration today.",
+      "laboratory": "Order/specimen/result workflows exist; no Emergency integration today.",
+      "radiology": "Imaging order/study/report workflows exist; no Emergency integration today.",
+      "pharmacy": "Medication request/dispense/administration domains exist; no Emergency integration today.",
+      "admissionsBedsTransfersDischarges": "Separate owning domains; no Emergency orchestration today.",
+      "billing": "Existing encounter finance domains; no Emergency integration today.",
+      "referrals": "Existing referral domain; no Emergency integration today."
+    }
+  },
+  "targetWorkflow": {
+    "ownership": "Emergency owns arrival/episode coordination and lifecycle only; patients, encounters, observations, nursing, diagnostics, pharmacy, admissions, beds, transfers, discharge, billing and referrals remain owned by their domains.",
+    "sequence": ["arrival", "existing patient and encounter", "triage draft/finalize", "provider queue/assignment", "care and treatment", "observation if required", "disposition pending", "owner-domain acknowledgment", "closed disposition"],
+    "unknownPatientFlow": "Unresolved; do not implement provisional identity or invent demographics until approved.",
+    "proposedEmergencyStates": ["awaiting_triage", "triaged", "awaiting_provider", "in_care", "observation", "disposition_pending", "closed", "cancelled", "legacy_unclassified"],
+    "proposedTransitions": {
+      "awaiting_triage": ["triaged", "cancelled", "closed: left_without_being_seen if approved"],
+      "triaged": ["awaiting_provider"],
+      "awaiting_provider": ["in_care", "observation", "disposition_pending"],
+      "in_care": ["observation", "disposition_pending"],
+      "observation": ["in_care", "disposition_pending"],
+      "disposition_pending": ["closed after owner acknowledgment", "in_care", "observation"],
+      "closed": ["terminal; reopen only under approved audited rule"],
+      "cancelled": ["terminal"],
+      "legacy_unclassified": ["excluded from active queue pending reviewed reconciliation"]
+    },
+    "proposedClosedDispositions": ["discharged", "admitted", "transferred", "left_without_being_seen", "left_against_medical_advice", "deceased"],
+    "triageStatuses": ["draft", "finalized", "superseded", "voided", "legacy_unclassified"],
+    "triageLineageTypes": ["initial", "reassessment", "correction"],
+    "approval": "All state/value proposals remain unapproved unless explicitly recorded in an approval register."
+  },
+  "additiveDataPlan": [
+    { "object": "hms.emergency_events", "change": "workflow_status", "required": true, "purpose": "Persist lifecycle; legacy rows only legacy_unclassified; CHECK values gated." },
+    { "object": "hms.emergency_events", "change": "disposition", "required": true, "purpose": "Controlled close result separate from legacy outcome; values and consistency rule gated." },
+    { "object": "hms.emergency_events", "change": "closed_at", "required": true, "purpose": "Unambiguous close timestamp rather than reinterpret ended_at." },
+    { "object": "hms.emergency_events", "change": "version positive integer", "required": true, "purpose": "CAS/optimistic concurrency." },
+    { "object": "hms.emergency_events", "change": "cancellation_reason and optional duplicate_of_event_id self-FK", "required": "reason required; duplicate link decision gated", "purpose": "Retained cancellation and duplicate lineage." },
+    { "object": "hms.triage_assessments", "change": "emergency_event_id FK", "required": true, "purpose": "Bind assessment to the exact episode and same patient/encounter." },
+    { "object": "hms.triage_assessments", "change": "assessment_status, assessment_type, supersedes_assessment_id, revision_sequence, version", "required": true, "purpose": "Draft/final lifecycle, reassessment/correction lineage, serialization; exact value checks gated." },
+    { "object": "hms.triage_assessments", "change": "finalized_at, voided_at, void_reason, correction_reason", "required": true, "purpose": "Server-stamped lifecycle and retained rationale." },
+    { "object": "hms.triage_assessment_history", "change": "new append-only history table", "required": true, "purpose": "Immutable clinical snapshots, chain, action, actor/performer, reason, time and request reference." },
+    { "object": "hms.emergency_action_requests", "change": "new minimal idempotency ledger", "required": true, "purpose": "Unique org/operation/scope/key plus request hash/result resource; no PHI snapshot." },
+    { "object": "HMS relational keys", "change": "composite encounter-patient key/FKs and event-patient-encounter key/FK", "required": true, "purpose": "Database-enforced patient/encounter/episode consistency after count-only preflight." },
+    { "object": "HMS tenant guard", "change": "validated constraint trigger or equivalent for patient/facility organization and staff organization", "required": true, "purpose": "Prevent cross-organization relationships and invalid parent moves; no RLS change." },
+    { "object": "Emergency/Triage indexes", "change": "episode queue, assessment chain/history, encounter/patient history, idempotency unique indexes", "required": true, "purpose": "Scoped stable queue/history and uniqueness; exact set follows query review." }
+  ],
+  "auditHistory": {
+    "emergency": "Shared audit_logs writer is canonical for episode transition/assignment/disposition; use same transaction client. No duplicate Emergency history table unless review finds reconstructibility gap.",
+    "triage": "Dedicated append-only assessment snapshot/lineage table plus shared audit event; both atomic with mutation.",
+    "attribution": "Server-derived auth/app user; staff actor/performer/assignment are distinct; no client-selected actor fields.",
+    "finalized": "Immutable; reassessment/correction append new entry.",
+    "void": "Retain values, mark invalid with reason/actor/time; no physical clinical DELETE.",
+    "retentionAndVisibility": "Unresolved owner policy."
+  },
+  "tenantSecurity": [
+    "Organization from verified auth only; SQL scope through encounter facility.",
+    "Validate and lock patient, encounter, facility, organization, staff and parent episode in the same transaction as write.",
+    "Composite keys/FKs for patient/encounter and event/assessment links; validated trigger or equivalent for cross-table organization relationships and parent moves.",
+    "Resolve authenticated app user and eligible staff in transaction; actor must not be accepted from request body.",
+    "Scoped history queries and 404 for out-of-scope resources; no existence leak.",
+    "Nested route parents are authoritative and must match item/body parents.",
+    "Keep RLS disabled as approved in Phase 3; retain application-layer authorization."
+  ],
+  "permissions": {
+    "canonicalCodes": {
+      "episodeRead": "emergency_events.read",
+      "episodeCreate": "emergency_events.create",
+      "episodeUpdateAssignmentTransitionCancelDisposition": "emergency_events.update",
+      "triageRead": "triage_assessments.read",
+      "triageCreateAndReassess": "triage_assessments.create",
+      "triageDraftFinalizeCorrectVoid": "triage_assessments.update",
+      "clinicalDelete": null
+    },
+    "unusedExistingDeleteCodes": ["emergency_events.delete", "triage_assessments.delete"],
+    "triageConstantFix": "Change PERMISSIONS.TRIAGE values/type references to exact existing triage_assessments.* codes; remove casts; do not seed triage.* duplicates.",
+    "roleMappingApproved": false,
+    "automaticGrants": false,
+    "finerGrainedNewCodes": "Not specified; requires explicit approval if existing broad update codes are insufficient."
+  },
+  "transactionsConcurrency": {
+    "helper": "Existing transaction(callback) and PoolClient.",
+    "mandatoryAtomicUnits": [
+      "related scope validation + episode create/update + audit",
+      "episode transition/disposition + version + idempotency + audit",
+      "triage finalization/reassessment/correction/void + chain sequence + history + audit",
+      "idempotency claim and command result"
+    ],
+    "locking": "FOR UPDATE on episode and current assessment/chain head for state-changing commands.",
+    "versioning": "expectedVersion CAS; stale writes return 409.",
+    "idempotency": "Idempotency-Key plus canonical request hash; same key/hash returns original result, mismatched hash conflicts.",
+    "crossModule": "Same PoolClient only when owning service supports an agreed shared transaction; otherwise idempotent pending/outbox and owner acknowledgment, without holding a transaction over network I/O."
+  },
+  "apiContract": {
+    "response": "Existing ApiResponse success/data/meta and error/message/code/details envelopes.",
+    "pagination": { "defaultPage": 1, "defaultLimit": 20, "maxLimit": 100, "ordering": "stable timestamp plus ID" },
+    "errors": { "validation": 400, "unauthenticated": 401, "forbidden": 403, "scopedNotFound": 404, "conflictOrStaleVersion": 409, "unexpected": 500 },
+    "commands": ["transition", "assignment", "disposition", "cancel", "conditional reopen", "triage finalize", "reassess", "correct", "void"],
+    "delete": "No clinical DELETE route; retire existing physical DELETE behavior before UI access.",
+    "newRoutes": [
+      "GET /api/v1/emergency-events",
+      "POST /api/v1/emergency-events/{eventId}/transitions",
+      "POST /api/v1/emergency-events/{eventId}/assignments",
+      "POST /api/v1/emergency-events/{eventId}/disposition",
+      "POST /api/v1/emergency-events/{eventId}/cancel",
+      "POST /api/v1/emergency-events/{eventId}/reopen (decision gated)",
+      "GET /api/v1/emergency-events/{eventId}/history",
+      "GET|POST /api/v1/emergency-events/{eventId}/triage-assessments",
+      "POST /api/v1/triage-assessments/{assessmentId}/finalize",
+      "POST /api/v1/triage-assessments/{assessmentId}/reassessments",
+      "POST /api/v1/triage-assessments/{assessmentId}/corrections",
+      "POST /api/v1/triage-assessments/{assessmentId}/void"
+    ]
+  },
+  "uiContract": {
+    "futureWorkspace": ["active queue", "arrival handoff", "episode timeline", "triage and reassessment history", "observations/chart context", "assignment", "owner-domain links", "disposition pending/closed states"],
+    "legacyUnclassified": "Outside active queues pending authorized reconciliation.",
+    "navigationFrozen": true,
+    "implemented": false
+  },
+  "testPlan": [
+    "Additive migration and legacy preservation/rollback on disposable full-schema target",
+    "Repository scoping, explicit SQL, parent binding, constraints, indexes, pagination, no hard delete",
+    "Service transition/validation/rollback tests",
+    "API auth, parent binding, envelopes, errors, pagination, no existence leak",
+    "Two-organization tenant and relational mismatch tests",
+    "Actor spoofing, active staff eligibility, assignment and permission matrix tests",
+    "Idempotency same-key replay and different-payload conflict",
+    "Concurrent transition/finalize/correct version conflict and unique sequence tests",
+    "Audit/history atomicity, immutable snapshots, reason/actor checks",
+    "Draft/finalize/reassess/correct/void and finalized-record behavior",
+    "Disposition/cancellation/owner acknowledgment and retry behavior",
+    "Unknown identity tests only if that policy is approved",
+    "Synthetic authenticated browser tests after backend gates; navigation remains unchanged"
+  ],
+  "implementationOrder": [
+    "Preflight decisions, safe count-only legacy integrity review, permission/actor/integration contract review",
+    "Additive migration",
+    "Migration verification on authorized disposable full-schema target",
+    "Transactional backend",
+    "Security tests",
+    "Integration tests",
+    "API tests",
+    "UI after backend/test gates",
+    "Synthetic browser verification"
+  ],
+  "openDecisions": [
+    {
+      "id": "ED1",
+      "decision": "Acuity, pain, arrival/consciousness vocabularies, required fields, and reassessment cadence",
+      "why": "Controls persisted values, validation, queue ordering, and clinical intervals.",
+      "proposal": "Stable canonical codes and configured labels; no assumed five-level or 0-10 scale.",
+      "approval": "UNRESOLVED",
+      "blocks": ["triage constraints", "validation", "queue logic", "triage UI"]
+    },
+    {
+      "id": "ED2",
+      "decision": "Emergency transition/disposition matrix for LWBS, LAMA, death, cancellation, reopening and clinical prerequisites",
+      "why": "Controls legal state changes and safe closure.",
+      "proposal": "Section 3 candidate graph; close only after required owner-domain acknowledgment.",
+      "approval": "UNRESOLVED",
+      "blocks": ["episode state constraints", "transition/disposition commands"]
+    },
+    {
+      "id": "ED3",
+      "decision": "Unknown-patient first-release scope, provisional identity, matching and reconciliation authority",
+      "why": "Patient model requires normal identity/MRN; unsafe invention or merge could damage linked records.",
+      "proposal": "Reuse Patients; approve a safe provisional path or explicitly defer unidentified patients.",
+      "approval": "UNRESOLVED",
+      "blocks": ["arrival/intake scope", "Patient schema/API dependency"]
+    },
+    {
+      "id": "ED4",
+      "decision": "Triage reassessment/correction/void model, authority, retention, amendment visibility, legal hold and deletion exception",
+      "why": "Controls immutable lineage, permissions and clinical record visibility/retention.",
+      "proposal": "Append reassessment/correction; retain old facts; no physical clinical deletion.",
+      "approval": "UNRESOLVED",
+      "blocks": ["assessment history schema", "finalize/correct/void APIs", "history visibility/retention"]
+    },
+    {
+      "id": "ED5",
+      "decision": "Actor versus on-behalf performer and active staff/qualification/assignment/supervisor policy",
+      "why": "Prevents spoofed clinical attribution and unsafe assignments.",
+      "proposal": "Actor from auth; performer defaults to actor staff; assignment separately validated; proxy requires reason and dual audit.",
+      "approval": "UNRESOLVED",
+      "blocks": ["actor/assessor semantics", "assignment/finalization rules"]
+    },
+    {
+      "id": "ED6",
+      "decision": "Action-to-role mapping and whether existing broad update codes are sufficient",
+      "why": "Determines least privilege for disposition/finalize/correct/void; prior audit did not find Hargeisa grants.",
+      "proposal": "Use existing canonical codes; no duplicate triage.* codes and no automatic grants.",
+      "approval": "UNRESOLVED",
+      "blocks": ["final role/action authorization map", "any decision to add finer codes or grants"]
+    },
+    {
+      "id": "ED7",
+      "decision": "Owning-module acknowledgment, transaction composition, idempotency and retry semantics for admissions, beds, transfer, discharge and referral",
+      "why": "Emergency cannot report a destination completed before its owner confirms it.",
+      "proposal": "Same-client service call when supported; otherwise idempotent pending/outbox until acknowledgment.",
+      "approval": "UNRESOLVED",
+      "blocks": ["each dependent terminal integration/action"]
+    },
+    {
+      "id": "ED8",
+      "decision": "Release of navigation freeze",
+      "why": "Sidebar/navigation entry is explicitly frozen.",
+      "proposal": "Keep navigation unchanged until separately released.",
+      "approval": "UNRESOLVED",
+      "blocks": ["navigation entry only; not DB/backend implementation"]
+    }
+  ],
+  "resolvedTechnicalFindings": [
+    "The shared audit writer accepts the caller PoolClient and records actor/org/action/old-new/reason/request ID; reuse it for Emergency lifecycle auditing.",
+    "The Phase 3 approved baseline and Phase 4 two-replay prerequisite are complete; no replay work is required for this task.",
+    "The canonical existing Triage permission family is triage_assessments.*; the source constant mismatch is a code correction, not approval for duplicate permission codes."
+  ],
+  "finalGate": {
+    "status": "BLOCKED_BY_DECISION",
+    "reason": "Clinical/business choices required for safe Emergency/Triage database/backend behavior remain unapproved.",
+    "implementationStarted": false
+  }
+}

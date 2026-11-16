@@ -1,0 +1,1962 @@
+{
+  "title": "HMS Emergency/Triage Local Pre/Post Migration Fingerprint Verification",
+  "date": "2026-10-01",
+  "finalStatus": "PASS",
+  "scope": "Local disposable PostgreSQL only; approved baseline schema replay followed by exactly the Emergency/Triage workflow migration.",
+  "target": {
+    "database": "hms_baseline_replay",
+    "user": "postgres",
+    "server_version": "17.11",
+    "address": "127.0.0.1/32",
+    "port": 5433,
+    "data_directory": "C:/pgsql/hms-replay-data",
+    "transaction_read_only": "on",
+    "verificationTransactionReadOnly": true
+  },
+  "inputs": {
+    "approvedCapture": {
+      "path": "tests/reports/hms-live-schema-capture-2026-09-30.json",
+      "schemaFingerprintSha256": "d8381c8f9f615e466bc91f2cae5ebfb99bab3dbab3f2027fee7451d9d665dd92"
+    },
+    "baselineReplaySql": {
+      "path": "tests/artifacts/hms-reference-2026-10-01-schema.sql",
+      "sha256": "DBACFF624428B4FC5500E00749CF803235D872711E2114D422843EA9414342D5",
+      "appliedToLocalReplay": true
+    },
+    "migration": {
+      "path": "database/migrations/20261001_emergency_triage_workflow.sql",
+      "sha256": "4311642FDA31DD94B6B7B1EF499EE84E4EA35940EA5CCFA8B0D6CC8119C21A27",
+      "appliedToLocalReplay": true
+    }
+  },
+  "baselineReproduction": {
+    "preMigrationFingerprintSha256": "d8381c8f9f615e466bc91f2cae5ebfb99bab3dbab3f2027fee7451d9d665dd92",
+    "expectedPreMigrationFingerprintSha256": "d8381c8f9f615e466bc91f2cae5ebfb99bab3dbab3f2027fee7451d9d665dd92",
+    "matched": true,
+    "previousPostSchemaRecreated": true,
+    "existingDataPreservation": {
+      "table": "hms.permissions",
+      "rows": 6,
+      "exactRowsPreserved": true
+    },
+    "otherNonzeroHmsTables": [],
+    "remoteConnection": false
+  },
+  "postMigration": {
+    "fingerprintSha256": "d45d52a6bca845d3d763c01d86f5c9c49d1e3bdd84d474f8bbe9a3a6053faa42",
+    "expectedPostMigrationFingerprintSha256": "d45d52a6bca845d3d763c01d86f5c9c49d1e3bdd84d474f8bbe9a3a6053faa42",
+    "expectedPostMigrationFingerprintRecorded": true,
+    "matchedExpectedPostMigrationFingerprint": true,
+    "onlyMigrationAppliedAfterBaseline": true,
+    "differencesAreOnlyEmergencyTriageMigration": true,
+    "unrelatedDifferences": [],
+    "structuralDiff": {
+      "relations": {
+        "extra": [
+          {
+            "name": "emergency_action_requests",
+            "object_type": "ordinary_table",
+            "persistence": "p",
+            "rls_enabled": false,
+            "rls_forced": false
+          },
+          {
+            "name": "patient_identity_history",
+            "object_type": "ordinary_table",
+            "persistence": "p",
+            "rls_enabled": false,
+            "rls_forced": false
+          },
+          {
+            "name": "triage_assessment_history",
+            "object_type": "ordinary_table",
+            "persistence": "p",
+            "rls_enabled": false,
+            "rls_forced": false
+          }
+        ],
+        "missing": [],
+        "changed": []
+      },
+      "columns": {
+        "extra": [
+          {
+            "table": "emergency_action_requests",
+            "name": "id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "NO",
+            "column_default": "gen_random_uuid()",
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "status",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "NO",
+            "column_default": "'processing'::text",
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "destination_domain",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "destination_resource_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "result_resource_type",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "result_resource_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "actor_user_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "response_status",
+            "data_type": "integer",
+            "udt_schema": "pg_catalog",
+            "udt_name": "int4",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": 32,
+            "numeric_scale": 0,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "created_at",
+            "data_type": "timestamp with time zone",
+            "udt_schema": "pg_catalog",
+            "udt_name": "timestamptz",
+            "is_nullable": "NO",
+            "column_default": "now()",
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": 6
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "completed_at",
+            "data_type": "timestamp with time zone",
+            "udt_schema": "pg_catalog",
+            "udt_name": "timestamptz",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": 6
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "organization_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "encounter_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_event_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "triage_assessment_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "patient_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "operation",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "idempotency_key",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "request_hash",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_events",
+            "name": "workflow_status",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "NO",
+            "column_default": "'awaiting_triage'::text",
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_events",
+            "name": "requested_disposition",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_events",
+            "name": "disposition",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_events",
+            "name": "disposition_reason",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_events",
+            "name": "closed_at",
+            "data_type": "timestamp with time zone",
+            "udt_schema": "pg_catalog",
+            "udt_name": "timestamptz",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": 6
+          },
+          {
+            "table": "emergency_events",
+            "name": "version",
+            "data_type": "integer",
+            "udt_schema": "pg_catalog",
+            "udt_name": "int4",
+            "is_nullable": "NO",
+            "column_default": "1",
+            "character_maximum_length": null,
+            "numeric_precision": 32,
+            "numeric_scale": 0,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_events",
+            "name": "cancellation_reason",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "emergency_events",
+            "name": "duplicate_of_event_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "NO",
+            "column_default": "gen_random_uuid()",
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "patient_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "canonical_patient_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "action_type",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "reason",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "evidence_reference",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "actor_user_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "request_id",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "occurred_at",
+            "data_type": "timestamp with time zone",
+            "udt_schema": "pg_catalog",
+            "udt_name": "timestamptz",
+            "is_nullable": "NO",
+            "column_default": "now()",
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": 6
+          },
+          {
+            "table": "patients",
+            "name": "identity_status",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "NO",
+            "column_default": "'identified'::text",
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "patients",
+            "name": "provisional_identifier",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "NO",
+            "column_default": "gen_random_uuid()",
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "new_snapshot",
+            "data_type": "jsonb",
+            "udt_schema": "pg_catalog",
+            "udt_name": "jsonb",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "reason",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "actor_user_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "actor_staff_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "request_id",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "idempotency_key",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "occurred_at",
+            "data_type": "timestamp with time zone",
+            "udt_schema": "pg_catalog",
+            "udt_name": "timestamptz",
+            "is_nullable": "NO",
+            "column_default": "now()",
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": 6
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "emergency_event_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "patient_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "encounter_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "sequence_number",
+            "data_type": "integer",
+            "udt_schema": "pg_catalog",
+            "udt_name": "int4",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": 32,
+            "numeric_scale": 0,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "action_type",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "previous_assessment_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "old_snapshot",
+            "data_type": "jsonb",
+            "udt_schema": "pg_catalog",
+            "udt_name": "jsonb",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessments",
+            "name": "emergency_event_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessments",
+            "name": "assessment_status",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessments",
+            "name": "assessment_type",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessments",
+            "name": "supersedes_assessment_id",
+            "data_type": "uuid",
+            "udt_schema": "pg_catalog",
+            "udt_name": "uuid",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessments",
+            "name": "revision_sequence",
+            "data_type": "integer",
+            "udt_schema": "pg_catalog",
+            "udt_name": "int4",
+            "is_nullable": "NO",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": 32,
+            "numeric_scale": 0,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessments",
+            "name": "version",
+            "data_type": "integer",
+            "udt_schema": "pg_catalog",
+            "udt_name": "int4",
+            "is_nullable": "NO",
+            "column_default": "1",
+            "character_maximum_length": null,
+            "numeric_precision": 32,
+            "numeric_scale": 0,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessments",
+            "name": "acuity_level",
+            "data_type": "smallint",
+            "udt_schema": "pg_catalog",
+            "udt_name": "int2",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": 16,
+            "numeric_scale": 0,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessments",
+            "name": "arrival_mode_code",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessments",
+            "name": "consciousness_code",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessments",
+            "name": "finalized_at",
+            "data_type": "timestamp with time zone",
+            "udt_schema": "pg_catalog",
+            "udt_name": "timestamptz",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": 6
+          },
+          {
+            "table": "triage_assessments",
+            "name": "voided_at",
+            "data_type": "timestamp with time zone",
+            "udt_schema": "pg_catalog",
+            "udt_name": "timestamptz",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": 6
+          },
+          {
+            "table": "triage_assessments",
+            "name": "void_reason",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          },
+          {
+            "table": "triage_assessments",
+            "name": "correction_reason",
+            "data_type": "text",
+            "udt_schema": "pg_catalog",
+            "udt_name": "text",
+            "is_nullable": "YES",
+            "column_default": null,
+            "character_maximum_length": null,
+            "numeric_precision": null,
+            "numeric_scale": null,
+            "datetime_precision": null
+          }
+        ],
+        "missing": [],
+        "changed": [
+          {
+            "key": "patients\u0000medical_record_number",
+            "reference": {
+              "table": "patients",
+              "name": "medical_record_number",
+              "data_type": "text",
+              "udt_schema": "pg_catalog",
+              "udt_name": "text",
+              "is_nullable": "NO",
+              "column_default": null,
+              "character_maximum_length": null,
+              "numeric_precision": null,
+              "numeric_scale": null,
+              "datetime_precision": null
+            },
+            "postMigration": {
+              "table": "patients",
+              "name": "medical_record_number",
+              "data_type": "text",
+              "udt_schema": "pg_catalog",
+              "udt_name": "text",
+              "is_nullable": "YES",
+              "column_default": null,
+              "character_maximum_length": null,
+              "numeric_precision": null,
+              "numeric_scale": null,
+              "datetime_precision": null
+            }
+          },
+          {
+            "key": "patients\u0000first_name",
+            "reference": {
+              "table": "patients",
+              "name": "first_name",
+              "data_type": "text",
+              "udt_schema": "pg_catalog",
+              "udt_name": "text",
+              "is_nullable": "NO",
+              "column_default": null,
+              "character_maximum_length": null,
+              "numeric_precision": null,
+              "numeric_scale": null,
+              "datetime_precision": null
+            },
+            "postMigration": {
+              "table": "patients",
+              "name": "first_name",
+              "data_type": "text",
+              "udt_schema": "pg_catalog",
+              "udt_name": "text",
+              "is_nullable": "YES",
+              "column_default": null,
+              "character_maximum_length": null,
+              "numeric_precision": null,
+              "numeric_scale": null,
+              "datetime_precision": null
+            }
+          }
+        ]
+      },
+      "constraints": {
+        "extra": [
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_actor_user_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (actor_user_id) REFERENCES hms.app_users(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_destination_domain_check",
+            "constraint_type": "check",
+            "definition": "CHECK (destination_domain IS NULL OR destination_domain = ANY (ARRAY['admissions'::text, 'beds'::text, 'transfers'::text, 'discharges'::text, 'referrals'::text]))",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_emergency_event_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (emergency_event_id) REFERENCES hms.emergency_events(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_encounter_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (encounter_id) REFERENCES hms.encounters(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_idempotency_key_check",
+            "constraint_type": "check",
+            "definition": "CHECK (length(TRIM(BOTH FROM idempotency_key)) >= 1 AND length(TRIM(BOTH FROM idempotency_key)) <= 150)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_operation_check",
+            "constraint_type": "check",
+            "definition": "CHECK (operation = ANY (ARRAY['create_episode'::text, 'transition'::text, 'assignment'::text, 'disposition'::text, 'cancel'::text, 'triage_create'::text, 'triage_finalize'::text, 'triage_reassess'::text, 'triage_correct'::text, 'triage_void'::text, 'provisional_patient'::text, 'identity_reconcile'::text]))",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_organization_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (organization_id) REFERENCES hms.organizations(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_organization_id_operation_idempot_key",
+            "constraint_type": "unique",
+            "definition": "UNIQUE (organization_id, operation, idempotency_key)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_patient_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (patient_id) REFERENCES hms.patients(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_pkey",
+            "constraint_type": "primary_key",
+            "definition": "PRIMARY KEY (id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_request_hash_check",
+            "constraint_type": "check",
+            "definition": "CHECK (request_hash ~ '^[0-9a-f]{64}$'::text)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_status_check",
+            "constraint_type": "check",
+            "definition": "CHECK (status = ANY (ARRAY['processing'::text, 'completed'::text, 'pending_owner'::text, 'acknowledged'::text, 'failed'::text]))",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_triage_assessment_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (triage_assessment_id) REFERENCES hms.triage_assessments(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_cancel_reason_check",
+            "constraint_type": "check",
+            "definition": "CHECK (workflow_status <> 'cancelled'::text OR length(TRIM(BOTH FROM COALESCE(cancellation_reason, ''::text))) > 0)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_closed_shape_check",
+            "constraint_type": "check",
+            "definition": "CHECK (workflow_status = 'closed'::text AND disposition IS NOT NULL AND closed_at IS NOT NULL AND (disposition <> ALL (ARRAY['LWBS'::text, 'LAMA'::text]) OR length(TRIM(BOTH FROM COALESCE(disposition_reason, ''::text))) > 0) OR workflow_status <> 'closed'::text AND disposition IS NULL AND closed_at IS NULL)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_disposition_check",
+            "constraint_type": "check",
+            "definition": "CHECK (disposition IS NULL OR disposition = ANY (ARRAY['discharged'::text, 'admitted'::text, 'transferred'::text, 'LWBS'::text, 'LAMA'::text, 'deceased'::text]))",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_duplicate_fk",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (duplicate_of_event_id) REFERENCES hms.emergency_events(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_encounter_patient_uk",
+            "constraint_type": "unique",
+            "definition": "UNIQUE (id, encounter_id, patient_id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_patient_encounter_fk",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (encounter_id, patient_id) REFERENCES hms.encounters(id, patient_id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_pending_disposition_check",
+            "constraint_type": "check",
+            "definition": "CHECK (workflow_status = 'disposition_pending'::text AND requested_disposition IS NOT NULL OR workflow_status <> 'disposition_pending'::text AND requested_disposition IS NULL)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_requested_disposition_check",
+            "constraint_type": "check",
+            "definition": "CHECK (requested_disposition IS NULL OR requested_disposition = ANY (ARRAY['discharged'::text, 'admitted'::text, 'transferred'::text, 'LWBS'::text, 'LAMA'::text, 'deceased'::text]))",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_version_check",
+            "constraint_type": "check",
+            "definition": "CHECK (version > 0)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_workflow_status_check",
+            "constraint_type": "check",
+            "definition": "CHECK (workflow_status = ANY (ARRAY['awaiting_triage'::text, 'triaged'::text, 'awaiting_provider'::text, 'in_care'::text, 'observation'::text, 'disposition_pending'::text, 'closed'::text, 'cancelled'::text, 'legacy_unclassified'::text]))",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "encounters",
+            "name": "encounters_emergency_id_patient_uk",
+            "constraint_type": "unique",
+            "definition": "UNIQUE (id, patient_id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "patient_identity_history_action_type_check",
+            "constraint_type": "check",
+            "definition": "CHECK (action_type = ANY (ARRAY['provisional_created'::text, 'identity_reconciled'::text]))",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "patient_identity_history_actor_user_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (actor_user_id) REFERENCES hms.app_users(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "patient_identity_history_canonical_patient_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (canonical_patient_id) REFERENCES hms.patients(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "patient_identity_history_check",
+            "constraint_type": "check",
+            "definition": "CHECK (canonical_patient_id IS NULL OR canonical_patient_id <> patient_id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "patient_identity_history_patient_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (patient_id) REFERENCES hms.patients(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "patient_identity_history_pkey",
+            "constraint_type": "primary_key",
+            "definition": "PRIMARY KEY (id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "patient_identity_history_reason_check",
+            "constraint_type": "check",
+            "definition": "CHECK (length(TRIM(BOTH FROM reason)) >= 1 AND length(TRIM(BOTH FROM reason)) <= 2000)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "patients",
+            "name": "patients_identity_shape_check",
+            "constraint_type": "check",
+            "definition": "CHECK (identity_status = 'identified'::text AND first_name IS NOT NULL AND medical_record_number IS NOT NULL AND provisional_identifier IS NULL AND merged_into_patient_id IS NULL OR identity_status = 'provisional'::text AND first_name IS NULL AND medical_record_number IS NULL AND provisional_identifier IS NOT NULL AND merged_into_patient_id IS NULL OR identity_status = 'merged'::text AND merged_into_patient_id IS NOT NULL)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "patients",
+            "name": "patients_identity_status_check",
+            "constraint_type": "check",
+            "definition": "CHECK (identity_status = ANY (ARRAY['identified'::text, 'provisional'::text, 'merged'::text]))",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_action_type_check",
+            "constraint_type": "check",
+            "definition": "CHECK (action_type = ANY (ARRAY['draft_created'::text, 'draft_updated'::text, 'finalized'::text, 'reassessment_created'::text, 'correction_created'::text, 'voided'::text]))",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_actor_staff_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (actor_staff_id) REFERENCES hms.staff(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_actor_user_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (actor_user_id) REFERENCES hms.app_users(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_emergency_event_id_encounter_id__fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (emergency_event_id, encounter_id, patient_id) REFERENCES hms.emergency_events(id, encounter_id, patient_id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_emergency_event_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (emergency_event_id) REFERENCES hms.emergency_events(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_encounter_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (encounter_id) REFERENCES hms.encounters(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_patient_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (patient_id) REFERENCES hms.patients(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_pkey",
+            "constraint_type": "primary_key",
+            "definition": "PRIMARY KEY (id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_previous_assessment_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (previous_assessment_id) REFERENCES hms.triage_assessments(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_sequence_number_check",
+            "constraint_type": "check",
+            "definition": "CHECK (sequence_number > 0)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_triage_assessment_id_fkey",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (triage_assessment_id) REFERENCES hms.triage_assessments(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_triage_assessment_id_sequence_num_key",
+            "constraint_type": "unique",
+            "definition": "UNIQUE (triage_assessment_id, sequence_number)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessment_acuity_check",
+            "constraint_type": "check",
+            "definition": "CHECK (acuity_level IS NULL OR acuity_level >= 1 AND acuity_level <= 5)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessment_arrival_mode_check",
+            "constraint_type": "check",
+            "definition": "CHECK (arrival_mode_code IS NULL OR arrival_mode_code = ANY (ARRAY['walk_in'::text, 'ambulance'::text, 'private_vehicle'::text, 'interfacility_transfer'::text, 'referral'::text, 'police'::text, 'other'::text, 'unknown'::text]))",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessment_consciousness_check",
+            "constraint_type": "check",
+            "definition": "CHECK (consciousness_code IS NULL OR consciousness_code = ANY (ARRAY['alert'::text, 'responds_to_voice'::text, 'responds_to_pain'::text, 'unresponsive'::text, 'unable_to_assess'::text]))",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessment_emergency_event_fk",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (emergency_event_id) REFERENCES hms.emergency_events(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessment_pain_check",
+            "constraint_type": "check",
+            "definition": "CHECK (pain_score IS NULL OR pain_score >= 0::numeric AND pain_score <= 10::numeric)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessment_shape_check",
+            "constraint_type": "check",
+            "definition": "CHECK (assessment_status = 'finalized'::text AND finalized_at IS NOT NULL AND acuity_level >= 1 AND acuity_level <= 5 AND assessed_by_staff_id IS NOT NULL OR assessment_status <> 'finalized'::text)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessment_status_check",
+            "constraint_type": "check",
+            "definition": "CHECK (assessment_status = ANY (ARRAY['draft'::text, 'finalized'::text, 'superseded'::text, 'voided'::text, 'legacy_unclassified'::text]))",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessment_supersedes_fk",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (supersedes_assessment_id) REFERENCES hms.triage_assessments(id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessment_type_check",
+            "constraint_type": "check",
+            "definition": "CHECK (assessment_type = ANY (ARRAY['initial'::text, 'reassessment'::text, 'correction'::text, 'legacy_unclassified'::text]))",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessment_version_check",
+            "constraint_type": "check",
+            "definition": "CHECK (version > 0 AND revision_sequence > 0)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessment_void_shape_check",
+            "constraint_type": "check",
+            "definition": "CHECK (assessment_status <> 'voided'::text OR voided_at IS NOT NULL AND length(TRIM(BOTH FROM COALESCE(void_reason, ''::text))) > 0)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessments_encounter_patient_fk",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (encounter_id, patient_id) REFERENCES hms.encounters(id, patient_id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessments_event_pair_fk",
+            "constraint_type": "foreign_key",
+            "definition": "FOREIGN KEY (emergency_event_id, encounter_id, patient_id) REFERENCES hms.emergency_events(id, encounter_id, patient_id)",
+            "deferrable": false,
+            "initially_deferred": false,
+            "validated": true
+          }
+        ],
+        "missing": [],
+        "changed": []
+      },
+      "indexes": {
+        "extra": [
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_event_idx",
+            "unique": false,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE INDEX emergency_action_requests_event_idx ON hms.emergency_action_requests USING btree (emergency_event_id, created_at DESC)",
+            "access_method": "btree"
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_organization_id_operation_idempot_key",
+            "unique": true,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE UNIQUE INDEX emergency_action_requests_organization_id_operation_idempot_key ON hms.emergency_action_requests USING btree (organization_id, operation, idempotency_key)",
+            "access_method": "btree"
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_pending_idx",
+            "unique": false,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE INDEX emergency_action_requests_pending_idx ON hms.emergency_action_requests USING btree (status, created_at) WHERE (status = ANY (ARRAY['processing'::text, 'pending_owner'::text]))",
+            "access_method": "btree"
+          },
+          {
+            "table": "emergency_action_requests",
+            "name": "emergency_action_requests_pkey",
+            "unique": true,
+            "primary": true,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE UNIQUE INDEX emergency_action_requests_pkey ON hms.emergency_action_requests USING btree (id)",
+            "access_method": "btree"
+          },
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_encounter_patient_uk",
+            "unique": true,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE UNIQUE INDEX emergency_events_encounter_patient_uk ON hms.emergency_events USING btree (id, encounter_id, patient_id)",
+            "access_method": "btree"
+          },
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_encounter_queue_idx",
+            "unique": false,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE INDEX emergency_events_encounter_queue_idx ON hms.emergency_events USING btree (encounter_id, workflow_status, started_at DESC, id)",
+            "access_method": "btree"
+          },
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_queue_idx",
+            "unique": false,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE INDEX emergency_events_queue_idx ON hms.emergency_events USING btree (workflow_status, started_at DESC, id)",
+            "access_method": "btree"
+          },
+          {
+            "table": "encounters",
+            "name": "encounters_emergency_id_patient_uk",
+            "unique": true,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE UNIQUE INDEX encounters_emergency_id_patient_uk ON hms.encounters USING btree (id, patient_id)",
+            "access_method": "btree"
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "patient_identity_history_pkey",
+            "unique": true,
+            "primary": true,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE UNIQUE INDEX patient_identity_history_pkey ON hms.patient_identity_history USING btree (id)",
+            "access_method": "btree"
+          },
+          {
+            "table": "patients",
+            "name": "patients_provisional_identifier_org_uidx",
+            "unique": true,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE UNIQUE INDEX patients_provisional_identifier_org_uidx ON hms.patients USING btree (organization_id, provisional_identifier) WHERE (provisional_identifier IS NOT NULL)",
+            "access_method": "btree"
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_idempotency_uidx",
+            "unique": true,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE UNIQUE INDEX triage_assessment_history_idempotency_uidx ON hms.triage_assessment_history USING btree (emergency_event_id, idempotency_key) WHERE ((idempotency_key IS NOT NULL) AND (emergency_event_id IS NOT NULL))",
+            "access_method": "btree"
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_pkey",
+            "unique": true,
+            "primary": true,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE UNIQUE INDEX triage_assessment_history_pkey ON hms.triage_assessment_history USING btree (id)",
+            "access_method": "btree"
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_timeline_idx",
+            "unique": false,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE INDEX triage_assessment_history_timeline_idx ON hms.triage_assessment_history USING btree (emergency_event_id, occurred_at, id)",
+            "access_method": "btree"
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_triage_assessment_id_sequence_num_key",
+            "unique": true,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE UNIQUE INDEX triage_assessment_history_triage_assessment_id_sequence_num_key ON hms.triage_assessment_history USING btree (triage_assessment_id, sequence_number)",
+            "access_method": "btree"
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessments_encounter_history_idx",
+            "unique": false,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE INDEX triage_assessments_encounter_history_idx ON hms.triage_assessments USING btree (encounter_id, assessed_at DESC, id)",
+            "access_method": "btree"
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessments_event_chain_idx",
+            "unique": false,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE INDEX triage_assessments_event_chain_idx ON hms.triage_assessments USING btree (emergency_event_id, revision_sequence DESC, id)",
+            "access_method": "btree"
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessments_event_sequence_uidx",
+            "unique": true,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE UNIQUE INDEX triage_assessments_event_sequence_uidx ON hms.triage_assessments USING btree (emergency_event_id, revision_sequence) WHERE (emergency_event_id IS NOT NULL)",
+            "access_method": "btree"
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessments_patient_history_idx",
+            "unique": false,
+            "primary": false,
+            "valid": true,
+            "ready": true,
+            "definition": "CREATE INDEX triage_assessments_patient_history_idx ON hms.triage_assessments USING btree (patient_id, assessed_at DESC, id)",
+            "access_method": "btree"
+          }
+        ],
+        "missing": [],
+        "changed": []
+      },
+      "sequences": {
+        "extra": [],
+        "missing": [],
+        "changed": []
+      },
+      "routines": {
+        "extra": [
+          {
+            "name": "enforce_emergency_event_lifecycle",
+            "arguments": "",
+            "return_type": "trigger",
+            "routine_kind": "f",
+            "language": "plpgsql",
+            "volatility": "v",
+            "strict": false,
+            "security_definer": false,
+            "leakproof": false,
+            "parallel": "u",
+            "configuration": null
+          },
+          {
+            "name": "enforce_triage_assessment_lifecycle",
+            "arguments": "",
+            "return_type": "trigger",
+            "routine_kind": "f",
+            "language": "plpgsql",
+            "volatility": "v",
+            "strict": false,
+            "security_definer": false,
+            "leakproof": false,
+            "parallel": "u",
+            "configuration": null
+          },
+          {
+            "name": "guard_emergency_parent_change",
+            "arguments": "",
+            "return_type": "trigger",
+            "routine_kind": "f",
+            "language": "plpgsql",
+            "volatility": "v",
+            "strict": false,
+            "security_definer": false,
+            "leakproof": false,
+            "parallel": "u",
+            "configuration": null
+          },
+          {
+            "name": "guard_emergency_tenant_relation",
+            "arguments": "",
+            "return_type": "trigger",
+            "routine_kind": "f",
+            "language": "plpgsql",
+            "volatility": "v",
+            "strict": false,
+            "security_definer": false,
+            "leakproof": false,
+            "parallel": "u",
+            "configuration": null
+          },
+          {
+            "name": "prevent_emergency_history_mutation",
+            "arguments": "",
+            "return_type": "trigger",
+            "routine_kind": "f",
+            "language": "plpgsql",
+            "volatility": "v",
+            "strict": false,
+            "security_definer": false,
+            "leakproof": false,
+            "parallel": "u",
+            "configuration": null
+          }
+        ],
+        "missing": [],
+        "changed": []
+      },
+      "triggers": {
+        "extra": [
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_lifecycle_guard",
+            "definition": "CREATE TRIGGER emergency_events_lifecycle_guard BEFORE INSERT OR UPDATE ON hms.emergency_events FOR EACH ROW EXECUTE FUNCTION hms.enforce_emergency_event_lifecycle()",
+            "enabled_state": "O",
+            "function_schema": "hms",
+            "function_name": "enforce_emergency_event_lifecycle",
+            "is_constraint_trigger": false,
+            "deferrable": false,
+            "initially_deferred": false
+          },
+          {
+            "table": "emergency_events",
+            "name": "emergency_events_tenant_guard",
+            "definition": "CREATE TRIGGER emergency_events_tenant_guard BEFORE INSERT OR UPDATE OF encounter_id, patient_id, lead_staff_id ON hms.emergency_events FOR EACH ROW EXECUTE FUNCTION hms.guard_emergency_tenant_relation()",
+            "enabled_state": "O",
+            "function_schema": "hms",
+            "function_name": "guard_emergency_tenant_relation",
+            "is_constraint_trigger": false,
+            "deferrable": false,
+            "initially_deferred": false
+          },
+          {
+            "table": "encounters",
+            "name": "emergency_guard_encounter_change",
+            "definition": "CREATE TRIGGER emergency_guard_encounter_change BEFORE UPDATE OF patient_id, facility_id ON hms.encounters FOR EACH ROW EXECUTE FUNCTION hms.guard_emergency_parent_change()",
+            "enabled_state": "O",
+            "function_schema": "hms",
+            "function_name": "guard_emergency_parent_change",
+            "is_constraint_trigger": false,
+            "deferrable": false,
+            "initially_deferred": false
+          },
+          {
+            "table": "facilities",
+            "name": "emergency_guard_facility_change",
+            "definition": "CREATE TRIGGER emergency_guard_facility_change BEFORE UPDATE OF organization_id ON hms.facilities FOR EACH ROW EXECUTE FUNCTION hms.guard_emergency_parent_change()",
+            "enabled_state": "O",
+            "function_schema": "hms",
+            "function_name": "guard_emergency_parent_change",
+            "is_constraint_trigger": false,
+            "deferrable": false,
+            "initially_deferred": false
+          },
+          {
+            "table": "patient_identity_history",
+            "name": "patient_identity_history_immutable",
+            "definition": "CREATE TRIGGER patient_identity_history_immutable BEFORE DELETE OR UPDATE ON hms.patient_identity_history FOR EACH ROW EXECUTE FUNCTION hms.prevent_emergency_history_mutation()",
+            "enabled_state": "O",
+            "function_schema": "hms",
+            "function_name": "prevent_emergency_history_mutation",
+            "is_constraint_trigger": false,
+            "deferrable": false,
+            "initially_deferred": false
+          },
+          {
+            "table": "patients",
+            "name": "emergency_guard_patient_change",
+            "definition": "CREATE TRIGGER emergency_guard_patient_change BEFORE UPDATE OF organization_id ON hms.patients FOR EACH ROW EXECUTE FUNCTION hms.guard_emergency_parent_change()",
+            "enabled_state": "O",
+            "function_schema": "hms",
+            "function_name": "guard_emergency_parent_change",
+            "is_constraint_trigger": false,
+            "deferrable": false,
+            "initially_deferred": false
+          },
+          {
+            "table": "staff",
+            "name": "emergency_guard_staff_change",
+            "definition": "CREATE TRIGGER emergency_guard_staff_change BEFORE UPDATE OF organization_id ON hms.staff FOR EACH ROW EXECUTE FUNCTION hms.guard_emergency_parent_change()",
+            "enabled_state": "O",
+            "function_schema": "hms",
+            "function_name": "guard_emergency_parent_change",
+            "is_constraint_trigger": false,
+            "deferrable": false,
+            "initially_deferred": false
+          },
+          {
+            "table": "triage_assessment_history",
+            "name": "triage_assessment_history_immutable",
+            "definition": "CREATE TRIGGER triage_assessment_history_immutable BEFORE DELETE OR UPDATE ON hms.triage_assessment_history FOR EACH ROW EXECUTE FUNCTION hms.prevent_emergency_history_mutation()",
+            "enabled_state": "O",
+            "function_schema": "hms",
+            "function_name": "prevent_emergency_history_mutation",
+            "is_constraint_trigger": false,
+            "deferrable": false,
+            "initially_deferred": false
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessments_lifecycle_guard",
+            "definition": "CREATE TRIGGER triage_assessments_lifecycle_guard BEFORE INSERT OR UPDATE ON hms.triage_assessments FOR EACH ROW EXECUTE FUNCTION hms.enforce_triage_assessment_lifecycle()",
+            "enabled_state": "O",
+            "function_schema": "hms",
+            "function_name": "enforce_triage_assessment_lifecycle",
+            "is_constraint_trigger": false,
+            "deferrable": false,
+            "initially_deferred": false
+          },
+          {
+            "table": "triage_assessments",
+            "name": "triage_assessments_tenant_guard",
+            "definition": "CREATE TRIGGER triage_assessments_tenant_guard BEFORE INSERT OR UPDATE OF encounter_id, patient_id, assessed_by_staff_id, emergency_event_id ON hms.triage_assessments FOR EACH ROW EXECUTE FUNCTION hms.guard_emergency_tenant_relation()",
+            "enabled_state": "O",
+            "function_schema": "hms",
+            "function_name": "guard_emergency_tenant_relation",
+            "is_constraint_trigger": false,
+            "deferrable": false,
+            "initially_deferred": false
+          }
+        ],
+        "missing": [],
+        "changed": []
+      },
+      "views": {
+        "extra": [],
+        "missing": [],
+        "changed": []
+      },
+      "materializedViews": {
+        "extra": [],
+        "missing": [],
+        "changed": []
+      },
+      "policies": {
+        "extra": [],
+        "missing": [],
+        "changed": []
+      }
+    },
+    "expectedExtraCounts": {
+      "relations": 3,
+      "columns": 66,
+      "constraints": 58,
+      "indexes": 18,
+      "sequences": 0,
+      "routines": 5,
+      "triggers": 10,
+      "views": 0,
+      "materializedViews": 0,
+      "policies": 0
+    },
+    "changedColumns": [
+      "patients.first_name:NO->YES",
+      "patients.medical_record_number:NO->YES"
+    ]
+  },
+  "postflightData": {
+    "nonzeroHmsTables": [
+      {
+        "table": "permissions",
+        "count": 6
+      }
+    ],
+    "emergencyTriageRowsChanged": 0
+  },
+  "remote": {
+    "connections": 0,
+    "writes": 0,
+    "migrations": 0,
+    "ledgerCreated": false,
+    "ledgerAccessed": false
+  },
+  "migrationRunnerModified": false,
+  "emergencyTriageMigrationModified": false,
+  "navigationModified": false
+}

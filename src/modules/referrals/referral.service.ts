@@ -1,0 +1,627 @@
+import {
+  NotFoundError,
+  ValidationError,
+} from '@/lib/errors';
+
+import {
+  createReferralSchema,
+  updateReferralSchema,
+  referralSearchSchema,
+} from './referral.validation';
+
+import {
+  mapReferralRowToDomain,
+} from './referral.mapper';
+
+import * as repository
+  from './referral.repository';
+
+import type {
+  CreateReferralDTO,
+  Referral,
+  ReferralListResult,
+} from './referral.types';
+
+export async function createReferralService(
+  organizationId: string,
+  payload: unknown
+): Promise<Referral> {
+  const parsed =
+    createReferralSchema.safeParse(
+      payload
+    );
+
+  if (!parsed.success) {
+    throw new ValidationError(
+      'Invalid referral data.',
+      parsed.error.issues
+    );
+  }
+
+  const data:
+    CreateReferralDTO =
+      parsed.data;
+
+  const patientExists =
+    await repository.patientBelongsToOrganization(
+      data.patientId,
+      organizationId
+    );
+
+  if (!patientExists) {
+    throw new NotFoundError(
+      `Patient '${data.patientId}' was not found in this organization.`
+    );
+  }
+
+  if (data.encounterId) {
+    const encounterExists =
+      await repository.encounterBelongsToOrganization(
+        data.encounterId,
+        organizationId
+      );
+
+    if (!encounterExists) {
+      throw new NotFoundError(
+        `Encounter '${data.encounterId}' was not found in this organization.`
+      );
+    }
+
+    const matches =
+      await repository.encounterMatchesPatient(
+        data.encounterId,
+        data.patientId,
+        organizationId
+      );
+
+    if (!matches) {
+      throw new ValidationError(
+        'The encounter does not belong to the selected patient.'
+      );
+    }
+  }
+
+  if (data.serviceRequestId) {
+    const serviceRequestExists =
+      await repository.serviceRequestBelongsToOrganization(
+        data.serviceRequestId,
+        organizationId
+      );
+
+    if (!serviceRequestExists) {
+      throw new NotFoundError(
+        `Service request '${data.serviceRequestId}' was not found in this organization.`
+      );
+    }
+
+    const matches =
+      await repository.serviceRequestMatchesPatient(
+        data.serviceRequestId,
+        data.patientId,
+        organizationId
+      );
+
+    if (!matches) {
+      throw new ValidationError(
+        'The service request does not belong to the selected patient.'
+      );
+    }
+  }
+
+  if (
+    data.fromDepartmentId
+  ) {
+    const valid =
+      await repository.departmentBelongsToOrganization(
+        data.fromDepartmentId,
+        organizationId
+      );
+
+    if (!valid) {
+      throw new NotFoundError(
+        `From-department '${data.fromDepartmentId}' was not found in this organization.`
+      );
+    }
+  }
+
+  if (
+    data.toDepartmentId
+  ) {
+    const valid =
+      await repository.departmentBelongsToOrganization(
+        data.toDepartmentId,
+        organizationId
+      );
+
+    if (!valid) {
+      throw new NotFoundError(
+        `To-department '${data.toDepartmentId}' was not found in this organization.`
+      );
+    }
+  }
+
+  if (
+    data.referredByStaffId
+  ) {
+    const valid =
+      await repository.staffBelongsToOrganization(
+        data.referredByStaffId,
+        organizationId
+      );
+
+    if (!valid) {
+      throw new NotFoundError(
+        `Referring staff '${data.referredByStaffId}' was not found in this organization.`
+      );
+    }
+  }
+
+  const row =
+    await repository.createReferral(
+      data
+    );
+
+  return mapReferralRowToDomain(
+    row
+  );
+}
+
+export async function getReferralService(
+  organizationId: string,
+  referralId: string
+): Promise<Referral> {
+  if (!referralId) {
+    throw new ValidationError(
+      'Referral ID is required.'
+    );
+  }
+
+  const row =
+    await repository.findReferralById(
+      referralId,
+      organizationId
+    );
+
+  if (!row) {
+    throw new NotFoundError(
+      `Referral '${referralId}' was not found in this organization.`
+    );
+  }
+
+  return mapReferralRowToDomain(
+    row
+  );
+}
+
+export async function searchReferralsService(
+  organizationId: string,
+  queryParams: unknown,
+  routePatientId?: string
+): Promise<ReferralListResult> {
+  const parsed =
+    referralSearchSchema.safeParse(
+      queryParams
+    );
+
+  if (!parsed.success) {
+    throw new ValidationError(
+      'Invalid referral search parameters.',
+      parsed.error.issues
+    );
+  }
+
+  const {
+    patientId,
+    encounterId,
+    serviceRequestId,
+    referralType,
+    fromDepartmentId,
+    toDepartmentId,
+    toOrganizationName,
+    referredByStaffId,
+    priority,
+    status,
+    referredFrom,
+    referredTo,
+    q,
+    page,
+    limit,
+  } = parsed.data;
+
+  if (
+    routePatientId &&
+    patientId &&
+    routePatientId !== patientId
+  ) {
+    throw new ValidationError(
+      'Patient ID in the query does not match the route patient ID.'
+    );
+  }
+
+  const targetPatientId =
+    routePatientId ??
+    patientId;
+
+  if (targetPatientId) {
+    const patientExists =
+      await repository.patientBelongsToOrganization(
+        targetPatientId,
+        organizationId
+      );
+
+    if (!patientExists) {
+      throw new NotFoundError(
+        `Patient '${targetPatientId}' was not found in this organization.`
+      );
+    }
+  }
+
+  if (encounterId) {
+    const valid =
+      await repository.encounterBelongsToOrganization(
+        encounterId,
+        organizationId
+      );
+
+    if (!valid) {
+      throw new NotFoundError(
+        `Encounter '${encounterId}' was not found in this organization.`
+      );
+    }
+  }
+
+  if (serviceRequestId) {
+    const valid =
+      await repository.serviceRequestBelongsToOrganization(
+        serviceRequestId,
+        organizationId
+      );
+
+    if (!valid) {
+      throw new NotFoundError(
+        `Service request '${serviceRequestId}' was not found in this organization.`
+      );
+    }
+  }
+
+  if (fromDepartmentId) {
+    const valid =
+      await repository.departmentBelongsToOrganization(
+        fromDepartmentId,
+        organizationId
+      );
+
+    if (!valid) {
+      throw new NotFoundError(
+        `From-department '${fromDepartmentId}' was not found in this organization.`
+      );
+    }
+  }
+
+  if (toDepartmentId) {
+    const valid =
+      await repository.departmentBelongsToOrganization(
+        toDepartmentId,
+        organizationId
+      );
+
+    if (!valid) {
+      throw new NotFoundError(
+        `To-department '${toDepartmentId}' was not found in this organization.`
+      );
+    }
+  }
+
+  const offset =
+    (page - 1) *
+    limit;
+
+  const result =
+    await repository.searchReferrals(
+      organizationId,
+      {
+        patientId:
+          targetPatientId,
+        encounterId,
+        serviceRequestId,
+        referralType,
+        fromDepartmentId,
+        toDepartmentId,
+        toOrganizationName,
+        referredByStaffId,
+        priority,
+        status,
+        referredFrom,
+        referredTo,
+        q,
+        limit,
+        offset,
+      }
+    );
+
+  return {
+    data:
+      result.rows.map(
+        mapReferralRowToDomain
+      ),
+    meta: {
+      total: result.total,
+      page,
+      limit,
+      totalPages:
+        result.total === 0
+          ? 0
+          : Math.ceil(
+              result.total / limit
+            ),
+    },
+  };
+}
+
+export async function updateReferralService(
+  organizationId: string,
+  referralId: string,
+  payload: unknown
+): Promise<Referral> {
+  const parsed =
+    updateReferralSchema.safeParse(
+      payload
+    );
+
+  if (!parsed.success) {
+    throw new ValidationError(
+      'Invalid referral update data.',
+      parsed.error.issues
+    );
+  }
+
+  const existing =
+    await repository.findReferralById(
+      referralId,
+      organizationId
+    );
+
+  if (!existing) {
+    throw new NotFoundError(
+      `Referral '${referralId}' was not found in this organization.`
+    );
+  }
+
+  const data =
+    parsed.data;
+
+  const patientId =
+    data.patientId ??
+    existing.patient_id;
+
+  const encounterId =
+    data.encounterId !==
+    undefined
+      ? data.encounterId
+      : existing.encounter_id;
+
+  const serviceRequestId =
+    data.serviceRequestId !==
+    undefined
+      ? data.serviceRequestId
+      : existing.service_request_id;
+
+  if (
+    !(await repository.patientBelongsToOrganization(
+      patientId,
+      organizationId
+    ))
+  ) {
+    throw new NotFoundError(
+      `Patient '${patientId}' was not found in this organization.`
+    );
+  }
+
+  if (encounterId) {
+    if (
+      !(await repository.encounterBelongsToOrganization(
+        encounterId,
+        organizationId
+      ))
+    ) {
+      throw new NotFoundError(
+        `Encounter '${encounterId}' was not found in this organization.`
+      );
+    }
+
+    if (
+      !(await repository.encounterMatchesPatient(
+        encounterId,
+        patientId,
+        organizationId
+      ))
+    ) {
+      throw new ValidationError(
+        'The encounter does not belong to the selected patient.'
+      );
+    }
+  }
+
+  if (serviceRequestId) {
+    if (
+      !(await repository.serviceRequestBelongsToOrganization(
+        serviceRequestId,
+        organizationId
+      ))
+    ) {
+      throw new NotFoundError(
+        `Service request '${serviceRequestId}' was not found in this organization.`
+      );
+    }
+
+    if (
+      !(await repository.serviceRequestMatchesPatient(
+        serviceRequestId,
+        patientId,
+        organizationId
+      ))
+    ) {
+      throw new ValidationError(
+        'The service request does not belong to the selected patient.'
+      );
+    }
+  }
+
+  if (
+    data.fromDepartmentId
+  ) {
+    if (
+      !(await repository.departmentBelongsToOrganization(
+        data.fromDepartmentId,
+        organizationId
+      ))
+    ) {
+      throw new NotFoundError(
+        `From-department '${data.fromDepartmentId}' was not found in this organization.`
+      );
+    }
+  }
+
+  if (
+    data.toDepartmentId
+  ) {
+    if (
+      !(await repository.departmentBelongsToOrganization(
+        data.toDepartmentId,
+        organizationId
+      ))
+    ) {
+      throw new NotFoundError(
+        `To-department '${data.toDepartmentId}' was not found in this organization.`
+      );
+    }
+  }
+
+  if (
+    data.referredByStaffId
+  ) {
+    if (
+      !(await repository.staffBelongsToOrganization(
+        data.referredByStaffId,
+        organizationId
+      ))
+    ) {
+      throw new NotFoundError(
+        `Referring staff '${data.referredByStaffId}' was not found in this organization.`
+      );
+    }
+  }
+
+  const currentStatus =
+    data.status ??
+    existing.status;
+
+  const normalizedData = {
+    ...data,
+  };
+
+  if (
+    currentStatus ===
+      'accepted' &&
+    data.acceptedAt ===
+      undefined
+  ) {
+    normalizedData.acceptedAt =
+      new Date().toISOString();
+  }
+
+  if (
+    currentStatus ===
+      'completed' &&
+    data.completedAt ===
+      undefined
+  ) {
+    normalizedData.completedAt =
+      new Date().toISOString();
+  }
+
+  if (
+    data.status !==
+      undefined &&
+    currentStatus !==
+      'accepted' &&
+    currentStatus !==
+      'completed'
+  ) {
+    if (
+      data.acceptedAt ===
+        undefined
+    ) {
+      normalizedData.acceptedAt =
+        null;
+    }
+
+    if (
+      data.completedAt ===
+        undefined
+    ) {
+      normalizedData.completedAt =
+        null;
+    }
+  }
+
+  const row =
+    await repository.updateReferral(
+      referralId,
+      organizationId,
+      normalizedData
+    );
+
+  if (!row) {
+    throw new NotFoundError(
+      `Referral '${referralId}' was not found in this organization.`
+    );
+  }
+
+  return mapReferralRowToDomain(
+    row
+  );
+}
+
+export async function deleteReferralService(
+  organizationId: string,
+  referralId: string
+): Promise<Referral> {
+  const existing =
+    await repository.findReferralById(
+      referralId,
+      organizationId
+    );
+
+  if (!existing) {
+    throw new NotFoundError(
+      `Referral '${referralId}' was not found in this organization.`
+    );
+  }
+
+  const row =
+    await repository.deleteReferral(
+      referralId,
+      organizationId
+    );
+
+  if (!row) {
+    throw new NotFoundError(
+      `Referral '${referralId}' was not found in this organization.`
+    );
+  }
+
+  return mapReferralRowToDomain(
+    row
+  );
+}
+
+export async function getReferralScopeService(
+  organizationId: string,
+  referralId: string
+) {
+  return repository.findReferralScope(
+    referralId,
+    organizationId
+  );
+}

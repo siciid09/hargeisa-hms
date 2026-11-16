@@ -1,0 +1,52 @@
+import { NextRequest } from 'next/server';
+
+import * as controller from '@/modules/care-plans/care-plan.controller';
+
+export async function GET(
+  req: NextRequest,
+  {
+    params,
+  }: {
+    params: Promise<{
+      patientId: string;
+    }>;
+  }
+) {
+  const { patientId } = await params;
+
+  return controller.searchCarePlansHandler(
+    req,
+    patientId
+  );
+}
+
+export async function POST(
+  req: NextRequest,
+  {
+    params,
+  }: {
+    params: Promise<{
+      patientId: string;
+    }>;
+  }
+) {
+  const { patientId } = await params;
+
+  const body = await req.json();
+
+  const request = new Request(
+    req.url,
+    {
+      method: 'POST',
+      headers: req.headers,
+      body: JSON.stringify({
+        ...body,
+        patientId,
+      }),
+    }
+  );
+
+  return controller.createCarePlanHandler(
+    request as NextRequest
+  );
+}

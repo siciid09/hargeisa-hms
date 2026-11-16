@@ -1,0 +1,163 @@
+﻿{
+  "title": "HMS Phase 4 Second Local Baseline Replay",
+  "date": "2026-10-01",
+  "status": "PASS_WITH_DOCUMENTED_DISCREPANCIES",
+  "verificationMode": "post-replay catalog reads only; no replay or reset during this update",
+  "target": {
+    "host": "127.0.0.1",
+    "port": 5433,
+    "database": "hms_baseline_replay",
+    "user": "postgres",
+    "sslmode": "disable",
+    "identityVerified": true,
+    "serverAddress": "127.0.0.1/32",
+    "serverPort": 5433,
+    "serverVersion": "PostgreSQL 17.11",
+    "serverVersionNum": "170011",
+    "informationSchemaTables": 200,
+    "ordinaryTablesAndViews": {
+      "tables": 199,
+      "views": 1
+    }
+  },
+  "secondReplay": {
+    "priorResetAndEmptyGatePassed": true,
+    "source": "tests/artifacts/hms-reference-2026-10-01-schema.sql",
+    "sourceSha256": "DBACFF624428B4FC5500E00749CF803235D872711E2114D422843EA9414342D5",
+    "psqlExitCode": 0,
+    "singleTransaction": true,
+    "errorLinesInLog": 0,
+    "log": {
+      "path": "tests/artifacts/hms-reference-2026-10-01-replay-second.log",
+      "bytes": 45356,
+      "sha256": "9E517E391FBB8E4717829BBA48831315320D2E8E47FCD8C2E23B2D994157F449"
+    }
+  },
+  "replayLogComparison": {
+    "firstLog": "tests/artifacts/hms-reference-2026-10-01-replay.log",
+    "secondLog": "tests/artifacts/hms-reference-2026-10-01-replay-second.log",
+    "byteForByteMatch": true,
+    "sha256": "9E517E391FBB8E4717829BBA48831315320D2E8E47FCD8C2E23B2D994157F449"
+  },
+  "readOnlyVerification": {
+    "beginReadOnly": true,
+    "showTransactionReadOnly": "on",
+    "rollback": "PASS",
+    "referenceCapture": "tests/reports/hms-live-schema-capture-2026-09-30.json",
+    "firstReplayReport": "tests/reports/hms-phase4-first-local-replay-2026-10-01.json",
+    "referenceSectionComparison": {
+      "relations": true,
+      "columns": true,
+      "constraints": true,
+      "indexes": true,
+      "sequences": true,
+      "views": true,
+      "routines": true,
+      "triggers": true,
+      "policies": true,
+      "allSectionsMatch": true
+    },
+    "counts": {
+      "ordinaryTables": 199,
+      "columns": 3004,
+      "primaryKeys": 199,
+      "foreignKeys": 783,
+      "uniqueConstraints": 86,
+      "checkConstraints": 182,
+      "totalConstraints": 1250,
+      "indexes": 518,
+      "sequences": 3,
+      "routines": 42,
+      "triggers": 104,
+      "views": 1,
+      "materializedViews": 0,
+      "rlsEnabledTables": 0,
+      "policies": 0
+    },
+    "countsMatchReferenceAndFirstReplay": true,
+    "secondMatchesFirstReplayByReferenceSectionEquivalence": true
+  },
+  "emergencyTriage": {
+    "emergency_events": {
+      "exists": true,
+      "columns": 11,
+      "constraints": 4,
+      "indexes": 1,
+      "triggers": 0,
+      "rlsEnabled": false,
+      "policies": 0
+    },
+    "triage_assessments": {
+      "exists": true,
+      "columns": 12,
+      "constraints": 4,
+      "indexes": 1,
+      "triggers": 0,
+      "rlsEnabled": false,
+      "policies": 0
+    },
+    "modifiedAfterReplay": false
+  },
+  "fingerprint": {
+    "standard": "hms-schema-fingerprint/v1",
+    "computedReferenceSha256": "0ef4cfd2debe55353f71227e95db2ae2516869b85baed5bb5b35857c48940b5c",
+    "computedSecondReplaySha256": "0ef4cfd2debe55353f71227e95db2ae2516869b85baed5bb5b35857c48940b5c",
+    "computedReferenceMatch": true,
+    "firstReplayRecordedSha256": "19899931dce0fe2e2620c34a1e42db35a9fe4b5701217b2e2d74caae824ded81",
+    "firstAggregateDigestReproduced": false,
+    "discrepancy": "The temporary verifier used for the first replay was removed and its exact byte-serialization implementation was not retained. The newly recomputed reference and second fingerprints match; their aggregate digest differs from the earlier recorded digest. The full catalog sections compare equal.",
+    "normalization": "Stable object ordering and canonical JSON keys; SQL whitespace and equivalent PostgreSQL 17.6/17.11 text-array cast placement normalized; owner, ACL, planner estimates, OIDs, parent constraint OIDs, and sequence current values excluded.",
+    "sections": [
+      "relations",
+      "columns",
+      "constraints",
+      "indexes",
+      "sequences",
+      "views",
+      "routines",
+      "triggers",
+      "policies"
+    ]
+  },
+  "referenceMetadataDiscrepancies": [
+    {
+      "object": "hms.purchase_order_items.procurement_purchase_order_item_totals",
+      "issue": "Phase 1 JSON orientation/timing fields say STATEMENT/BEFORE, while its trigger definition says FOR EACH ROW/AFTER.",
+      "resolution": "Current trigger definition matches the captured definition. Canonical comparison uses the definition and enabled state and excludes the contradictory redundant orientation/timing summary fields."
+    }
+  ],
+  "historicalMigrations": {
+    "manifest": "tests/reports/hms-phase3-approved-decision-record-2026-09-30.json",
+    "files": 24,
+    "hashesMatched": 24,
+    "mismatches": 0,
+    "executed": 0
+  },
+  "priorTemporaryBlocker": {
+    "observed": "Post-replay connection refused at 127.0.0.1:5433; pg_isready returned no response.",
+    "resolvedForVerification": true,
+    "serviceStartedOrReconfigured": false
+  },
+  "safety": {
+    "supabaseConnections": 0,
+    "supabaseSqlStatements": 0,
+    "supabaseWrites": 0,
+    "databaseUrlRead": false,
+    "secondReplayOrResetDuringVerification": false,
+    "historicalMigrationsExecuted": 0,
+    "applicationSourceModified": false,
+    "migrationFilesModified": false,
+    "emergencyTriageModifiedAfterReplay": false,
+    "uiModified": false,
+    "navigationModified": false,
+    "patientDataQueried": false,
+    "verificationTransactionReadOnly": true,
+    "verificationRolledBack": true,
+    "temporaryVerifierRemoved": true,
+    "filesUpdated": [
+      "tests/reports/hms-phase4-second-local-replay-2026-10-01.md",
+      "tests/reports/hms-phase4-second-local-replay-2026-10-01.json"
+    ]
+  },
+  "finalStatus": "PASS_WITH_DOCUMENTED_DISCREPANCIES"
+}

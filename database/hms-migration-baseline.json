@@ -1,0 +1,186 @@
+{
+  "formatVersion": 1,
+  "baseline": {
+    "version": "20260930",
+    "cutoffVersion": "20260929",
+    "description": "Approved current HMS catalog baseline; historical deltas are represented by the schema snapshot and are not asserted as individually executed.",
+    "schemaCapture": {
+      "path": "tests/reports/hms-live-schema-capture-2026-09-30.json",
+      "sha256": "462364891f099fc736464c13f195ba51870cec650211b9d62cb4539159f348f8",
+      "fingerprintFormat": "hms-schema-fingerprint/v1",
+      "fingerprintSha256": "d8381c8f9f615e466bc91f2cae5ebfb99bab3dbab3f2027fee7451d9d665dd92"
+    },
+    "fingerprintReconciliation": {
+      "format": "hms-schema-fingerprint-reconciliation/v1",
+      "reportPath": "tests/reports/hms-schema-fingerprint-reconciliation-2026-10-01.md",
+      "reportSha256": "ac1e98980494e48bad658f88b7531c90abdb6700b253d531f05efc072aab0d3b",
+      "previousFingerprintSha256": "0ef4cfd2debe55353f71227e95db2ae2516869b85baed5bb5b35857c48940b5c",
+      "referenceFingerprintSha256": "d8381c8f9f615e466bc91f2cae5ebfb99bab3dbab3f2027fee7451d9d665dd92",
+      "localReplayFingerprintSha256": "d45d52a6bca845d3d763c01d86f5c9c49d1e3bdd84d474f8bbe9a3a6053faa42",
+      "referenceReplayMatch": false
+    },
+    "historicalMigrationCount": 24,
+    "historicalManifestSha256": "a7ff8867025800435e65ad5391976affc63547f64a04968427a3721161e2b159",
+    "approvedManifest": {
+      "path": "tests/reports/hms-phase3-approved-decision-record-2026-09-30.json",
+      "sha256": "4bd4ebe545990baab19bad9a3eb5c1f4bdaafcaef656bb40a664aed05ff545ad"
+    },
+    "adoptionRequiresExplicitConfirmation": true
+  },
+  "historicalMigrations": [
+    {
+      "filename": "20260925_pharmacy_inventory.sql",
+      "version": "20260925_pharmacy_inventory",
+      "sha256": "a342e672dda83db0161f4b34de0b6e3f4d6d5a21b706a3731d8b4e9180928fe7",
+      "sizeBytes": 10198
+    },
+    {
+      "filename": "20260926_laboratory_workflow.sql",
+      "version": "20260926_laboratory_workflow",
+      "sha256": "f9d71fbd9d049948866414620d71b2fc259eecceec199247d02b433b6f8ab12b",
+      "sizeBytes": 17982
+    },
+    {
+      "filename": "20260927_laboratory_rbac_assignments.sql",
+      "version": "20260927_laboratory_rbac_assignments",
+      "sha256": "18c0576c36d6e646a85f3da04586f8be6e51447a72ce2b4ecc59bcb64a48974f",
+      "sizeBytes": 7770
+    },
+    {
+      "filename": "20260928_nursing_rbac_assignments.sql",
+      "version": "20260928_nursing_rbac_assignments",
+      "sha256": "8af5a8631c39da228d92f6ed9b05836c0fa078766ce3111b7bd01e64c54c427c",
+      "sizeBytes": 14553
+    },
+    {
+      "filename": "20260928_nursing_rbac_catalog.sql",
+      "version": "20260928_nursing_rbac_catalog",
+      "sha256": "c54ff286438cfff9d7e5ca7d2b258d98135559fa22e46a0d831b9dc894b88c43",
+      "sizeBytes": 4365
+    },
+    {
+      "filename": "20260928_nursing_workflow.sql",
+      "version": "20260928_nursing_workflow",
+      "sha256": "19ed69d27918a66c1dc788272ba66c2ad954151a69c292cb661a4249b429a63b",
+      "sizeBytes": 31533
+    },
+    {
+      "filename": "20260928_radiology_admin_rbac.sql",
+      "version": "20260928_radiology_admin_rbac",
+      "sha256": "d349dc966584cf45d83c1f8b90b608991c0ce087130d10ce07674b2d3bc9eb15",
+      "sizeBytes": 3604
+    },
+    {
+      "filename": "20260928_radiology_workflow.sql",
+      "version": "20260928_radiology_workflow",
+      "sha256": "85889a730ce9ba4ae6983dce2ead0ff044bb59ae7e71b952825169ff010b7ad7",
+      "sizeBytes": 36518
+    },
+    {
+      "filename": "20260929_billing_invoice_refund_workflow.sql",
+      "version": "20260929_billing_invoice_refund_workflow",
+      "sha256": "6f176c4de2fe48a81738354a24e57cfd041db63bd203ce23b3ca25bd30d23675",
+      "sizeBytes": 3172
+    },
+    {
+      "filename": "20260929_billing_invoice_updated_at.sql",
+      "version": "20260929_billing_invoice_updated_at",
+      "sha256": "d26c718cdefbc82d5022f75c35cddb83e7e5de4fbc09b28606a7423dbb768382",
+      "sizeBytes": 784
+    },
+    {
+      "filename": "20260929_billing_rbac.sql",
+      "version": "20260929_billing_rbac",
+      "sha256": "963fadc26e03dbe15dedfb8f23b7213aef80ea2b98d4bc3fc6c79546512309d8",
+      "sizeBytes": 13095
+    },
+    {
+      "filename": "20260929_billing_refund_allocation.sql",
+      "version": "20260929_billing_refund_allocation",
+      "sha256": "814e69adb84317c45a85ae4ba8692d7083e5e6bb5f2c2bbb5d72db638ce16ee8",
+      "sizeBytes": 1280
+    },
+    {
+      "filename": "20260929_billing_workflow.sql",
+      "version": "20260929_billing_workflow",
+      "sha256": "74777de10eaef623286e5103b7daa4c79979183bb2fe3355fe49527072f81107",
+      "sizeBytes": 50674
+    },
+    {
+      "filename": "20260929_expenses_created_at_fix.sql",
+      "version": "20260929_expenses_created_at_fix",
+      "sha256": "4faa92f225ee1ee2b9b3860c71ff46a0533c8dcaff2312de14e0c1ebcea71e9a",
+      "sizeBytes": 1217
+    },
+    {
+      "filename": "20260929_expenses_rbac.sql",
+      "version": "20260929_expenses_rbac",
+      "sha256": "d8dd8a4fd7fe39abd79d8c581f479dd78ff03fa36a033629bf1b3481b2fce47a",
+      "sizeBytes": 9463
+    },
+    {
+      "filename": "20260929_expenses_workflow.sql",
+      "version": "20260929_expenses_workflow",
+      "sha256": "bc4ef6a93fe38392d58eb9d8f2cfeca0ea6ddfd0ca0c5a6a501dd785e5ce26f1",
+      "sizeBytes": 18231
+    },
+    {
+      "filename": "20260929_insurance_guards.sql",
+      "version": "20260929_insurance_guards",
+      "sha256": "fe0bab84320a8c1c13893025c60a646b64a3e3b614628cdf91b1cf3d5ff18e26",
+      "sizeBytes": 13862
+    },
+    {
+      "filename": "20260929_insurance_rbac.sql",
+      "version": "20260929_insurance_rbac",
+      "sha256": "888016d8208bdbc140f77ebd2080b2caa53a0746c98fa5ec4394ec3ff91e562b",
+      "sizeBytes": 10732
+    },
+    {
+      "filename": "20260929_insurance_workflow.sql",
+      "version": "20260929_insurance_workflow",
+      "sha256": "342484ef61195474ac75e5b46c31b6dc7c0f4151e463121d6a6e59ca90617d36",
+      "sizeBytes": 17748
+    },
+    {
+      "filename": "20260929_procurement_rbac.sql",
+      "version": "20260929_procurement_rbac",
+      "sha256": "2e0021569c74e0901c6af4094da464ac7728f2b958b8a0d09f2bccafede1af2a",
+      "sizeBytes": 9935
+    },
+    {
+      "filename": "20260929_procurement_workflow.sql",
+      "version": "20260929_procurement_workflow",
+      "sha256": "b83b2738505c72b20d9ab4e48b856ff2bb4d130c3d08d5d7a1c4605e2be56ef1",
+      "sizeBytes": 37236
+    },
+    {
+      "filename": "20260929_suppliers_goods_receipt_scope_fix.sql",
+      "version": "20260929_suppliers_goods_receipt_scope_fix",
+      "sha256": "e688f980660e5ac62d5ad07af7168d70906d0cb701823a0bd4d8e5742f11b68e",
+      "sizeBytes": 2733
+    },
+    {
+      "filename": "20260929_suppliers_rbac.sql",
+      "version": "20260929_suppliers_rbac",
+      "sha256": "b73bbc8224a4dc867ceaa16501cd891cd88f8f2749b2cb30d868616e13dc2a6a",
+      "sizeBytes": 8172
+    },
+    {
+      "filename": "20260929_suppliers_workflow.sql",
+      "version": "20260929_suppliers_workflow",
+      "sha256": "0e421259cd801003641326ad0769d2b8817d18ceaf2fac648d50e01e254f8f3b",
+      "sizeBytes": 11491
+    }
+  ],
+  "postBaselineAdoptionCandidates": [
+    {
+      "version": "20261001_emergency_triage_admin_rbac",
+      "filename": "20261001_emergency_triage_admin_rbac.sql",
+      "sha256": "c22c245af71ccf76699f91972d7a33af09bb62c161521f4f5fec3bfda6028520",
+      "evidenceReport": "tests/reports/emergency-triage-admin-rbac-final-result.md",
+      "evidenceReportSha256": "10a824d0a2aca14b747948356154eef0749cc9f42026ba6811429b78b148df96",
+      "reason": "Previously applied out of band; adoption must be explicitly attested after reviewing the evidence and current postcondition."
+    }
+  ]
+}

@@ -1,0 +1,1123 @@
+:root {
+  --hgh-green: #08763e;
+  --hgh-green-dark: #075a30;
+  --hgh-green-light: #eaf5ee;
+  --hgh-red: #b42332;
+  --hgh-red-dark: #8f1d2a;
+  --hgh-red-light: #fff0f1;
+  --hgh-white: #ffffff;
+  --hgh-page: #f4f7f5;
+  --hgh-surface: #ffffff;
+  --hgh-surface-muted: #f6f8f6;
+  --hgh-text: #17251d;
+  --hgh-text-secondary: #526157;
+  --hgh-text-muted: #748178;
+  --hgh-border: #e1e9e2;
+  --hgh-border-strong: #c7d4c9;
+  --hgh-success: #217449;
+  --hgh-warning: #a15c0a;
+  --hgh-danger: #b42332;
+  --hgh-info: #356b65;
+  --hgh-space-1: 4px;
+  --hgh-space-2: 8px;
+  --hgh-space-3: 12px;
+  --hgh-space-4: 16px;
+  --hgh-space-5: 20px;
+  --hgh-space-6: 24px;
+  --hgh-space-8: 32px;
+  --hgh-radius-sm: 8px;
+  --hgh-radius-md: 12px;
+  --hgh-radius-lg: 16px;
+  --hgh-shadow-card: 0 2px 10px rgb(21 48 31 / 5%);
+  --hgh-shadow-popover: 0 14px 34px rgb(21 48 31 / 14%);
+  --canvas: var(--hgh-page);
+  --ink: var(--hgh-text);
+  --line: var(--hgh-border);
+  --blue: var(--hgh-green);
+  --color-blue-50: #edf7ef;
+  --color-blue-100: #dcefe0;
+  --color-blue-200: #c1e2ca;
+  --color-blue-300: #94caa5;
+  --color-blue-400: #5ba975;
+  --color-blue-500: #25884e;
+  --color-blue-600: var(--hgh-green);
+  --color-blue-700: #076536;
+  --color-blue-800: #08532e;
+  --color-blue-900: #084326;
+  --color-blue-950: #052d1a;
+  --color-indigo-50: #edf7ef;
+  --color-indigo-100: #dcefe0;
+  --color-indigo-200: #c1e2ca;
+  --color-indigo-300: #94caa5;
+  --color-indigo-400: #5ba975;
+  --color-indigo-500: #25884e;
+  --color-indigo-600: var(--hgh-green);
+  --color-indigo-700: #076536;
+  --color-indigo-800: #08532e;
+  --color-indigo-900: #084326;
+  --color-indigo-950: #052d1a;
+  --color-emerald-50: #edf7ef;
+  --color-emerald-100: #dcefe0;
+  --color-emerald-200: #c1e2ca;
+  --color-emerald-300: #94caa5;
+  --color-emerald-400: #5ba975;
+  --color-emerald-500: #25884e;
+  --color-emerald-600: var(--hgh-green);
+  --color-emerald-700: #076536;
+  --color-emerald-800: #08532e;
+  --color-emerald-900: #084326;
+  --color-rose-50: #fff1f2;
+  --color-rose-100: #ffe4e6;
+  --color-rose-200: #fecdd3;
+  --color-rose-300: #fda4af;
+  --color-rose-400: #fb7185;
+  --color-rose-500: #e54859;
+  --color-rose-600: var(--hgh-red);
+  --color-rose-700: #9f1d2d;
+  --color-rose-800: #861a2b;
+  --color-rose-900: #701c2a;
+  --color-red-50: #fff1f2;
+  --color-red-100: #ffe4e6;
+  --color-red-200: #fecdd3;
+  --color-red-300: #fda4af;
+  --color-red-400: #fb7185;
+  --color-red-500: #e54859;
+  --color-red-600: var(--hgh-red);
+  --color-red-700: #9f1d2d;
+  --color-red-800: #861a2b;
+  --color-red-900: #701c2a;
+}
+
+* {
+  scrollbar-color: #c8d8cd transparent;
+}
+
+html,
+body {
+  background: var(--hgh-page);
+  color: var(--hgh-text);
+  font-family: var(--font-geist-sans), Arial, sans-serif;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--hgh-green) 44%, transparent);
+  outline-offset: 2px;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  accent-color: var(--hgh-green);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #87938a;
+  opacity: 1;
+}
+
+/* Shared authenticated application frame */
+.hospital-shell {
+  background: var(--hgh-page);
+  color: var(--hgh-text);
+}
+
+.hospital-sidebar {
+  border-right-color: var(--hgh-green-dark);
+  background: var(--hgh-green-dark);
+  box-shadow: 3px 0 14px rgb(12 49 28 / 10%);
+}
+
+.hospital-brand-row,
+.hospital-sidebar-footer {
+  border-color: rgb(255 255 255 / 17%);
+}
+
+.hospital-brand-copy strong,
+.hospital-user-copy strong {
+  color: var(--hgh-white);
+}
+
+.hospital-brand-copy small,
+.hospital-user-copy small,
+.hospital-user-copy .hospital-user-role {
+  color: #d5e6da;
+}
+
+.hospital-collapse-button {
+  border-color: rgb(255 255 255 / 26%);
+  background: rgb(255 255 255 / 8%);
+  color: #f2faf4;
+}
+
+.hospital-collapse-button:hover {
+  border-color: rgb(255 255 255 / 44%);
+  background: rgb(255 255 255 / 16%);
+  color: #fff;
+}
+
+.hospital-organization {
+  border-color: rgb(255 255 255 / 19%);
+  background: rgb(255 255 255 / 9%);
+}
+
+.hospital-organization:hover {
+  border-color: rgb(255 255 255 / 32%);
+  background: rgb(255 255 255 / 13%);
+}
+
+.hospital-organization-icon {
+  border-color: rgb(255 255 255 / 21%);
+  background: rgb(255 255 255 / 12%);
+  color: #fff;
+}
+
+.hospital-organization-copy small {
+  color: #b9d5c2;
+}
+
+.hospital-organization-copy strong,
+.hospital-organization > svg {
+  color: #fff;
+}
+
+.hospital-navigation::-webkit-scrollbar-thumb {
+  border-color: transparent;
+  background: rgb(255 255 255 / 26%);
+}
+
+.hospital-navigation:hover,
+.hospital-navigation:focus-within {
+  scrollbar-color: rgb(255 255 255 / 35%) transparent;
+}
+
+.hospital-nav-section h2 {
+  color: #b9d5c2;
+}
+
+.hospital-nav-item {
+  color: #e8f2eb;
+}
+
+.hospital-nav-item svg {
+  color: #c9dfd0;
+}
+
+.hospital-nav-item:hover {
+  background: rgb(255 255 255 / 9%);
+  color: #fff;
+}
+
+.hospital-nav-item:hover svg {
+  color: #fff;
+}
+
+.hospital-nav-item.is-active {
+  border-color: rgb(255 255 255 / 35%);
+  background: #fff;
+  color: var(--hgh-green-dark);
+}
+
+.hospital-nav-item.is-active::before {
+  background: var(--hgh-red);
+}
+
+.hospital-nav-item.is-active svg {
+  color: var(--hgh-green);
+}
+
+.hospital-user-avatar {
+  border-color: rgb(255 255 255 / 25%);
+  background: #dcefe0;
+  color: var(--hgh-green-dark);
+}
+
+.hospital-user-avatar-wrap > i {
+  border-color: var(--hgh-green-dark);
+  background: #9bd5ad;
+}
+
+.hospital-user-menu-trigger:hover {
+  border-color: rgb(255 255 255 / 20%);
+  background: rgb(255 255 255 / 9%);
+}
+
+.hospital-user-menu-indicator {
+  color: #d5e6da;
+}
+
+.hospital-topbar {
+  border-bottom-color: var(--hgh-border);
+  background: rgb(255 255 255 / 97%);
+  backdrop-filter: none;
+}
+
+.hospital-breadcrumb a:hover,
+.hospital-header-user > button:hover,
+.hospital-bootstrap-actions button:hover,
+.hospital-bootstrap-actions a:hover {
+  color: var(--hgh-green);
+}
+
+.hospital-breadcrumb strong,
+.hospital-header-user-copy strong {
+  color: var(--hgh-text);
+}
+
+.hospital-scope-pill svg,
+.hospital-header-avatar {
+  color: var(--hgh-green);
+}
+
+.hospital-header-avatar {
+  border-color: #c5dfcc;
+  background: var(--hgh-green-light);
+}
+
+.hospital-content,
+.hospital-frame {
+  min-width: 0;
+  background: var(--hgh-page);
+}
+
+/* Every authenticated route gets one content boundary. The shell owns the
+   sidebar offset; route roots no longer add their own centered gutters. */
+.hospital-content {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.hms-page-container {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1840px;
+  min-width: 0;
+  margin-inline: auto;
+  padding: 28px clamp(20px, 2.2vw, 36px) 38px;
+}
+
+.hms-page-container > :is(main, section, .module-route-main, .module-view),
+.hms-page-container > .module-route-main > :first-child {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.hospital-bootstrap {
+  background: var(--hgh-page);
+}
+
+.hospital-bootstrap-card {
+  border-color: var(--hgh-border);
+  border-radius: var(--hgh-radius-lg);
+  box-shadow: var(--hgh-shadow-card);
+}
+
+.hospital-bootstrap-brand strong {
+  color: var(--hgh-text);
+}
+
+.hospital-bootstrap-card > i {
+  border-color: #dbe9de;
+  border-top-color: var(--hgh-green);
+}
+
+/* Consistent headings, cards and dashboard hierarchy */
+.page-heading h1,
+.module-heading h1,
+.lab-page-heading h1,
+.staff-workspace .page-heading h1,
+.department-workspace .page-heading h1 {
+  color: var(--hgh-text);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.page-heading p,
+.module-heading p,
+.lab-page-heading p {
+  color: var(--hgh-text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.eyebrow,
+.module-eyebrow,
+.lab-eyebrow,
+.staff-drawer-eyebrow {
+  color: var(--hgh-green);
+}
+
+.dashboard {
+  color: var(--hgh-text);
+}
+
+.dashboard .page-heading h1,
+.dashboard .section-header h2,
+.dashboard .metric-value,
+.dashboard .dashboard-data-panel .panel-heading h2 {
+  color: var(--hgh-text);
+}
+
+.dashboard .page-heading p,
+.dashboard .section-header p,
+.dashboard .dashboard-data-panel .panel-heading p {
+  color: var(--hgh-text-secondary);
+}
+
+.dashboard .metric-card,
+.metric-card,
+.module-panel,
+.staff-panel,
+.facility-panel,
+.department-panel,
+.lab-workbench,
+.lab-recent-section,
+.dashboard .dashboard-data-panel {
+  border-color: var(--hgh-border);
+  border-radius: var(--hgh-radius-md);
+  background-color: var(--hgh-surface);
+  box-shadow: var(--hgh-shadow-card);
+}
+
+.dashboard .metric-card {
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.dashboard .metric-card:hover {
+  border-color: #c4d9c9;
+  box-shadow: 0 6px 18px rgb(21 48 31 / 8%);
+}
+
+.metric-icon.blue,
+.metric-icon.violet,
+.metric-icon.mint,
+.dashboard .metric-icon {
+  background: var(--hgh-green-light);
+  color: var(--hgh-green);
+}
+
+.dashboard .note-dot,
+.dashboard .metric-note i {
+  background: #6caa7c;
+}
+
+.dashboard .dashboard-refresh,
+.dashboard .date-pill {
+  border-color: var(--hgh-border);
+  color: var(--hgh-green-dark);
+}
+
+.dashboard .dashboard-refresh:hover:not(:disabled) {
+  border-color: #bfd6c5;
+  background: var(--hgh-green-light);
+}
+
+.dashboard .dashboard-empty .empty-symbol {
+  background: var(--hgh-green-light);
+  color: var(--hgh-green);
+}
+
+.dashboard .dashboard-data-panel .panel-heading .inline-link,
+.dashboard .inline-link {
+  color: var(--hgh-green);
+}
+
+/* Action, form and search controls */
+.primary-button,
+.staff-button-primary,
+.lab-actions button.lab-primary {
+  border-color: var(--hgh-green);
+  background: var(--hgh-green);
+  color: #fff;
+  box-shadow: none;
+  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.primary-button:hover,
+.staff-button-primary:hover,
+.lab-actions button.lab-primary:hover {
+  border-color: var(--hgh-green-dark);
+  background: var(--hgh-green-dark);
+  box-shadow: 0 3px 9px rgb(8 118 62 / 18%);
+  transform: none;
+}
+
+.staff-button-secondary,
+.hospital-bootstrap-actions button,
+.hospital-bootstrap-actions a {
+  border-color: var(--hgh-border-strong);
+  border-radius: var(--hgh-radius-sm);
+  color: var(--hgh-text-secondary);
+}
+
+.staff-button-secondary:hover,
+.hospital-bootstrap-actions button:hover,
+.hospital-bootstrap-actions a:hover {
+  border-color: #b5d0bd;
+  background: var(--hgh-green-light);
+  color: var(--hgh-green-dark);
+}
+
+.login-form input,
+.staff-field input,
+.staff-field select,
+.facility-filters select,
+.facility-filters input,
+.module-search,
+.staff-search,
+.lab-field input,
+.lab-field textarea {
+  border-color: var(--hgh-border-strong);
+  border-radius: var(--hgh-radius-sm);
+  color: var(--hgh-text);
+}
+
+.login-form input:focus,
+.staff-field input:focus,
+.staff-field select:focus,
+.facility-filters select:focus,
+.facility-filters input:focus,
+.module-search:focus-within,
+.staff-search:focus-within,
+.lab-field textarea:focus,
+.lab-field input:focus {
+  border-color: var(--hgh-green);
+  box-shadow: 0 0 0 3px rgb(8 118 62 / 13%);
+  outline: none;
+}
+
+.login-content h1 span {
+  color: var(--hgh-green);
+}
+
+.login-visual {
+  background: #10472d;
+}
+
+.login-visual::before {
+  background: #10472d;
+}
+
+.login-visual .mini-hospital,
+.login-visual .live-dot {
+  color: #b9e3c5;
+}
+
+/* Tables and operational data surfaces */
+.module-table th,
+.staff-table th,
+.facility-table th,
+.department-table th,
+.lab-table th,
+.patients-table th {
+  background: #f3f7f4;
+  color: #58675d;
+  font-size: 10px;
+  letter-spacing: 0.045em;
+}
+
+.module-table td,
+.staff-table td,
+.facility-table td,
+.department-table td,
+.lab-table td,
+.patients-table td {
+  border-bottom-color: #edf2ee;
+  color: var(--hgh-text-secondary);
+  font-size: 12px;
+}
+
+.module-table tbody tr,
+.staff-table tbody tr,
+.facility-table tbody tr,
+.department-table tbody tr,
+.lab-table tbody tr,
+.patients-table tbody tr {
+  transition: background-color 160ms ease;
+}
+
+.module-table tbody tr:hover,
+.staff-table tbody tr:hover,
+.facility-table tbody tr:hover,
+.department-table tbody tr:hover,
+.lab-table tbody tr:hover,
+.patients-table tbody tr:hover {
+  background: #f3f8f4;
+}
+
+.module-table td:first-child,
+.staff-person-copy strong,
+.facility-name-button strong,
+.dashboard .schedule-main strong,
+.dashboard .patient-main strong {
+  color: var(--hgh-text);
+}
+
+.module-search:focus-within,
+.facility-clear-filters:hover,
+.staff-filter-tab:hover,
+.staff-view-button:hover {
+  color: var(--hgh-green-dark);
+}
+
+.staff-filter-tab.selected,
+.staff-pagination button.page-current {
+  border-color: #c8dfce;
+  background: var(--hgh-green-light);
+  color: var(--hgh-green-dark);
+}
+
+.lab-tabs {
+  width: 100%;
+  gap: 20px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--hgh-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.lab-tabs button,
+.lab-tabs button.selected {
+  position: relative;
+  min-height: 42px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hgh-text-secondary);
+  box-shadow: none;
+}
+
+.lab-tabs button.selected {
+  color: var(--hgh-green-dark);
+}
+
+.lab-tabs button.selected::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: var(--hgh-green);
+  content: "";
+}
+
+.status-pill,
+.staff-status {
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.status-good,
+.staff-status-active {
+  border-color: #c4e2cc;
+  background: #edf7ef;
+  color: var(--hgh-success);
+}
+
+.status-neutral,
+.staff-status-other {
+  border-color: var(--hgh-border);
+  background: var(--hgh-surface-muted);
+  color: var(--hgh-text-secondary);
+}
+
+.staff-state strong,
+.staff-state p,
+.staff-detail-grid span,
+.staff-detail-grid strong,
+.staff-field,
+.staff-footer,
+.staff-pagination {
+  font-size: 12px;
+}
+
+.staff-state strong,
+.staff-detail-grid strong {
+  color: var(--hgh-text);
+}
+
+.staff-state p,
+.staff-detail-grid span {
+  color: var(--hgh-text-secondary);
+}
+
+.staff-avatar,
+.facility-avatar,
+.department-avatar {
+  border-color: #cce2d1;
+  background: var(--hgh-green-light);
+  color: var(--hgh-green-dark);
+}
+
+.staff-view-button,
+.facility-clear-filters,
+.lab-open,
+.lab-back {
+  color: var(--hgh-green-dark);
+}
+
+.staff-error .staff-state-icon,
+.staff-form-error {
+  border-color: #f1c6ca;
+  background: var(--hgh-red-light);
+  color: var(--hgh-danger);
+}
+
+.staff-field > span i {
+  color: var(--hgh-danger);
+}
+
+.staff-toast {
+  border-color: #c4e2cc;
+  background: #edf7ef;
+  color: var(--hgh-success);
+}
+
+.hospital-nav-tooltip {
+  background: #103b28;
+}
+
+/* Shared page title hierarchy across purpose-built and legacy workspaces. */
+.hms-page-container :is(
+  .page-heading,
+  .module-heading,
+  .lab-page-heading,
+  .audit-heading,
+  .patients-heading
+) {
+  display: flex;
+  min-height: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 0 0 22px;
+  padding: 0 0 18px;
+  border: 0;
+  border-bottom: 1px solid var(--hgh-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.hms-page-container > :is(main, section) > header:has(h1),
+.hms-page-container > .module-route-main > :first-child > header:has(h1) {
+  display: flex;
+  min-height: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 0 0 22px;
+  padding: 0 0 18px;
+  border: 0;
+  border-bottom: 1px solid var(--hgh-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.hms-page-container :is(.page-heading, .module-heading, .lab-page-heading, .audit-heading, .patients-heading) h1,
+.hms-page-container > :is(main, section) > header:has(h1) h1,
+.hms-page-container > .module-route-main > :first-child > header:has(h1) h1 {
+  margin: 0;
+  color: var(--hgh-text);
+  font-size: clamp(25px, 2vw, 32px);
+  font-weight: 720;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+
+.hms-page-container :is(.page-heading, .module-heading, .lab-page-heading, .audit-heading, .patients-heading) p,
+.hms-page-container > :is(main, section) > header:has(h1) p,
+.hms-page-container > .module-route-main > :first-child > header:has(h1) p {
+  margin: 6px 0 0;
+  color: var(--hgh-text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* Shared card surfaces and subtle hospital-green metric treatment. */
+.hms-page-container :is(
+  .module-panel,
+  .staff-panel,
+  .facility-panel,
+  .department-panel,
+  .lab-workbench,
+  .lab-recent-section,
+  .audit-panel,
+  .dashboard-data-panel,
+  .panel
+) {
+  border-color: var(--hgh-border);
+  border-radius: 15px;
+  background-color: var(--hgh-surface);
+  box-shadow: var(--hgh-shadow-card);
+}
+
+.hms-page-container :is(.metric-card, .staff-metric-card, .lab-metric, .lab-metric-card) {
+  border: 1px solid #dce9df;
+  border-radius: 15px;
+  background: linear-gradient(142deg, #edf7ef 0%, #ffffff 74%);
+  box-shadow: 0 3px 12px rgb(18 67 38 / 5%);
+  color: var(--hgh-text);
+}
+
+.hms-page-container :is(.metric-card, .staff-metric-card, .lab-metric, .lab-metric-card) :is(strong, .metric-value) {
+  color: var(--hgh-text);
+}
+
+.hms-page-container :is(.metric-icon, .staff-metric-icon, .lab-metric-icon) {
+  border-color: #cfe4d4;
+  background: #e1f0e5;
+  color: var(--hgh-green-dark);
+}
+
+.hms-page-container .metric-card {
+  min-height: 144px;
+  padding: 16px;
+  border-color: #dce9df;
+  box-shadow: 0 3px 12px rgb(18 67 38 / 5%);
+  transition: border-color 180ms ease-out, box-shadow 180ms ease-out, transform 180ms ease-out;
+}
+
+.hms-page-container .metric-card:hover,
+.hms-page-container :is(button.lab-metric, button.lab-metric-card):hover {
+  transform: translateY(-1px);
+  border-color: #c3ddca;
+  box-shadow: 0 9px 22px rgb(18 67 38 / 8%);
+}
+
+.hms-page-container .metric-value {
+  margin: 13px 0 4px;
+  color: var(--hgh-text);
+  font-size: 27px;
+  font-weight: 730;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.hms-page-container .metric-label {
+  color: #35483b;
+  font-size: 12px;
+  font-weight: 670;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.hms-page-container .metric-note {
+  margin-top: 7px;
+  color: var(--hgh-text-muted);
+  font-size: 11px;
+}
+
+.hms-page-container :is(section, article, div)[class*="rounded-xl"][class*="bg-white"],
+.hms-page-container :is(section, article, div)[class*="rounded-2xl"][class*="bg-white"] {
+  border-color: #e1e9e2;
+  border-radius: 15px;
+  box-shadow: 0 2px 10px rgb(21 48 31 / 5%);
+}
+
+.hms-page-container section.grid > button[class*="rounded-xl"][class*="bg-white"] {
+  border-color: #dce9df;
+  background: linear-gradient(142deg, #edf7ef 0%, #ffffff 74%);
+  box-shadow: 0 3px 12px rgb(18 67 38 / 5%);
+  transition: border-color 180ms ease-out, box-shadow 180ms ease-out, transform 180ms ease-out;
+}
+
+.hms-page-container section.grid > button[class*="rounded-xl"][class*="bg-white"]:hover {
+  transform: translateY(-1px);
+  border-color: #c3ddca;
+  box-shadow: 0 9px 22px rgb(18 67 38 / 8%);
+}
+
+/* Brand actions and controls use the same focus, height and motion language. */
+.hms-page-container :is(
+  .primary-button,
+  .patient-primary-button,
+  .audit-primary-button,
+  .staff-button-primary,
+  .lab-actions button.lab-primary,
+  .lab-button-primary
+),
+.hms-page-container button[class*="bg-blue-600"],
+.hms-page-container button[class*="bg-blue-700"],
+.hms-page-container button[class*="bg-sky-700"],
+.hms-page-container button[class*="bg-indigo-700"],
+.hms-page-container button[class*="bg-slate-900"],
+.hms-page-container a[class*="bg-blue-600"],
+.hms-page-container a[class*="bg-blue-700"] {
+  min-height: 38px;
+  border-color: var(--hgh-green);
+  border-radius: 10px;
+  background-color: var(--hgh-green);
+  color: #fff;
+  font-weight: 660;
+  box-shadow: 0 2px 7px rgb(8 118 62 / 14%);
+  transition: background-color 170ms ease-out, border-color 170ms ease-out, box-shadow 170ms ease-out, transform 170ms ease-out;
+}
+
+.hms-page-container :is(
+  .primary-button,
+  .patient-primary-button,
+  .audit-primary-button,
+  .staff-button-primary,
+  .lab-actions button.lab-primary,
+  .lab-button-primary
+):hover:not(:disabled),
+.hms-page-container button[class*="bg-blue-600"]:hover:not(:disabled),
+.hms-page-container button[class*="bg-blue-700"]:hover:not(:disabled),
+.hms-page-container button[class*="bg-sky-700"]:hover:not(:disabled),
+.hms-page-container button[class*="bg-indigo-700"]:hover:not(:disabled),
+.hms-page-container button[class*="bg-slate-900"]:hover:not(:disabled),
+.hms-page-container a[class*="bg-blue-600"]:hover,
+.hms-page-container a[class*="bg-blue-700"]:hover {
+  border-color: var(--hgh-green-dark);
+  background-color: var(--hgh-green-dark);
+  box-shadow: 0 4px 10px rgb(8 118 62 / 18%);
+  transform: translateY(-1px);
+}
+
+.hms-page-container button {
+  transition-duration: 170ms;
+  transition-timing-function: ease-out;
+}
+
+.hms-page-container button[class*="border-slate-300"]:not([aria-label]):not([class*="h-7"]):not([class*="h-8"]) {
+  min-height: 36px;
+  border-radius: 9px;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out, box-shadow 160ms ease-out;
+}
+
+.hms-page-container :is(.patient-row-action, .staff-view-button, .facility-view-button, .department-view-button, .audit-open, .audit-clear) {
+  color: var(--hgh-green-dark);
+}
+
+.hms-page-container :is(.module-refresh, .staff-refresh, .facility-refresh, .department-refresh):hover,
+.hms-page-container :is(.module-pagination, .staff-pagination, .facility-pagination, .department-pagination, .audit-pagination) button:hover:not(:disabled),
+.hms-page-container .audit-open:hover,
+.hms-page-container .audit-clear:hover,
+.hms-page-container .audit-mobile-view:hover,
+.hms-page-container .patient-row-action:hover {
+  border-color: #cfe4d4;
+  background: #edf7ef;
+  color: var(--hgh-green-dark);
+}
+
+.hms-page-container .audit-record-link {
+  border-color: #cfe4d4;
+  background: #edf7ef;
+  color: var(--hgh-green-dark);
+}
+
+.hms-page-container .audit-progress i {
+  background: var(--hgh-green);
+}
+
+.hms-page-container .staff-filter-tab:hover,
+.hms-page-container .staff-filter-tab.selected {
+  color: var(--hgh-green-dark);
+}
+
+.hms-page-container .staff-filter-tab.selected {
+  background: #edf7ef;
+  box-shadow: inset 0 -2px 0 var(--hgh-green);
+}
+
+.hms-page-container :is(.lab-open, .lab-back):hover {
+  color: var(--hgh-green-dark);
+}
+
+.hms-page-container .lab-field :is(input, textarea):focus {
+  border-color: var(--hgh-green);
+  outline-color: var(--hgh-green-light);
+  box-shadow: 0 0 0 3px rgb(8 118 62 / 13%);
+}
+
+.hms-page-container :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus,
+.hms-page-container :is(.module-search, .staff-search, .audit-search):focus-within {
+  border-color: var(--hgh-green);
+  box-shadow: 0 0 0 3px rgb(8 118 62 / 13%);
+  outline-color: var(--hgh-green);
+}
+
+.hms-page-container :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  border-color: #d5e0d7;
+  border-radius: 9px;
+  color: var(--hgh-text);
+  font-family: inherit;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+.hms-page-container :is(input:not([type="checkbox"]):not([type="radio"]), select) {
+  min-height: 38px;
+}
+
+.hms-page-container :is(.lab-tabs, [role="tablist"]) button {
+  border-radius: 9px;
+  transition: color 160ms ease-out, background-color 160ms ease-out, border-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+
+.hms-page-container :is(.lab-tabs button.selected, [role="tablist"] button[aria-selected="true"], [role="tablist"] button[aria-pressed="true"]) {
+  border-color: #cfe4d4;
+  background: var(--hgh-green-light);
+  color: var(--hgh-green-dark);
+  box-shadow: inset 0 -2px 0 var(--hgh-green);
+}
+
+.hms-page-container [role="group"][aria-label="Appointment view"] button[aria-pressed="true"] {
+  border-color: #cfe4d4;
+  background: var(--hgh-green-light);
+  color: var(--hgh-green-dark);
+  box-shadow: inset 0 -2px 0 var(--hgh-green);
+}
+
+.hms-page-container :is(table.module-table, table.staff-table, table.facility-table, table.department-table, table.lab-table, table.audit-table, table) thead {
+  background: #f3f7f4;
+}
+
+.hms-page-container :is(table.module-table, table.staff-table, table.facility-table, table.department-table, table.lab-table, table.audit-table, table) th {
+  border-color: #e4ece5;
+  color: #59675d;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+}
+
+.hms-page-container :is(table.module-table, table.staff-table, table.facility-table, table.department-table, table.lab-table, table.audit-table, table) tbody tr {
+  transition: background-color 150ms ease-out;
+}
+
+.hms-page-container :is(table.module-table, table.staff-table, table.facility-table, table.department-table, table.lab-table, table.audit-table, table) tbody tr:hover {
+  background-color: #f3f8f4;
+}
+
+.hms-page-container :is(.module-panel, .staff-panel, .facility-panel, .department-panel, .lab-workbench, .lab-recent-section, .audit-panel, .dashboard-data-panel) :is(.module-toolbar, .staff-toolbar, .facility-toolbar, .department-toolbar, .lab-toolbar) {
+  border-color: #e8eee9;
+}
+
+.hms-page-container :is(.audit-filters, .facility-filters, .department-filters) {
+  border-color: var(--hgh-border);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgb(21 48 31 / 5%);
+}
+
+.hms-page-container :is(.staff-filterbar, .facility-filterbar, .department-filterbar) {
+  border-color: #e8eee9;
+  background: #f7faf7;
+}
+
+.hms-page-container :is(.status-pill, .lab-status, .staff-status, .facility-status, .department-status, .audit-action) {
+  display: inline-flex;
+  min-height: 22px;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.hms-page-container :is(.module-table-wrap, .staff-table-scroll, .facility-table-scroll, .department-table-scroll, .lab-table-wrap, .audit-table-wrap) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 1100px) {
+  .dashboard .dashboard-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 850px) {
+  .hospital-frame {
+    margin-left: 0;
+  }
+
+  .dashboard .dashboard-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hospital-topbar {
+    padding-inline: 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .hms-page-container {
+    padding: 18px 14px 26px;
+  }
+
+  .hms-page-container :is(.page-heading, .module-heading, .lab-page-heading, .audit-heading, .patients-heading),
+  .hms-page-container > :is(main, section) > header:has(h1),
+  .hms-page-container > .module-route-main > :first-child > header:has(h1) {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding-bottom: 15px;
+  }
+
+  .hms-page-container :is(.page-heading, .module-heading, .lab-page-heading, .audit-heading, .patients-heading) h1,
+  .hms-page-container > :is(main, section) > header:has(h1) h1,
+  .hms-page-container > .module-route-main > :first-child > header:has(h1) h1 {
+    font-size: 25px;
+  }
+
+  .login-panel,
+  .login-content,
+  .login-form,
+  .login-field {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .login-form,
+  .login-field,
+  .login-submit {
+    width: 100%;
+  }
+
+  .login-form .login-field input {
+    width: auto;
+    flex: 1 1 auto;
+  }
+
+  .dashboard .dashboard-metrics {
+    gap: 10px;
+  }
+
+  .dashboard .metric-card {
+    min-height: 130px;
+    padding: 14px;
+  }
+
+  .lab-tabs {
+    overflow-x: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

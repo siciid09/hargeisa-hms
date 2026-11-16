@@ -1,0 +1,617 @@
+{
+  "title": "ICU / Critical Care Architecture & Approval Decision Record",
+  "date": "2026-10-02",
+  "recordStatus": "ALL_OWNER_APPROVALS_RECORDED_IMPLEMENTATION_NOT_AUTHORIZED",
+  "approvalState": "PROJECT_SECURITY_DATABASE_AND_CLINICAL_APPROVALS_RECORDED",
+  "implementationAuthorized": false,
+  "sourceDocuments": [
+    "tests/reports/icu-critical-care-readiness-audit-2026-10-02.md",
+    "tests/reports/icu-critical-care-readiness-audit-2026-10-02.json",
+    "tests/reports/icu-critical-care-persistence-specification-2026-10-02.md",
+    "tests/reports/icu-critical-care-persistence-specification-2026-10-02.json",
+    "tests/reports/icu-critical-care-legacy-data-mapping-audit-2026-10-02.md",
+    "tests/reports/icu-critical-care-legacy-data-mapping-audit-2026-10-02.json",
+    "tests/reports/icu-critical-care-implementation-plan-2026-10-02.md",
+    "tests/reports/icu-critical-care-implementation-plan-2026-10-02.json",
+    "tests/reports/icu-critical-care-technical-pre-migration-validation-2026-10-02.md",
+    "tests/reports/hms-clean-install-rbac-migration-architecture-decision-2026-10-02.md"
+  ],
+  "establishedBySpecification": [
+    "hms.icu_stays is the ICU workflow root.",
+    "Dedicated ICU tables are authoritative for ICU-specific state.",
+    "Shared HMS domains remain authoritative for shared concepts.",
+    "No duplicate patient, encounter, hospital admission, physical bed, medication, laboratory, radiology, procedure, transfer, or billing models.",
+    "No dual writes.",
+    "RLS remains disabled.",
+    "Migration baseline, migration runner, and fingerprint remain unchanged.",
+    "Navigation remains frozen.",
+    "Emergency/Triage remains unchanged.",
+    "src/modules/audit/audit.writer.ts remains the audit mechanism."
+  ],
+  "projectSecurityDatabaseDecisions": [
+    {
+      "id": "A",
+      "name": "Legacy wrapper cutover",
+      "proposedDecision": "Use adapters first; no dual writes; deprecate only after clients move; generic shared routes remain authoritative for shared concepts.",
+      "rationale": "Current ICU wrappers write generic tables; dedicated ICU stay workflow is not used. The 2026-10-02 audit found zero generic ICU candidates, but only for that snapshot.",
+      "implementationConsequence": "Implement only unambiguous stay-centered adapters; specify response compatibility and deprecation criteria before deprecation.",
+      "riskIfUnresolved": "Old and new clients may diverge or generic records may be stranded.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "approvedDecision": "Use compatibility adapters first, with no dual writes. Keep all four existing ICU route families as adapters during migration; adapters write only to dedicated ICU tables. Define client migration criteria before deprecation, document adapter behavior and deprecation criteria, and preserve response contracts. The /icu-beds adapter must never create physical beds.",
+      "currentStatus": "APPROVED",
+      "approval": {
+        "approvedByRoles": [
+          "Project Owner",
+          "Database Owner",
+          "Security Owner"
+        ],
+        "approvalDate": "2026-10-02",
+        "approvalSource": "Explicit owner approval supplied in the 2026-10-02 user instruction."
+      }
+    },
+    {
+      "id": "B",
+      "name": "Tenant integrity",
+      "proposedDecision": "Keep RLS disabled; use composite FKs where possible, constraint triggers for join-based consistency, and service-layer tenant checks.",
+      "rationale": "Single-ID FKs do not establish patient/encounter/facility/organization equality.",
+      "implementationConsequence": "Scope all reads/writes to authenticated organization/facility; bind child rows and joined relationships; review exact FKs/triggers before migration.",
+      "riskIfUnresolved": "Cross-organization or mismatched clinical records could be accepted.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "approvedDecision": "Keep RLS disabled. Use composite parent keys/FKs where appropriate, constraint triggers and service validation for relationships composite FKs cannot enforce, and enforce organization/facility/patient/encounter/stay/unit/bed/staff/ventilator consistency. Do not weaken tenant isolation.",
+      "currentStatus": "APPROVED",
+      "approval": {
+        "approvedByRoles": [
+          "Project Owner",
+          "Database Owner",
+          "Security Owner"
+        ],
+        "approvalDate": "2026-10-02",
+        "approvalSource": "Explicit owner approval supplied in the 2026-10-02 user instruction."
+      }
+    },
+    {
+      "id": "C",
+      "name": "Permissions",
+      "proposedDecision": "Retain icu_admissions.*, icu_beds.*, icu_monitoring.*, icu_care.*; do not grant automatically; add a permission only if least-privilege review proves it necessary.",
+      "rationale": "The four groups already exist and current ICU controllers use them; role grants are unverified.",
+      "implementationConsequence": "Enforce existing ICU and shared-domain permissions in APIs. No grants are part of the ICU migration.",
+      "riskIfUnresolved": "Access may be too broad or required users may be blocked.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "approvedDecision": "Reuse icu_admissions.read/create/update, icu_beds.read/create/update, icu_monitoring.read/create/update, and icu_care.read/create/update. Do not automatically grant permissions or invent broad permissions. Any least-privilege finding requiring a new namespace is a separate approval before any grant.",
+      "currentStatus": "APPROVED",
+      "approval": {
+        "approvedByRoles": [
+          "Project Owner",
+          "Database Owner",
+          "Security Owner"
+        ],
+        "approvalDate": "2026-10-02",
+        "approvalSource": "Explicit owner approval supplied in the 2026-10-02 user instruction."
+      }
+    },
+    {
+      "id": "D",
+      "name": "Idempotency",
+      "proposedDecision": "No general shared HMS idempotency service is established in reviewed ICU materials. Unless technical validation proves a shared facility, create minimal hms.icu_action_requests.",
+      "rationale": "ICU APIs have no idempotency. Emergency request storage is domain-specific; the migration ledger and per-domain billing keys are not shared ICU services.",
+      "implementationConsequence": "Persist outcome atomically with the clinical command; same request replays its result and changed request returns conflict.",
+      "riskIfUnresolved": "Retries may duplicate stays, placements, assignments, or dispositions.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "approvedDecision": "Create minimal hms.icu_action_requests because no shared HMS idempotency facility exists. Store key, authenticated organization/tenant binding, action/type, request hash, status, replayable outcome, timestamps, and suitable uniqueness. Same key plus same hash reuses the prior outcome; same key plus a different hash conflicts. Do not create a generic idempotency framework.",
+      "currentStatus": "APPROVED",
+      "approval": {
+        "approvedByRoles": [
+          "Project Owner",
+          "Database Owner",
+          "Security Owner"
+        ],
+        "approvalDate": "2026-10-02",
+        "approvalSource": "Explicit owner approval supplied in the 2026-10-02 user instruction."
+      }
+    },
+    {
+      "id": "E",
+      "name": "Stay staff assignment history",
+      "proposedDecision": "Create hms.icu_stay_staff_assignments unless technical validation identifies a shared stay-specific assignment model.",
+      "rationale": "No equivalent shared model is established; attending/admitting fields do not record time-bounded role/shift history.",
+      "implementationConsequence": "Maintain time-bounded team history and validate assignees separately from server-derived authored-by identity.",
+      "riskIfUnresolved": "Staff responsibility and handoff history may be incomplete or overwritten.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "approvedDecision": "Create hms.icu_stay_staff_assignments as stay-specific and time-bounded, recording staff, role, effective interval, actor, and relevant lifecycle information. Require active same-organization staff eligibility. Assignment is distinct from authorship and cannot establish actor identity.",
+      "currentStatus": "APPROVED",
+      "approval": {
+        "approvedByRoles": [
+          "Project Owner",
+          "Database Owner",
+          "Security Owner"
+        ],
+        "approvalDate": "2026-10-02",
+        "approvalSource": "Explicit owner approval supplied in the 2026-10-02 user instruction."
+      }
+    },
+    {
+      "id": "F",
+      "name": "Unit/bed configuration ownership",
+      "proposedDecision": "Physical beds remain hms.beds; ICU capability remains hms.icu_beds; ICU occupancy remains hms.icu_bed_assignments. ICU routes never create duplicate physical beds.",
+      "rationale": "This ownership model is established by the persistence specification; current /icu-beds creates generic physical beds and cannot continue unchanged.",
+      "implementationConsequence": "Only reference existing physical beds; occupancy and overlay integrity follow the approved facility/unit model.",
+      "riskIfUnresolved": "Duplicate physical resources or inconsistent occupancy.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "approvedDecision": "Keep hms.beds as physical bed authority, hms.icu_beds as ICU overlay/configuration, and hms.icu_bed_assignments as ICU occupancy authority/history. Do not create a second physical bed model. Keep ICU bed configuration tied to the appropriate facility/unit; /icu-beds never creates a duplicate physical bed.",
+      "currentStatus": "APPROVED",
+      "approval": {
+        "approvedByRoles": [
+          "Project Owner",
+          "Database Owner",
+          "Security Owner"
+        ],
+        "approvalDate": "2026-10-02",
+        "approvalSource": "Explicit owner approval supplied in the 2026-10-02 user instruction."
+      }
+    }
+  ],
+  "clinicalDecisions": [
+    {
+      "id": "A",
+      "topic": "Lifecycle",
+      "proposal": [
+        "planned",
+        "awaiting_admission",
+        "admitted",
+        "active",
+        "discharge_pending",
+        "transferred",
+        "discharged",
+        "deceased",
+        "cancelled"
+      ],
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines state checks, service guards, and API actions.",
+      "historicalApprovalRequest": "Approve or revise the lifecycle vocabulary, meanings, guards, and complete transition matrix, including admitted-versus-active and cancellation boundaries.",
+      "approvedRule": "Use states planned, awaiting_admission, admitted, active, discharge_pending, transferred, discharged, deceased, and cancelled; enforce explicit transition guards. Observation is not an ICU stay lifecycle state.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "B",
+      "topic": "Observation state",
+      "proposal": "Observation is not an ICU stay lifecycle state; a distinct unit/class must be represented as an approved unit/admission classification.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines stay-state representation and unit/admission classification.",
+      "historicalApprovalRequest": "Confirm observation is not an ICU-stay state and decide any observation-unit classification.",
+      "approvedRule": "Observation is not an ICU stay lifecycle state. If an observation service/unit is required, represent it through the appropriate approved unit/admission classification.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "C",
+      "topic": "Terminal states",
+      "proposal": "Terminal states cannot reopen.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines terminal transition guards and readmission behavior.",
+      "historicalApprovalRequest": "Approve terminal-state immutability and the new-stay rule for readmission.",
+      "approvedRule": "Terminal ICU states cannot be reopened. A later ICU admission/readmission creates a new ICU stay.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "D",
+      "topic": "Readmission",
+      "proposal": "Readmission creates a new ICU stay; approve linkage to encounter and hospital admission.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines stay creation and shared-admission orchestration.",
+      "historicalApprovalRequest": "Approve readmission linkage and sequencing with encounter and general hospital admission.",
+      "approvedRule": "A later ICU admission creates a new ICU stay linked to the appropriate patient, encounter, and general hospital admission. Do not create duplicate patient, encounter, or hospital admission records.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "E",
+      "topic": "Same-facility ICU unit move",
+      "proposal": "Keep same stay; close/open bed assignment interval.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines unit-transfer transaction and assignment history.",
+      "historicalApprovalRequest": "Approve same-stay behavior and close/open bed-assignment interval on an intra-facility ICU unit move.",
+      "approvedRule": "Moving a patient between ICU units within the same facility keeps the same ICU stay. Close the source ICU bed-assignment interval and create the destination assignment within the same transaction. Preserve assignment history.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "F",
+      "topic": "Temporary theatre transfer",
+      "proposal": "Does not automatically end the ICU stay; approve bed hold/release and handover/return behavior.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines theatre transfer, occupancy, handover, and device handling.",
+      "historicalApprovalRequest": "Choose ICU bed hold/release and required theatre departure, handover, and return behavior.",
+      "approvedRule": "A temporary operating-theatre/procedure transfer does not automatically terminate the ICU stay. The ICU stay remains the clinical episode. Bed hold/release and return behavior must be represented explicitly and transactionally. Do not create a second ICU stay merely because the patient temporarily leaves for theatre/procedure care.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "G",
+      "topic": "ICU-to-ward",
+      "proposal": "Close ICU placement/stay under approved semantics; general hospital admission may remain active.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines bed release, transfer state, and shared admission behavior.",
+      "historicalApprovalRequest": "Approve ICU-to-ward terminal state and whether/how the general hospital admission remains open.",
+      "approvedRule": "ICU-to-ward transfer ends the ICU placement/stay according to the approved lifecycle transition. The general hospital admission may remain active. Release the ICU bed assignment transactionally and preserve transfer/handover history.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "H",
+      "topic": "ICU discharge/death",
+      "proposal": "Close appropriate ICU bed/device resources and record required summary; close general admission only when leaving hospital.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines terminal workflows, summary validation, and shared discharge calls.",
+      "historicalApprovalRequest": "Approve required discharge/death fields and sequence, destination, device/bed release, and hospital-admission closure conditions.",
+      "approvedRule": "ICU discharge closes the appropriate ICU placement/resources and creates/finalizes the required ICU discharge summary. Do not close the general hospital admission unless the patient is actually leaving the hospital. For death, close ICU resources under the terminal transition, preserve mortality documentation, invoke the existing shared hospital admission/death workflow where applicable, and do not duplicate the shared model.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "I",
+      "topic": "Bed occupancy",
+      "proposal": "Active assignment is authority; one open assignment per bed and per stay; occupied status is derived.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines partial unique indexes and derived bed-board state.",
+      "historicalApprovalRequest": "Approve occupancy as assignment-derived, one open assignment per bed/stay, and bed readiness/status vocabulary.",
+      "approvedRule": "Active hms.icu_bed_assignments are authoritative ICU occupancy records. Enforce at most one open assignment per ICU bed and per ICU stay. Derive occupied status from active assignment state. Use the existing physical hms.beds model plus hms.icu_beds overlay.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "J",
+      "topic": "Monitoring",
+      "proposal": "Do not invent cadence or thresholds; approve cadence, required measurements, thresholds, escalation, acknowledgement, and observation projection.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines monitoring validation and alert/schedule scope.",
+      "historicalApprovalRequest": "Specify cadence, required measurements, thresholds, escalation, acknowledgement, and any projection into general observations.",
+      "approvedRule": "ICU monitoring uses the dedicated ICU monitoring model as append-only clinical records. Do not write the same ICU vital event to both ICU monitoring and generic observations; general observations remain authoritative for general/non-ICU observations. Record authenticated actor. Cadence and required measurements are configurable/validated according to the approved ICU workflow. Do not invent unapproved alert thresholds; unspecified threshold values remain deferred configuration.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "K",
+      "topic": "Assessments",
+      "proposal": "Approve draft/final/amendment rules, required fields, finalization authority, and nursing/medical ownership.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines persistence fields, endpoints, and immutability rules.",
+      "historicalApprovalRequest": "Define assessment draft/final/amendment rules, required fields, finalization authority, and nursing/medical ownership.",
+      "approvedRule": "ICU assessments support draft, finalized, and amendment/correction. Finalized assessments are immutable. Corrections are append-only linked records with actor, timestamp, and correction reason. Medical/critical-care assessments remain separate from nursing-owned assessments; do not duplicate nursing assessment authority.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "L",
+      "topic": "Fluids",
+      "proposal": "Approve categories, units, conversion, balance boundaries, correction/void rules.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines fluid validation and balance computation.",
+      "historicalApprovalRequest": "Specify fluid categories, units, conversions, balance boundary, and correction/void rules.",
+      "approvedRule": "Use the dedicated ICU fluid model and record intake/output category, quantity, unit, timestamp, authenticated actor, and relevant stay context. Do not silently convert units without an explicit conversion rule. Corrections/voids preserve history rather than mutating finalized records. Do not duplicate non-ICU nursing fluid records.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "M",
+      "topic": "Ventilator",
+      "proposal": "Assignment is transactional; device assignment is separate from asset master; do not assume one device per stay; approve corrections/device-carry rules.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines ventilator assignment and correction behavior.",
+      "historicalApprovalRequest": "Define ventilator setting/event correction and device handling during transport or theatre.",
+      "approvedRule": "Ventilator assignment is transactional and separate from the shared asset master. Do not assume one ventilator per ICU stay. Assignments/settings/events preserve history; corrections are append-only and linked. Theatre/transfer movement preserves assignment history and device identity. Shared assets remain the asset authority; dedicated ventilator tables own ICU workflow state.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "N",
+      "topic": "Care team",
+      "proposal": "Use time-bounded assignments; approve roles, eligibility, authority, and intervals.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines assignment validation and active-assignment constraints.",
+      "historicalApprovalRequest": "Define clinical care-team roles, qualifications, assignment/finalization authority, and interval semantics.",
+      "approvedRule": "Use time-bounded ICU stay staff assignments recording stay, staff member, clinical role, effective start/end, assigning actor, reason/context, and creation timestamp. Eligibility requires an active same-organization staff mapping. Assignment is distinct from clinical authorship; authenticated actor is resolved server-side. Use approved role vocabulary, not arbitrary client strings.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "O",
+      "topic": "Transfer/discharge/death/handover",
+      "proposal": "Approve exact clinical fields, destination/state semantics, required handover/discharge summary, mortality and acknowledgement requirements.",
+      "approvalRequired": true,
+      "approvalStatus": "APPROVED",
+      "currentStatus": "APPROVED",
+      "exactApprovalNeeded": "Resolved by the explicit clinical approval recorded in this update.",
+      "clinicalOwner": "Authorized Clinical Owner",
+      "clinicalOwnerStatus": "APPROVED_OWNER_IDENTIFIED_BY_USER",
+      "approvedBy": "Authorized Clinical Owner",
+      "approvalDate": "2026-10-02",
+      "implementationConsequence": "Determines action payloads, validation, audit, and terminal workflow.",
+      "historicalApprovalRequest": "Specify destinations/state semantics and required transfer, handover, discharge-summary, mortality, and acknowledgement fields.",
+      "approvedRule": "Transfers, discharge, death, and handover preserve explicit history and actor attribution. Handover identifies the ICU stay and transferring/receiving context. Discharge contains the approved ICU summary and final disposition. Death preserves mortality documentation and uses the shared hospital workflow where applicable. Transfers identify destination and preserve source/destination history. Mutations are audited in the same transaction.",
+      "status": "APPROVED",
+      "approvedByRole": "Clinical Owner",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    }
+  ],
+  "implementationGates": [
+    {
+      "id": "GATE A",
+      "name": "PROJECT/SECURITY APPROVAL",
+      "status": "PASSED",
+      "conditions": [
+        "Project/Security/Database decisions A-F explicitly approved and recorded.",
+        "No automatic ICU grants approved; any grants/new namespace require separate review.",
+        "Compatibility adapters, client migration criteria, and deprecation behavior are documented requirements."
+      ],
+      "completedOn": "2026-10-02"
+    },
+    {
+      "id": "GATE B",
+      "name": "CLINICAL APPROVAL",
+      "status": "PASSED",
+      "conditions": [
+        "Clinical decisions A-O were approved by the Authorized Clinical Owner on 2026-10-02.",
+        "Clinical configuration values explicitly left unspecified remain deferred for explicit configuration; do not invent or hardcode medical thresholds, protocols, ratios, or guidelines.",
+        "ICU implementation authorization remains false until separately authorized."
+      ],
+      "completedOn": "2026-10-02",
+      "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction."
+    },
+    {
+      "id": "GATE C",
+      "name": "TECHNICAL PRE-MIGRATION VALIDATION",
+      "status": "PASSED",
+      "conditions": [
+        "Pre-migration technical validation passed for catalog compatibility, candidate parent tuple checks, runner/checksum readiness, actor mapping assessment, audit-writer feasibility, and the captured legacy scan.",
+        "Repeat aggregate legacy scan immediately before cutover.",
+        "Reverify parent-key uniqueness and relationship integrity; review exact composite FKs, constraint triggers, partial unique indexes, lock ordering, transaction rollback, and recovery strategy.",
+        "Verify authenticated user maps to exactly one eligible same-organization staff identity for each ICU mutation.",
+        "Use audit.writer.writeAuditEvent(client,event) with the same transaction client; do not use the separate-transaction helper for atomic ICU mutations.",
+        "Use expected-version/CAS with 409 for stale mutations, Idempotency-Key for approved commands, server-derived actors, and append-only linked corrections for finalized records.",
+        "CREATE INDEX CONCURRENTLY is not allowed in the transaction-wrapped migration; document transaction-compatible index strategy and lock behavior.",
+        "Implementation, migration-specific replay, tenant, actor, audit/history, concurrency, idempotency, workflow, and browser tests remain required before production cutover."
+      ],
+      "scope": "Technical pre-migration validation only, as recorded in the cited report; this does not mean the ICU migration, implementation tests, or production cutover have occurred.",
+      "evidenceReport": "tests/reports/icu-critical-care-technical-pre-migration-validation-2026-10-02.md"
+    }
+  ],
+  "settledNonDecisions": [
+    {
+      "topic": "Migration runner",
+      "status": "Clean-install infrastructure is approved and ready; keep it unchanged for ICU unless a concrete, separately reviewed ICU requirement proves necessary."
+    },
+    {
+      "topic": "Baseline",
+      "status": "Settled; keep unchanged."
+    },
+    {
+      "topic": "Fingerprint",
+      "status": "Settled; keep architecture unchanged."
+    },
+    {
+      "topic": "RLS",
+      "status": "Settled; remain disabled."
+    },
+    {
+      "topic": "Emergency/Triage",
+      "status": "Settled; unchanged."
+    },
+    {
+      "topic": "Navigation",
+      "status": "Settled; frozen."
+    },
+    {
+      "topic": "Legacy mapping",
+      "status": "The reviewed 2026-10-02 scans found zero candidates in four generic tables; repeat only to detect changes before cutover."
+    },
+    {
+      "topic": "Canonical ownership",
+      "status": "Settled: icu_stays is the ICU root, dedicated ICU tables own ICU state, and shared domains own shared concepts."
+    }
+  ],
+  "finalStatus": {
+    "value": "PROJECT_SECURITY_DATABASE_AND_CLINICAL_APPROVALS_RECORDED_IMPLEMENTATION_NOT_AUTHORIZED",
+    "meaning": "Project/Security/Database decisions A-F and clinical decisions A-O are approved, and the technical pre-migration gate remains passed. ICU implementation remains unauthorized."
+  },
+  "safety": {
+    "databaseConnections": 0,
+    "sqlExecuted": 0,
+    "databaseWrites": 0,
+    "migrationsCreated": 0,
+    "migrationsExecuted": 0,
+    "sourceCodeChanges": 0,
+    "permissionChangesOrGrants": 0,
+    "rlsChanges": 0,
+    "navigationChanges": 0,
+    "emergencyTriageChanges": 0,
+    "icuImplementationChanges": 0,
+    "filesUpdated": [
+      "tests/reports/icu-critical-care-architecture-decision-record-2026-10-02.md",
+      "tests/reports/icu-critical-care-architecture-decision-record-2026-10-02.json"
+    ]
+  },
+  "priorRecordState": {
+    "recordStatus": "APPROVAL_RECORD_READY",
+    "approvalState": "PROPOSED_DECISIONS_PENDING_HUMAN_APPROVAL",
+    "note": "Preserved as prior state; superseded by the explicit 2026-10-02 project/security/database approvals recorded in this update."
+  },
+  "projectSecurityDatabaseApprovals": {
+    "decisionsAThroughF": "APPROVED",
+    "approvedByRoles": [
+      "Project Owner",
+      "Database Owner",
+      "Security Owner"
+    ],
+    "approvalDate": "2026-10-02",
+    "approvalSource": "Explicit owner approval supplied in the 2026-10-02 user instruction.",
+    "implementationAuthorizationForIcu": false
+  },
+  "cleanInstallBoundary": {
+    "status": "READY_USER_CONFIRMED",
+    "chain": [
+      "approved baseline",
+      "separately versioned clean-install RBAC prerequisite seed",
+      "20261001_emergency_triage_admin_rbac.sql",
+      "20261001_emergency_triage_workflow.sql",
+      "future ICU migration"
+    ],
+    "successfulCleanInstallReplay": "User confirmed the clean-install infrastructure and disposable replay passed; the prior completion report recorded one successful replay.",
+    "preEmergencyTriageFingerprint": "d8381c8f9f615e466bc91f2cae5ebfb99bab3dbab3f2027fee7451d9d665dd92",
+    "postEmergencyTriageFingerprint": "d45d52a6bca845d3d763c01d86f5c9c49d1e3bdd84d474f8bbe9a3a6053faa42",
+    "existingRbacMigrationSha256": "c22c245af71ccf76699f91972d7a33af09bb62c161521f4f5fec3bfda6028520",
+    "emergencyTriageWorkflowMigrationSha256": "4311642fda31dd94b6b7b1ef499ee84e4ea35940ea5ccfa8b0d6cc8119c21a27",
+    "existingDatabaseAdoptionSemanticsPreserved": true,
+    "twoDeterministicDisposableReplaysRequiredAfterIcuMigration": true,
+    "productionMigrationAuthorized": false
+  },
+  "implementationScopeAfterClinicalGate": {
+    "migration": "One additive ICU migration through the established runner, limited to approved integrity, versioning, occupancy, correction/history, idempotency, care-team, and clinically approved constraints; no grants, RLS, navigation, Emergency/Triage changes, unrelated cleanup, or unapproved backfill.",
+    "backend": "Stay-centered repositories/services, tenant and nested-parent scope, shared-domain integration, server-derived actors, same-transaction audit, CAS/version, idempotency, locking, lifecycle guards, and append-only correction history.",
+    "api": "Stay-centered census/detail/create/update/accept, bed placement, monitoring, assessments, fluids, rounds, events, handovers, ventilator operations, transfer, and discharge; existing wrappers adapt without dual writes or silent response-contract changes.",
+    "ui": "Authenticated organization/facility-scoped ICU census and clinical workspace without navigation changes.",
+    "productionMigrationDuringImplementationOrReplay": false
+  },
+  "clinicalApproval": {
+    "status": "APPROVED",
+    "decisionIds": "A-O",
+    "clinicalOwner": "Authorized Clinical Owner",
+    "approvalDate": "2026-10-02",
+    "approvalSource": "Explicit clinical-owner approval supplied in the 2026-10-02 user instruction.",
+    "implementationAuthorized": false
+  },
+  "clinicalConfigurationDeferred": [
+    "No medical alert thresholds were specified; represent configuration/validation requirements and do not hardcode values.",
+    "No drug protocols, treatment protocols, staffing ratios, or clinical guidelines were approved.",
+    "Care-team role strings must come from an approved project/clinical vocabulary; do not invent arbitrary values.",
+    "Fluid unit conversions require explicit conversion rules; do not silently convert."
+  ],
+  "approvalHistory": [
+    {
+      "date": "2026-10-02",
+      "update": "Clinical decisions A-O explicitly approved by the Authorized Clinical Owner.",
+      "previousStatus": "PROJECT_SECURITY_APPROVED_CLINICAL_GATE_PENDING",
+      "technicalGateStatusPreserved": "PASSED",
+      "implementationAuthorized": false
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+import { transaction } from '@/lib/database';
+import { patientRepository } from './patient.repository';
+import { CreatePatientManagementSchema, UpdatePatientManagementSchema } from './patient.validation';
+import { Patient, CreatePatientDTO, UpdatePatientManagementDTO } from './patient.types';
+import { ConflictError, PatientNotFoundError, PatientValidationError, SequenceGenerationError, UnauthorizedError } from '@/lib/errors';
+import { mapToPatientDTO } from './patient.mapper'; // <-- IMPORT MAPPER
+
+export class PatientService {
+  async registerPatient(organizationId: string, authUserId: string, payload: unknown): Promise<Patient> {
+    const parseResult = CreatePatientManagementSchema.safeParse(payload);
+    
+    if (!parseResult.success) {
+      throw new PatientValidationError('Review the patient information and correct the highlighted fields.', parseResult.error.format());
+    }
+
+    const { contacts, address, emergency_contact: emergencyContact, ...patientFields } = parseResult.data;
+
+    try {
+      return await transaction(async (client) => {
+        const mrn = await patientRepository.generateSequenceNumber(organizationId, 'MRN', client);
+        if (!mrn) throw new SequenceGenerationError('MRN');
+
+        const dataToInsert: CreatePatientDTO = {
+          ...patientFields,
+          organization_id: organizationId,
+          medical_record_number: mrn,
+          middle_name: patientFields.middle_name ?? null,
+          last_name: patientFields.last_name ?? null,
+          preferred_name: patientFields.preferred_name ?? null,
+          sex_at_birth: patientFields.sex_at_birth ?? null,
+          gender_identity: patientFields.gender_identity ?? null,
+          date_of_birth: patientFields.date_of_birth ?? null,
+          date_of_birth_estimated: patientFields.date_of_birth_estimated ?? false,
+          marital_status: patientFields.marital_status ?? null,
+          nationality: patientFields.nationality ?? null,
+          occupation: patientFields.occupation ?? null,
+          preferred_language: patientFields.preferred_language ?? null,
+          blood_group: patientFields.blood_group ?? null,
+          rhesus_factor: patientFields.rhesus_factor ?? null,
+          deceased: false,
+          deceased_at: null,
+          photo_storage_path: null,
+          status: 'active',
+          merged_into_patient_id: null,
+          metadata: {},
+        };
+
+        const newPatient = await patientRepository.createPatient(dataToInsert, client);
+        const savedContacts = [];
+        for (const contact of contacts ?? []) {
+          const saved = await patientRepository.addContact({
+            ...contact,
+            patient_id: newPatient.id,
+            is_primary: true,
+            active: true,
+          }, organizationId, client);
+          if (!saved) throw new ConflictError('The patient contact could not be saved for this organization.');
+          savedContacts.push(saved);
+        }
+
+        const hasAddress = address && Object.values(address).some((value) => value !== undefined && value !== null && value !== '');
+        const savedAddress = hasAddress ? await patientRepository.addAddress({
+          ...address,
+          patient_id: newPatient.id,
+          address_type: null,
+          is_primary: true,
+          valid_from: null,
+          valid_until: null,
+        }, organizationId, client) : null;
+        if (hasAddress && !savedAddress) throw new ConflictError('The patient address could not be saved for this organization.');
+
+        const savedEmergencyContact = emergencyContact ? await patientRepository.addRelatedPerson({
+          ...emergencyContact,
+          patient_id: newPatient.id,
+          address: null,
+          is_emergency_contact: true,
+          is_guardian: false,
+          is_next_of_kin: false,
+          active: true,
+        }, organizationId, client) : null;
+        if (emergencyContact && !savedEmergencyContact) throw new ConflictError('The emergency contact could not be saved for this organization.');
+
+        const appUserId = await patientRepository.findAppUserIdByAuthUserId(authUserId, client);
+        if (!appUserId) throw new UnauthorizedError('Your application account could not be resolved. Please sign in again.');
+        await patientRepository.writePatientAuditLog(client, {
+          organizationId,
+          appUserId,
+          patientId: newPatient.id,
+          action: 'PATIENT_REGISTERED',
+          oldValues: null,
+          newValues: {
+            patient: mapToPatientDTO(newPatient),
+            contacts: savedContacts,
+            address: savedAddress,
+            emergencyContact: savedEmergencyContact,
+          },
+        });
+        return mapToPatientDTO(newPatient);
+      });
+    } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === '23505') {
+        throw new ConflictError('A patient record with this organization medical record number already exists. Please retry.');
+      }
+      throw error;
+    }
+  }
+
+  async getPatientDetails(patientId: string, organizationId: string): Promise<Patient> {
+    const patient = await patientRepository.findPatientById(patientId, organizationId);
+    if (!patient) throw new PatientNotFoundError(patientId);
+    return mapToPatientDTO(patient); // <-- FIXES TYPE ERROR
+  }
+
+  async search(organizationId: string, searchTerm: string, limit: number, offset: number) {
+    const result = await patientRepository.searchPatients(organizationId, searchTerm, limit, offset);
+    return {
+      data: result.data.map(mapToPatientDTO), // <-- FIXES TYPE ERROR
+      total: result.total
+    };
+  }
+
+  async getPatientActivity(patientId: string, organizationId: string) {
+    const patient = await patientRepository.findPatientById(patientId, organizationId);
+    if (!patient) throw new PatientNotFoundError(patientId);
+    const rows = await patientRepository.getPatientActivity(patientId, organizationId);
+    return rows.map((row) => ({
+      id: row.id,
+      action: row.action,
+      actorName: row.actor_name,
+      createdAt: row.occurred_at instanceof Date ? row.occurred_at.toISOString() : row.occurred_at,
+    }));
+  }
+
+  async updatePatient(organizationId: string, authUserId: string, patientId: string, payload: unknown): Promise<Patient> {
+    const parseResult = UpdatePatientManagementSchema.safeParse(payload);
+    if (!parseResult.success) {
+      throw new PatientValidationError('Review the patient information and correct the highlighted fields.', parseResult.error.format());
+    }
+
+    const updated = await transaction(async (client) => {
+      const current = await patientRepository.findPatientById(patientId, organizationId, client);
+      if (!current) throw new PatientNotFoundError(patientId);
+      const next = await patientRepository.updatePatient(patientId, organizationId, parseResult.data, client);
+      if (!next) throw new PatientNotFoundError(patientId);
+      const appUserId = await patientRepository.findAppUserIdByAuthUserId(authUserId, client);
+      if (!appUserId) throw new UnauthorizedError('Your application account could not be resolved. Please sign in again.');
+      const oldValues: Record<string, unknown> = {};
+      for (const key of Object.keys(parseResult.data) as (keyof UpdatePatientManagementDTO)[]) {
+        oldValues[key] = current[key];
+      }
+      await patientRepository.writePatientAuditLog(client, {
+        organizationId,
+        appUserId,
+        patientId,
+        action: 'PATIENT_UPDATED',
+        oldValues,
+        newValues: parseResult.data,
+      });
+      return next;
+    });
+    return mapToPatientDTO(updated);
+  }
+}
+
+export const patientService = new PatientService();

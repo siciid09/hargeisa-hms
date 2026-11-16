@@ -1,0 +1,377 @@
+{
+  "title": "HMS Migration Runner and Ledger Design",
+  "date": "2026-10-01",
+  "status": "PASS WITH LIMITATION",
+  "final_gate": "MIGRATION RUNNER + LEDGER READY FOR REVIEW",
+  "scope": "Implemented the HMS migration runner, explicit current-baseline/adoption representation, ledger bootstrap, and local disposable PostgreSQL tests. No configured Supabase database was contacted and no pending application migration was executed.",
+  "current_problem": {
+    "application_error": "Emergency/Triage API expects workflow columns absent from the configured HMS database.",
+    "workflow_migration": "20261001_emergency_triage_workflow.sql",
+    "workflow_migration_sha256": "4311642fda31dd94b6b7b1ef499ee84e4ea35940ea5ccfa8b0d6cc8119c21a27",
+    "previous_evidence": "Existing emergency-triage schema synchronization report records that the workflow migration was applied to the disposable local replay only, while the separate Administrator RBAC migration was applied to the configured HMS database.",
+    "rechecked_against_supabase_in_this_task": false
+  },
+  "migration_inventory": {
+    "total_files": 26,
+    "historical_files": 24,
+    "historical_cutoff": "20260929",
+    "forward_files": [
+      {
+        "filename": "20261001_emergency_triage_admin_rbac.sql",
+        "version": "20261001_emergency_triage_admin_rbac",
+        "sha256": "c22c245af71ccf76699f91972d7a33af09bb62c161521f4f5fec3bfda6028520",
+        "runner_state_before_ledger_adoption": "adoption-required",
+        "reason": "Pinned applied-state report exists; runner requires explicit evidence and a fresh read-only postcondition attestation before recording it as adopted."
+      },
+      {
+        "filename": "20261001_emergency_triage_workflow.sql",
+        "version": "20261001_emergency_triage_workflow",
+        "sha256": "4311642fda31dd94b6b7b1ef499ee84e4ea35940ea5ccfa8b0d6cc8119c21a27",
+        "runner_state_after_baseline_and_RBAC_adoption": "pending"
+      }
+    ],
+    "historical_manifest_sha256": "a7ff8867025800435e65ad5391976affc63547f64a04968427a3721161e2b159",
+    "historical_sha_checks": "24/24 matched the approved Phase 3 manifest; no historical migration file was edited or replayed."
+  },
+  "ledger_design": {
+    "relation": "hms.schema_migrations",
+    "bootstrap": "Created only by the explicit baseline-adoption command, in the same transaction as the single baseline marker. Not created by status or dry-run.",
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint identity",
+        "constraints": [
+          "primary key"
+        ]
+      },
+      {
+        "name": "version",
+        "type": "text",
+        "constraints": [
+          "unique",
+          "migration basename without .sql; unique for multiple files on the same date"
+        ]
+      },
+      {
+        "name": "migration_name",
+        "type": "text",
+        "constraints": [
+          "unique"
+        ]
+      },
+      {
+        "name": "checksum",
+        "type": "char(64)",
+        "constraints": [
+          "lowercase SHA-256 format check"
+        ]
+      },
+      {
+        "name": "record_type",
+        "type": "text",
+        "constraints": [
+          "baseline or migration"
+        ]
+      },
+      {
+        "name": "applied_at",
+        "type": "timestamptz",
+        "default": "clock_timestamp()"
+      },
+      {
+        "name": "execution_time_ms",
+        "type": "bigint",
+        "constraints": [
+          "nonnegative"
+        ]
+      },
+      {
+        "name": "applied_by",
+        "type": "name",
+        "default": "current_user"
+      },
+      {
+        "name": "status",
+        "type": "text",
+        "constraints": [
+          "baseline, applied, or adopted; checked against record_type"
+        ]
+      },
+      {
+        "name": "details",
+        "type": "jsonb",
+        "default": "{}"
+      }
+    ],
+    "other_guards": [
+      "Unique partial index allows only one baseline row.",
+      "Exact column types, validated constraints, the baseline index, RLS-disabled state, and zero policies are checked before use.",
+      "No RLS is added."
+    ],
+    "service_ledgers": "The runner references only hms.schema_migrations. It contains no SQL targeting auth.schema_migrations, realtime.schema_migrations, or storage.migrations."
+  },
+  "baseline_and_adoption": {
+    "manifest": "database/hms-migration-baseline.json",
+    "baseline_version": "20260930",
+    "cutoff_version": "20260929",
+    "capture_path": "tests/reports/hms-live-schema-capture-2026-09-30.json",
+    "capture_sha256": "462364891f099fc736464c13f195ba51870cec650211b9d62cb4539159f348f8",
+    "schema_fingerprint_format": "hms-schema-fingerprint/v1",
+    "schema_fingerprint_sha256": "0ef4cfd2debe55353f71227e95db2ae2516869b85baed5bb5b35857c48940b5c",
+    "historical_representation": "One versioned baseline row records the cutoff and manifest digests. The 24 historical files are never inserted as individually executed migrations.",
+    "external_rbac_adoption": "The separate Administrator RBAC migration is a pinned adoption candidate using tests/reports/emergency-triage-admin-rbac-final-result.md. The adoption command records status=adopted, not applied, and does not execute SQL.",
+    "review_gate": "Neither baseline adoption nor RBAC adoption was executed against the configured database. Baseline adoption requires a separately completed read-only schema comparison, the approved fingerprint, and explicit confirmation. RBAC adoption requires a fresh read-only postcondition check and the pinned evidence report.",
+    "important_limit": "The runner accepts the baseline fingerprint and schema-preflight confirmation from the operator; it does not independently calculate the full live HMS catalog fingerprint. Review this adoption control before using it against Supabase."
+  },
+  "runner_behavior": {
+    "discovery": "Only dated SQL files after the 20260929 cutoff are considered forward migrations. The approved historical manifest is hash-pinned and all 24 files are checked byte-for-byte before any command proceeds.",
+    "ordering": "Full filename stem is the unique version; migrations sort by version and filename, so multiple migrations with the same date have deterministic order.",
+    "checksum": "SHA-256 over exact file bytes; recorded mismatch, missing migration, unknown ledger migration, altered historical file, or unmanifested pre-baseline file aborts before execution.",
+    "transaction": "Existing explicit outer BEGIN/COMMIT wrappers are parsed and removed only at the outer boundaries; SQL lexer preserves quoted strings, comments, and dollar-quoted routine bodies. Runner starts one transaction per migration and writes the ledger row before commit.",
+    "failure": "Migration SQL or ledger insert failure rolls back both schema changes and ledger row; runner exits nonzero and stops before later migrations.",
+    "locking": "Session-level PostgreSQL advisory lock held across ledger inspection and all migration transactions; released in finally, and also released by PostgreSQL if the process disconnects.",
+    "status_and_dry_run": "Use read-only transactions; never create the ledger, acquire a database write, or apply migration SQL.",
+    "target_safety": "Requires explicit target selection. Development mode requires matching Supabase HTTPS project reference, matching database username suffix, and explicit expected project reference; configured production Supabase and PostgreSQL URLs are parsed independently and must identify the same project before production refusal is evaluated. TLS uses rejectUnauthorized=true and hostname verification. Local test mode accepts loopback only and a database name with hms_migration_runner_test_ prefix.",
+    "output": "Prints only database, role, schema, PostgreSQL version, TLS state, project reference, migration names/checksums/status. Connection strings, credentials, tokens, and certificate contents are not printed."
+  },
+  "commands": {
+    "status": "npm run db:migrate:status -- --target=development --expected-project-ref=<approved-ref>",
+    "dry_run": "npm run db:migrate:dry-run -- --target=development --expected-project-ref=<approved-ref>",
+    "apply": "npm run db:migrate -- --target=development --expected-project-ref=<approved-ref> --confirm-apply=YES",
+    "adopt_baseline": "npm run db:migrate:adopt-baseline -- --target=development --expected-project-ref=<approved-ref> --confirm-baseline=20260930 --confirm-schema-preflight=YES --schema-fingerprint=0ef4cfd2debe55353f71227e95db2ae2516869b85baed5bb5b35857c48940b5c",
+    "adopt_prior_rbac": "npm run db:migrate:adopt -- --target=development --expected-project-ref=<approved-ref> --version=20261001_emergency_triage_admin_rbac --confirm-adopt=20261001_emergency_triage_admin_rbac --confirm-postcondition=YES --evidence-ref=tests/reports/emergency-triage-admin-rbac-final-result.md",
+    "sequence_after_separate_review": [
+      "Fresh read-only identity and schema fingerprint preflight against the configured target.",
+      "Review and explicitly record the one current-baseline marker.",
+      "Review the pinned RBAC execution evidence and freshly verify its postcondition; record the RBAC migration as adopted.",
+      "Run dry-run and confirm only 20261001_emergency_triage_workflow.sql is pending.",
+      "Only after separate deployment approval, run db:migrate with the explicit target and confirmation flag, then perform read-only postflight."
+    ],
+    "executed_in_this_task": []
+  },
+  "tests": [
+    {
+      "id": 1,
+      "case": "Ledger creation and exact shape",
+      "result": "PASS",
+      "evidence": "Local PostgreSQL integration; one baseline marker created in isolated test database."
+    },
+    {
+      "id": 2,
+      "case": "Migration discovery",
+      "result": "PASS",
+      "evidence": "Unit tests discover two forward files and exclude the 24 baseline files."
+    },
+    {
+      "id": 3,
+      "case": "Deterministic ordering",
+      "result": "PASS",
+      "evidence": "Unit test checks stable ordering for same-date files."
+    },
+    {
+      "id": 4,
+      "case": "SHA-256 exact bytes",
+      "result": "PASS",
+      "evidence": "Unit test validates exact-byte hash and newline change detection."
+    },
+    {
+      "id": 5,
+      "case": "Already-applied migration",
+      "result": "PASS",
+      "evidence": "Local integration confirms second apply skips recorded migration."
+    },
+    {
+      "id": 6,
+      "case": "Checksum mismatch",
+      "result": "PASS",
+      "evidence": "Local integration rejects a recorded version with changed hash."
+    },
+    {
+      "id": 7,
+      "case": "Pending detection",
+      "result": "PASS",
+      "evidence": "Unit and real CLI status/dry-run show forward migrations pending without a ledger."
+    },
+    {
+      "id": 8,
+      "case": "Failed SQL rollback",
+      "result": "PASS",
+      "evidence": "Local integration confirms failed migration DDL and ledger record are absent and later SQL did not run."
+    },
+    {
+      "id": 9,
+      "case": "Successful migration recording",
+      "result": "PASS",
+      "evidence": "Local integration observes one applied record after successful SQL commit."
+    },
+    {
+      "id": 10,
+      "case": "Concurrent runner locking",
+      "result": "PASS",
+      "evidence": "Two local PostgreSQL clients race; one migration is executed and recorded once."
+    },
+    {
+      "id": 11,
+      "case": "Dry-run zero writes",
+      "result": "PASS",
+      "evidence": "Real CLI dry-run on fresh local test database leaves relation and ledger counts unchanged."
+    },
+    {
+      "id": 12,
+      "case": "Status zero writes",
+      "result": "PASS",
+      "evidence": "Real CLI status on fresh local test database leaves relation and ledger counts unchanged."
+    },
+    {
+      "id": 13,
+      "case": "Historical migration preservation",
+      "result": "PASS",
+      "evidence": "All 24 hashes match the approved manifest; all 26 SQL wrappers parse; no source migration was edited or executed."
+    },
+    {
+      "id": 14,
+      "case": "Baseline/adoption semantics",
+      "result": "PASS WITH LIMITATION",
+      "evidence": "Local test verifies one baseline row and distinct adopted status without running the adopted SQL. No configured database adoption was performed; schema fingerprint is operator-attested, not recomputed by the runner."
+    },
+    {
+      "id": 15,
+      "case": "Supabase service migration tables untouched",
+      "result": "PASS",
+      "evidence": "Local integration uses sentinel auth/realtime/storage migration tables and confirms their values unchanged."
+    },
+    {
+      "id": 16,
+      "case": "No hardcoded credentials",
+      "result": "PASS",
+      "evidence": "Static test scans runner and baseline files for connection strings, passwords, and tokens."
+    },
+    {
+      "id": 17,
+      "case": "No hardcoded organization/user IDs",
+      "result": "PASS",
+      "evidence": "Static test scans runner for UUID literals; target configuration has no fixed project, organization, or user ID."
+    },
+    {
+      "id": 18,
+      "case": "Ledger insert failure atomicity",
+      "result": "PASS",
+      "evidence": "Local trigger forces ledger insert failure; migration DDL rolls back and no success row remains."
+    },
+    {
+      "id": 19,
+      "case": "Target/TLS guards",
+      "result": "PASS",
+      "evidence": "Unit tests cover explicit project match, configured production refusal, mismatched PRODUCTION_SUPABASE_URL and PRODUCTION_DATABASE_URL refusal, CA file failure, sslmode override refusal, and loopback-only test target."
+    }
+  ],
+  "verification": {
+    "unit_tests": {
+      "command": "node --test tests/hms-migration-runner.test.mjs",
+      "passed": 12,
+      "failed": 0
+    },
+    "database_integration": {
+      "command": "node --test tests/hms-migration-runner.integration.test.mjs",
+      "passed": 1,
+      "failed": 0,
+      "target": "Temporary loopback PostgreSQL 17.11 database with hms_migration_runner_test_ prefix",
+      "cleanup": "Database was dropped after the test; read-only verification found zero remaining temporary test databases."
+    },
+    "package_test_command": {
+      "command": "npm.cmd run test:db-migrations",
+      "passed": 12,
+      "failed": 0,
+      "skipped": 1,
+      "skip_reason": "The local integration test is opt-in unless HMS_MIGRATION_TEST_DATABASE_URL points to an explicitly prefixed loopback database; the integration test was run separately and passed."
+    },
+    "targeted_eslint": {
+      "command": "npx.cmd eslint scripts/hms-migration-runner.mjs tests/hms-migration-runner.test.mjs tests/hms-migration-runner.integration.test.mjs",
+      "exit_code": 0,
+      "warnings": 0,
+      "errors": 0,
+      "timing": "Run after the final production URL consistency guard edit."
+    },
+    "node_syntax": {
+      "command": "node --check on runner and both test files",
+      "exit_code": 0,
+      "timing": "Run after the final production URL consistency guard edit."
+    },
+    "typescript": "NOT RUN; implementation is JavaScript and package-script only.",
+    "build": "NOT RUN; no application/Next.js code changed.",
+    "configured_supabase_status": "NOT VERIFIED IN THIS TASK; no Supabase connection was opened.",
+    "final_combined_test_run": {
+      "command": "node --test tests/hms-migration-runner.test.mjs tests/hms-migration-runner.integration.test.mjs",
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "target": "Fresh loopback PostgreSQL 17.11 database; integration test ran with HMS_MIGRATION_TEST_DATABASE_URL set only for this child process.",
+      "cleanup": "Disposable test database was dropped. A read-only local postflight found zero hms_migration_runner_test_* databases."
+    },
+    "project_wide_lint": {
+      "command": "npm.cmd run lint",
+      "exit_code": 0,
+      "errors": 0,
+      "warnings": 52,
+      "warning_scope": "Repository-wide warnings; targeted runner/test ESLint after final edits reported zero warnings and errors."
+    },
+    "local_postflight": {
+      "transaction": "BEGIN TRANSACTION READ ONLY",
+      "local_postgres_version": "17.11",
+      "remaining_temporary_test_databases": 0,
+      "hms_baseline_replay_ledger_present": false
+    }
+  },
+  "database_changes": {
+    "configured_supabase_connections": 0,
+    "configured_supabase_writes": 0,
+    "hms_schema_changes": 0,
+    "emergency_triage_schema_changes": 0,
+    "emergency_triage_data_changes": 0,
+    "rbac_changes": 0,
+    "rls_changes": 0,
+    "pending_application_migrations_executed": 0,
+    "hms_baseline_replay_database_writes": 0,
+    "temporary_local_test_database_created_and_removed": true,
+    "supabase_service_ledgers_written": false,
+    "environment_configuration_changed": false,
+    "navigation_changed": false
+  },
+  "repository_state": {
+    "git_metadata_available": false,
+    "git_working_tree_status": "NOT AVAILABLE; the workspace has no .git directory.",
+    "existing_migration_files_modified": [],
+    "new_files": [
+      "database/hms-migration-baseline.json",
+      "scripts/hms-migration-runner.mjs",
+      "tests/hms-migration-runner.test.mjs",
+      "tests/hms-migration-runner.integration.test.mjs",
+      "tests/reports/hms-migration-runner-design-2026-10-01.md",
+      "tests/reports/hms-migration-runner-design-2026-10-01.json"
+    ],
+    "modified_files": [
+      "package.json"
+    ],
+    "files_in_task_change_set": [
+      "scripts/hms-migration-runner.mjs",
+      "package.json",
+      "database/hms-migration-baseline.json",
+      "tests/hms-migration-runner.test.mjs",
+      "tests/hms-migration-runner.integration.test.mjs",
+      "tests/reports/hms-migration-runner-design-2026-10-01.md",
+      "tests/reports/hms-migration-runner-design-2026-10-01.json"
+    ],
+    "final_continuation_edits": [
+      "scripts/hms-migration-runner.mjs: compare project references from both configured production URLs and fail closed on mismatch.",
+      "tests/hms-migration-runner.test.mjs: add mismatch-refusal regression assertion.",
+      "tests/reports/hms-migration-runner-design-2026-10-01.md and .json: record final checks and remaining limitation."
+    ]
+  },
+  "limitations": [
+    "The approved baseline fingerprint is supplied and confirmed by an operator; the runner does not calculate the complete live catalog fingerprint itself. Baseline adoption must not be used until this step is independently reviewed and verified.",
+    "The RBAC adoption path requires a fresh read-only postcondition attestation from the operator. The evidence report is hash-pinned, but the runner does not independently re-run the role-permission postcondition query.",
+    "No configured Supabase connection or production-like migration execution was attempted, as explicitly required.",
+    "No Git metadata is present, so a pre-change working-tree diff cannot be produced."
+  ],
+  "final_statement": "PASS WITH LIMITATION ? MIGRATION RUNNER + LEDGER READY FOR REVIEW. Ready for review and disposable local use. Remote baseline/adoption/apply use remains uncleared because the runner does not compute the live schema fingerprint or independently query the RBAC adoption postcondition; the configured Supabase ledger was not queried. No remote Supabase connection or schema change was made, and the Emergency/Triage migration remains unexecuted."
+}

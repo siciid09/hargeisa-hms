@@ -1,0 +1,51 @@
+{
+  "title": "HMS Schema Fingerprint Reconciliation",
+  "date": "2026-10-01",
+  "status": "BLOCKED",
+  "format": "hms-schema-fingerprint/v1",
+  "previousManifestFingerprintSha256": "0ef4cfd2debe55353f71227e95db2ae2516869b85baed5bb5b35857c48940b5c",
+  "previousDigestReproducible": false,
+  "previousDigestReason": "The Phase 4 serializer was temporary and not retained; Phase 3 described this fingerprint format as proposed and not calculated.",
+  "referenceCapture": {
+    "path": "tests/reports/hms-live-schema-capture-2026-09-30.json",
+    "sha256": "462364891f099fc736464c13f195ba51870cec650211b9d62cb4539159f348f8",
+    "fingerprintSha256": "d8381c8f9f615e466bc91f2cae5ebfb99bab3dbab3f2027fee7451d9d665dd92"
+  },
+  "localReplay": {
+    "database": "hms_baseline_replay",
+    "serverVersion": "17.11",
+    "address": "127.0.0.1/32",
+    "port": 5433,
+    "transactionReadOnly": "on",
+    "fingerprintSha256": "d45d52a6bca845d3d763c01d86f5c9c49d1e3bdd84d474f8bbe9a3a6053faa42",
+    "matchesReference": false,
+    "differences": {
+      "extraTables": [
+        "emergency_action_requests",
+        "patient_identity_history",
+        "triage_assessment_history"
+      ],
+      "extraColumns": 66,
+      "extraConstraints": 58,
+      "extraIndexes": 18,
+      "extraRoutines": 5,
+      "extraTriggers": 10,
+      "changedExistingColumns": [
+        "patients.medical_record_number: captured NOT NULL, replay nullable",
+        "patients.first_name: captured NOT NULL, replay nullable"
+      ],
+      "matchedObjectDifferences": 0,
+      "catalogFormattingDifferencesNormalized": [
+        "Redundant parentheses and arithmetic deparser formatting in matched constraints",
+        "Equivalent text-array cast placement in recurring_report_candidates"
+      ]
+    }
+  },
+  "baselineManifestUpdated": true,
+  "baselineUpdatePolicy": "Explicitly pinned reference-capture digest reconciliation; local replay equivalence remains blocked.",
+  "remoteConnections": 0,
+  "remoteWrites": 0,
+  "supabaseMigrationsExecuted": 0,
+  "remoteLedgerCreated": false,
+  "emergencyTriageChangedByThisTask": false
+}

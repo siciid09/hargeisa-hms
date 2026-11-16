@@ -1,0 +1,181 @@
+{
+  "title": "ICU Critical Care Disposable Target Review",
+  "date": "2026-10-02",
+  "finalStatus": "DISPOSABLE_TARGET_BLOCKED",
+  "statusScope": "Repository-supported target provisioning and runner path review only; no database commands or migrations executed",
+  "inspection": {
+    "filesReviewed": [
+      "scripts/hms-migration-runner.mjs",
+      "package.json",
+      "database/hms-migration-baseline.json",
+      "tests/hms-migration-runner.test.mjs",
+      "tests/hms-migration-runner.integration.test.mjs",
+      "tests/reports/hms-migration-runner-design-2026-10-01.md",
+      "tests/reports/hms-migration-runner-design-2026-10-01.json",
+      "database/migrations/20261001_emergency_triage_admin_rbac.sql",
+      "database/migrations/20261001_emergency_triage_workflow.sql",
+      "tests/artifacts/hms-reference-2026-10-01-schema.sql",
+      "tests/reports/hms-phase4-second-local-replay-2026-10-01.md",
+      "tests/reports/hms-emergency-triage-local-fingerprint-verification-2026-10-01.md"
+    ],
+    "repositorySearch": {
+      "patterns": [
+        "hms_migration_runner_test_",
+        "hms_baseline_replay",
+        "schema_migrations",
+        "baseline adoption",
+        "migration test database",
+        "local-test",
+        "CREATE DATABASE",
+        "DROP DATABASE",
+        "createdb",
+        "dropdb"
+      ],
+      "databaseProvisioningScriptFound": false,
+      "runnerTestDatabaseCreationOrResetFound": false,
+      "runnerTestDatabasePrefixGuardFound": true,
+      "integrationTestRequiresPrecreatedEmptyDatabase": true
+    },
+    "databaseConnectionsThisTask": 0,
+    "sqlStatementsThisTask": 0,
+    "environmentDatabaseUrlsRead": false
+  },
+  "authoritativePriorTargetFacts": {
+    "source": "User-provided task context; not reverified in this file-only review",
+    "database": "hms_baseline_replay",
+    "postgresVersion": "17.11",
+    "currentApplicationSchemaFingerprint": "d45d52a6bca845d3d763c01d86f5c9c49d1e3bdd84d474f8bbe9a3a6053faa42",
+    "pinnedPreEmergencyTriageBaselineFingerprint": "d8381c8f9f615e466bc91f2cae5ebfb99bab3dbab3f2027fee7451d9d665dd92",
+    "ledgerPresent": false,
+    "localMigrationsExecutedInPriorIcuAttempt": 0,
+    "localWritesInPriorIcuAttempt": 0,
+    "remoteConnectionsInPriorIcuAttempt": 0,
+    "currentTargetSuitableForBaselineAdoption": false
+  },
+  "runner": {
+    "localTestTarget": {
+      "mode": "local-test",
+      "requiresEnvironmentVariable": "HMS_MIGRATION_TEST_DATABASE_URL",
+      "loopbackOnly": true,
+      "requiredDatabaseNamePrefix": "hms_migration_runner_test_",
+      "createsDatabase": false,
+      "dropsOrResetsDatabase": false,
+      "validatesDatabaseIdentityPortAndLoopback": true
+    },
+    "readOnlyCommands": ["status", "dry-run"],
+    "writeCommands": ["adopt-baseline", "adopt", "migrate"],
+    "baselineAdoption": {
+      "computesLiveFingerprint": true,
+      "requiresExactPinnedFingerprint": true,
+      "createsLedgerAndBaselineMarker": true,
+      "replaysBaselineSchema": false,
+      "replaysHistoricalMigrations": false
+    },
+    "applyMigrations": {
+      "transactionPerMigration": true,
+      "advisoryLock": true,
+      "blocksIfAnyAdoptionRequiredCandidateExists": true
+    },
+    "integrationTest": {
+      "createsOrDropsDatabase": false,
+      "assertsSuppliedDatabaseIsEmpty": true,
+      "usesSyntheticBaseline": true,
+      "writesSyntheticRelationsAndRowsAfterTheEmptyCheck": true,
+      "replaysFullHmsBaseline": false
+    }
+  },
+  "baseline": {
+    "manifestPath": "database/hms-migration-baseline.json",
+    "version": "20260930",
+    "cutoffVersion": "20260929",
+    "historicalMigrationCount": 24,
+    "fingerprintFormat": "hms-schema-fingerprint/v1",
+    "fingerprintSha256": "d8381c8f9f615e466bc91f2cae5ebfb99bab3dbab3f2027fee7451d9d665dd92",
+    "schemaCaptureIsCatalogJson": true,
+    "schemaCaptureProvidesExecutableDdl": false,
+    "existingExecutableArtifact": {
+      "path": "tests/artifacts/hms-reference-2026-10-01-schema.sql",
+      "sha256": "DBACFF624428B4FC5500E00749CF803235D872711E2114D422843EA9414342D5",
+      "directlyHashPinnedByBaselineManifest": false,
+      "priorReplayReportedMatchingPinnedBaselineFingerprint": true,
+      "containsTopLevelRbacSeedData": false,
+      "insertTextInsideFunctionBody": "hms.procurement_document_counters insert in function body; defining the function does not execute it"
+    },
+    "emergencyTriageForwardMigrations": [
+      {
+        "filename": "20261001_emergency_triage_admin_rbac.sql",
+        "baselineClassification": "post-baseline adoption candidate",
+        "runnerStateOnFreshLedgerlessDatabase": "adoption-required",
+        "adoptionExecutesSql": false,
+        "adoptionRequires": [
+          "exact pinned evidence report",
+          "explicit version confirmation",
+          "fresh read-only postcondition attestation"
+        ],
+        "freshBaselineContainsItsEightAdministratorRolePermissionEffects": false,
+        "runnerAllowsApplyWhileAdoptionRequired": false
+      },
+      {
+        "filename": "20261001_emergency_triage_workflow.sql",
+        "baselineClassification": "normal pending post-baseline migration",
+        "runnerCanApplyAfterBaselineAndAdoptionBlockersResolved": true
+      }
+    ]
+  },
+  "questions": {
+    "freshRunnerApprovedTargetCanBeCreatedFromPinnedBaseline": {
+      "answer": "NO_REPOSITORY_SUPPORTED_PROVISIONER",
+      "reason": "No checked-in script creates/resets a prefixed loopback database. The runner only validates and connects to a pre-created database; the integration test asserts emptiness and then writes synthetic test fixtures."
+    },
+    "emergencyTriageMigrationsCanReachFreshTargetStateWithCurrentRunner": {
+      "answer": "BLOCKED_ON_RBAC_CLEAN_INSTALL_PATH",
+      "reason": "The RBAC migration is a required adoption candidate. The clean schema replay lacks its row effects; adoption only records prior execution and applyMigrations refuses to run while the candidate remains adoption-required. The workflow migration is pending but blocked behind it."
+    },
+    "resultingTargetCanBeUsedForIcuReplay": {
+      "answer": "CONDITIONAL_NOT_READY",
+      "reason": "Runner supports later forward migrations after a valid baseline and migration state, but the target provisioning/RBAC sequence is not currently repository-supported and no ICU migration is present."
+    },
+    "exactSafeCommandSequence": {
+      "answer": "NONE_AVAILABLE_FROM_CURRENT_REPOSITORY",
+      "dependencyOutline": [
+        "approved external provisioning of a uniquely prefixed empty loopback database",
+        "replay the existing schema artifact and verify pinned baseline fingerprint",
+        "record baseline marker using the runner",
+        "resolve RBAC with an explicitly approved clean-install procedure compatible with the candidate guard",
+        "verify runner status",
+        "apply existing Emergency/Triage workflow migration with the runner",
+        "verify current pre-ICU fingerprint and ledger",
+        "later apply ICU migration only after it is approved and present"
+      ],
+      "executableOrAuthorized": false
+    },
+    "existingRemoteAndLocalDatabasesCanRemainUntouched": true,
+    "existingEmergencyTriageMigrationFilesCanRemainUnmodified": true,
+    "newDisposableCurrentPreIcuCopyWouldApplyWorkflowMigrationToThatCopy": true
+  },
+  "missingMechanisms": [
+    "Reviewed local-only database create/reset/cleanup procedure for hms_migration_runner_test_* targets",
+    "Approved clean-install handling for the RBAC migration that is currently classified only as an out-of-band adoption candidate",
+    "Future approved ICU migration before an ICU replay can occur"
+  ],
+  "safetyCounters": {
+    "REMOTE_DATABASE_WRITES": 0,
+    "REMOTE_MIGRATIONS_EXECUTED": 0,
+    "REMOTE_SOURCE_CHANGES": 0,
+    "REMOTE_PERMISSION_CHANGES": 0,
+    "REMOTE_NAVIGATION_CHANGES": 0,
+    "REMOTE_EMERGENCY_TRIAGE_CHANGES": 0,
+    "LOCAL_DATABASE_WRITES": 0,
+    "LOCAL_MIGRATIONS_EXECUTED": 0,
+    "MIGRATION_FILES_CREATED": 0,
+    "MIGRATION_FILES_MODIFIED": 0,
+    "RUNNER_MODIFIED": 0,
+    "BASELINE_MODIFIED": 0,
+    "SOURCE_FILES_MODIFIED": 0,
+    "REPORT_FILES_CREATED": 2
+  },
+  "reportsCreated": [
+    "tests/reports/icu-critical-care-disposable-target-review-2026-10-02.md",
+    "tests/reports/icu-critical-care-disposable-target-review-2026-10-02.json"
+  ]
+}

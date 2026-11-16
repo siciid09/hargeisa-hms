@@ -1,0 +1,140 @@
+{
+  "title": "ICU Critical Care Final DDL, Lock, Recovery, and Disposable Target Review",
+  "date": "2026-10-02",
+  "reviewStatus": "DDL_DESIGN_REVIEWED_DISPOSABLE_PREPARATION_BLOCKED",
+  "implementationAuthorizedByCurrentUserInstruction": true,
+  "productionMigrationAuthorized": false,
+  "sourcesReviewed": [
+    "tests/reports/icu-critical-care-architecture-decision-record-2026-10-02.md",
+    "tests/reports/icu-critical-care-persistence-specification-2026-10-02.md",
+    "tests/reports/icu-critical-care-technical-pre-migration-validation-2026-10-02.json",
+    "tests/reports/icu-critical-care-legacy-data-mapping-audit-2026-10-02.json",
+    "tests/artifacts/hms-reference-2026-10-01-schema.sql",
+    "tests/reports/hms-live-schema-capture-2026-09-30.json",
+    "scripts/hms-migration-runner.mjs",
+    "tests/hms-clean-install.integration.test.mjs",
+    "tests/helpers/hms-disposable-postgres.mjs"
+  ],
+  "ddl": {
+    "proposedMigration": "database/migrations/20261002_icu_critical_care_integrity.sql",
+    "singleTransactionalForwardMigration": true,
+    "reusedCompositeUniqueKeys": [
+      { "table": "facilities", "columns": ["organization_id", "id"] },
+      { "table": "patients", "columns": ["organization_id", "id"] },
+      { "table": "departments", "columns": ["facility_id", "id"] }
+    ],
+    "supportingUniqueKeysToAdd": [
+      { "table": "encounters", "columns": ["id", "patient_id", "facility_id"] },
+      { "table": "admissions", "columns": ["id", "patient_id", "encounter_id"] },
+      { "table": "staff", "columns": ["organization_id", "id"] },
+      { "table": "icu_units", "columns": ["facility_id", "id"] },
+      { "table": "icu_stays", "columns": ["id", "patient_id"] },
+      { "table": "locations", "columns": ["facility_id", "id"] },
+      { "table": "wards", "columns": ["facility_id", "id"] },
+      { "table": "assets", "columns": ["facility_id", "id"] }
+    ],
+    "compositeForeignKeys": [
+      "icu_stays(encounter_id,patient_id,facility_id) -> encounters(id,patient_id,facility_id)",
+      "icu_stays(admission_id,patient_id,encounter_id) -> admissions(id,patient_id,encounter_id)",
+      "icu_stays(facility_id,icu_unit_id) -> icu_units(facility_id,id)",
+      "icu_stays(id,patient_id) unique parent key for ICU children",
+      "ICU children carrying icu_stay_id and patient_id -> icu_stays(id,patient_id)"
+    ],
+    "joinedRelationshipConstraintTriggers": [
+      "stay facility vs patient organization and staff organization",
+      "ICU unit department/location facility consistency when not enforced by a direct composite FK",
+      "ICU bed overlay unit vs physical bed ward-derived facility",
+      "bed assignment stay/unit/bed/facility consistency",
+      "ventilator and asset facility consistency with stay",
+      "parent-side move guards where an update could invalidate ICU relationships"
+    ],
+    "workflowDdl": [
+      "icu_stays.version positive integer default 1",
+      "approved ICU lifecycle-state check and terminal-state behavior",
+      "one current stay per patient for admitted/active/discharge_pending states",
+      "one open ICU bed assignment per ICU bed",
+      "one open ICU bed assignment per stay",
+      "one open ventilator assignment per ventilator",
+      "append-only correction links/reasons for correction-capable finalized records",
+      "assessment draft/finalized status and finalization timestamp",
+      "icu_action_requests scoped idempotency results without clinical request payloads",
+      "time-bounded icu_stay_staff_assignments with server-derived assigning actor"
+    ],
+    "clinicalConfigurationNotInvented": [
+      "care-team role vocabulary",
+      "monitoring cadence and required readings",
+      "alert thresholds",
+      "fluid conversion rules",
+      "drug/treatment protocols and staffing ratios"
+    ],
+    "backfill": false,
+    "permissionsOrGrants": false,
+    "rlsChange": false,
+    "emergencyTriageChange": false,
+    "baselineRunnerFingerprintChange": false
+  },
+  "locks": {
+    "runnerTransactionAndAdvisoryLock": true,
+    "concurrentIndexCreation": false,
+    "regularCreateIndexLock": "SHARE; blocks table writes during build and holds through migration commit",
+    "addForeignKeyLock": "SHARE ROW EXCLUSIVE on referencing and referenced relations",
+    "validateConstraintLock": "SHARE UPDATE EXCLUSIVE on altered relation and ROW SHARE on referenced relation",
+    "mostOtherAlterTableForms": "ACCESS EXCLUSIVE; keep narrow and short",
+    "serviceLockOrder": [
+      "stay row",
+      "resource rows sorted by UUID",
+      "active assignment rows",
+      "clinical child mutation",
+      "audit and idempotency outcome in same transaction"
+    ],
+    "twoSessionConcurrencyTestRequired": true,
+    "productionLockDurationMeasured": false
+  },
+  "recovery": {
+    "migrationAndAppliedLedgerAtomic": true,
+    "statementFailure": "runner transaction rollback; stop later migrations",
+    "failureAction": "verify pending status, preserve receipt/error, clean only exact run-owned disposable DB",
+    "postCommitRecovery": "reviewed forward repair or verified restore to separate target",
+    "destructiveDownMigration": false,
+    "productionDataRestoreToTest": false
+  },
+  "disposablePreparation": {
+    "existingRepositoryMechanism": "tests/helpers/hms-disposable-postgres.mjs and npm run test:db-clean-install",
+    "targetRequirements": {
+      "loopbackOnly": true,
+      "postgresMajor": 17,
+      "provisionerDatabase": "postgres",
+      "databaseNamePrefix": "hms_migration_runner_test_",
+      "emptyBeforeReplay": true,
+      "refusePreexistingTargets": true,
+      "cleanupExactRunOwnedTargetOnly": true
+    },
+    "provisionerUrlConfigured": false,
+    "dockerAvailable": false,
+    "localPostgresProvisionerToolsAvailable": false,
+    "databaseCreated": false,
+    "databaseConnectionMade": false,
+    "requiredReplays": 2,
+    "replaysPerformed": 0
+  },
+  "safetyCounters": {
+    "remoteDatabaseConnections": 0,
+    "remoteDatabaseWrites": 0,
+    "remoteMigrationsExecuted": 0,
+    "localDatabaseConnections": 0,
+    "localDatabaseWrites": 0,
+    "localMigrationsExecuted": 0,
+    "migrationFilesCreated": 0,
+    "migrationFilesModified": 0,
+    "sourceChanges": 0,
+    "permissionChanges": 0,
+    "rlsChanges": 0,
+    "navigationChanges": 0,
+    "emergencyTriageChanges": 0,
+    "baselineChanges": 0,
+    "runnerChanges": 0,
+    "fingerprintInfrastructureChanges": 0,
+    "icuImplementationChanges": 0
+  },
+  "nextPrerequisite": "Provide an available local PostgreSQL 17 loopback provisioning service and configure HMS_MIGRATION_TEST_PROVISIONING_URL locally without production credentials; then create the migration and implementation and prove two clean-install replays."
+}

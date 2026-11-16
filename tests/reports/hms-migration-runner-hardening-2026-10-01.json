@@ -1,0 +1,88 @@
+{
+  "title": "HMS Migration Runner Hardening",
+  "date": "2026-10-01",
+  "status": "BLOCKED",
+  "tls": {
+    "status": "PASS_WITH_LIMITATION",
+    "implementation": "Uses node-postgres client TLS socket encrypted/authorized state, peer certificate, explicit rejectUnauthorized=true, configured hostname, and trusted CA.",
+    "pgStatSslIsAuthoritative": false,
+    "regressionTests": "PASS",
+    "postImplementationSupabaseConnection": "NOT RUN by instruction"
+  },
+  "schemaFingerprint": {
+    "format": "hms-schema-fingerprint/v1",
+    "status": "BLOCKED_REFERENCE_REPLAY_MISMATCH",
+    "oldManifestSha256": "0ef4cfd2debe55353f71227e95db2ae2516869b85baed5bb5b35857c48940b5c",
+    "oldDigestReproducible": false,
+    "referenceCaptureSha256": "462364891f099fc736464c13f195ba51870cec650211b9d62cb4539159f348f8",
+    "referenceFingerprintSha256": "d8381c8f9f615e466bc91f2cae5ebfb99bab3dbab3f2027fee7451d9d665dd92",
+    "localReplay": {
+      "database": "hms_baseline_replay",
+      "serverVersion": "17.11",
+      "host": "127.0.0.1",
+      "port": 5433,
+      "transactionReadOnly": "on",
+      "fingerprintSha256": "d45d52a6bca845d3d763c01d86f5c9c49d1e3bdd84d474f8bbe9a3a6053faa42",
+      "matchesReference": false,
+      "schemaDifferences": {
+        "extraTables": [
+          "emergency_action_requests",
+          "patient_identity_history",
+          "triage_assessment_history"
+        ],
+        "extraColumns": 66,
+        "additionalConstraints": 58,
+        "additionalIndexes": 18,
+        "additionalRoutines": 5,
+        "additionalTriggers": 10,
+        "changedExistingColumns": [
+          "patients.medical_record_number: captured NOT NULL, replay nullable",
+          "patients.first_name: captured NOT NULL, replay nullable"
+        ],
+        "matchedObjectDifferencesAfterCanonicalization": 0
+      },
+      "repeatedReadOnlyRuns": 2,
+      "digestsWereIdentical": true
+    },
+    "manifestReconciledExplicitly": true,
+    "reconciliationMarkdownSha256": "ac1e98980494e48bad658f88b7531c90abdb6700b253d531f05efc072aab0d3b"
+  },
+  "tests": {
+    "runnerCommand": {
+      "command": "node --test tests/hms-migration-runner.test.mjs tests/hms-migration-runner.integration.test.mjs",
+      "status": "PASS_WITH_SKIPPED_INTEGRATION",
+      "passed": 14,
+      "failed": 0,
+      "skipped": 1,
+      "skipReason": "HMS_MIGRATION_TEST_DATABASE_URL unset; integration test creates hms.schema_migrations, prohibited by task"
+    },
+    "fingerprint": {
+      "status": "PASS",
+      "passed": 7,
+      "failed": 0
+    }
+  },
+  "lint": {
+    "targeted": {
+      "status": "PASS",
+      "errors": 0,
+      "warnings": 0
+    },
+    "full": {
+      "status": "PASS_WITH_WARNINGS",
+      "errors": 0,
+      "warnings": 52,
+      "warningScope": "Existing repository files outside this change"
+    }
+  },
+  "typescript": "NOT RUN — JavaScript-only changes; not requested",
+  "build": "NOT RUN — not requested",
+  "remoteConnectionsAfterImplementation": 0,
+  "remoteWrites": 0,
+  "supabaseMigrationsExecuted": 0,
+  "remoteLedgerCreated": false,
+  "baselineAdopted": false,
+  "emergencyTriageSchemaChangedByThisTask": false,
+  "localReplayChangedByThisTask": false,
+  "remainingBlocker": "Existing local replay schema differs from the pinned capture; replay/reference equivalence cannot be declared."
+}

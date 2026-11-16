@@ -1,0 +1,123 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+production-backup-*/
+
+# generated Next.js verification output
+.next-emergency-*/
+
+# misc
+.DS_Store
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+
+# local database files and dumps
+*.dump
+*.sqlite
+*.sqlite3
+*.db
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.log
+*.trace
+*.pid
+
+# local dry-run output
+migration-dry-run.txt
+*.dry-run
+*.dry-run.*
+
+# clearly environment-specific root verification scripts
+/.verify-*.cjs
+/.verify-*.mjs
+/.verify-*.ps1
+
+# separate Flutter application
+/dalabmaal_flutter_app/
+
+# env files (can opt-in for committing if needed)
+.env*
+
+# local Supabase PostgreSQL CA trust anchors
+/.local-certs/
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+/tests/artifacts/hms-reference-2026-10-01-schema.sql
+/database/hms-reference-2026-10-01-schema.sql
+/tests/reports/hms-live-schema-capture-2026-09-30.json
+/tests/reports/hms-domain-architecture-audit.json
+/tests/reports/main-system-schema-comparison.json
+/tests/reports/hms-phase4-canonical-baseline-execution-2026-09-30.json
+/tests/reports/analytics-implementation-final-result.json
+/tests/reports/billing-overnight-final-result.json
+/tests/reports/billing-phase1-discovery-report.json
+/tests/reports/emergency-triage-admin-rbac-final-result.json
+/tests/reports/emergency-triage-schema-sync-2026-10-01.json
+/tests/reports/expenses-implementation-final-result.json
+/tests/reports/expenses-phase1-discovery.json
+/tests/reports/hms-canonical-baseline-execution-2026-09-30.json
+/tests/reports/hms-canonical-baseline-plan-2026-09-30.json
+/tests/reports/hms-clean-install-rbac-migration-architecture-decision-2026-10-02.json
+/tests/reports/hms-migration-runner-remote-preflight-2026-10-01.json
+/tests/reports/hms-phase3-approved-decision-record-2026-09-30.json
+/tests/reports/hms-schema-reconciliation-2026-09-30.json
+/tests/reports/icu-critical-care-legacy-data-mapping-audit-2026-10-02.json
+/tests/reports/icu-critical-care-readiness-audit-2026-10-02.json
+/tests/reports/icu-critical-care-technical-pre-migration-validation-2026-10-02.json
+/tests/reports/insurance-implementation-final-result.json
+/tests/reports/insurance-phase1-discovery.json
+/tests/reports/laboratory-rbac-normalization.snapshot.json
+/tests/reports/laboratory-rbac-role-mapping-result.json
+/tests/reports/main-system-replica-result.json
+/tests/reports/nursing-phase2-implementation-result.json
+/tests/reports/nursing-phase3-verification-result.json
+/tests/reports/payments-implementation-final-result.json
+/tests/reports/payments-phase1-discovery.json
+/tests/reports/phase6-authenticated-security-result.json
+/tests/reports/phase8-production-preflight-result.json
+/tests/reports/procurement-implementation-final-result.json
+/tests/reports/procurement-phase1-discovery.json
+/tests/reports/production-backup-readiness-result.json
+/tests/reports/production-backup-readiness-result.md
+/tests/reports/radiology-production-postflight-result.json
+/tests/reports/radiology-production-preflight-result.json
+/tests/reports/reports-implementation-final-result.json
+/tests/reports/suppliers-implementation-final-result.json
+/tests/reports/suppliers-phase1-discovery.json
+
+
+# Secrets and private data: never commit (added 2026-11-16)
+/src/password
+/.env*
+/.local-certs/
+/production-backup-*/

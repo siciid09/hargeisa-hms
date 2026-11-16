@@ -1,0 +1,124 @@
+{
+  "module": "App Shell and Sidebar Redesign",
+  "date": "2026-09-29",
+  "status": "PASS WITH LIMITATION",
+  "duplicateRendering": {
+    "rootCause": "HospitalShell rendered two identical hospital-frame trees. Each had its own topbar, breadcrumb, content wrapper, and the same children, so each hospital page mounted twice.",
+    "architecturalFix": "Removed the extra frame tree; kept the single existing HospitalShell in the hospital route-group layout and one route-content slot.",
+    "cssHidingUsed": false,
+    "strictModeChanged": false
+  },
+  "compositionVerification": {
+    "singleSidebar": "PASS - source regression test asserts exactly one sidebar",
+    "singleFrame": "PASS - source regression test asserts exactly one hospital frame",
+    "singleHeader": "PASS - source regression test asserts exactly one topbar",
+    "singleBreadcrumb": "PASS - source regression test asserts exactly one breadcrumb",
+    "singleRouteContentSlot": "PASS - source regression test asserts exactly one children slot",
+    "singleDashboardComponent": "PASS - Dashboard page returns one ManagementDashboard",
+    "runtimeApiRequestCount": "NOT VERIFIED - authenticated browser instrumentation unavailable"
+  },
+  "routes": {
+    "http200": [
+      "/dashboard",
+      "/patients",
+      "/appointments",
+      "/pharmacy",
+      "/laboratory",
+      "/clinical",
+      "/doctors-providers",
+      "/staff",
+      "/departments",
+      "/facilities",
+      "/billing",
+      "/expenses",
+      "/suppliers",
+      "/procurement",
+      "/payments",
+      "/insurance",
+      "/reports",
+      "/analytics"
+    ],
+    "http404NotDefined": ["/medical-records", "/doctors"],
+    "existingRouteEquivalents": {
+      "/medical-records": "/clinical",
+      "/doctors": "/doctors-providers"
+    },
+    "routeConfigurationChanged": false
+  },
+  "sidebar": {
+    "expandedWidthPx": 260,
+    "mediumDesktopWidthPx": 248,
+    "collapsedWidthPx": 72,
+    "height": "100dvh with 100vh fallback",
+    "internalNavigationScroll": true,
+    "navigationItemHeightPx": 42,
+    "navigationFontPx": 14,
+    "logoPx": 40,
+    "brandingHeaderPx": 72,
+    "organizationDisplayPx": 58,
+    "collapseControlPx": 32,
+    "mobileDrawer": {
+      "enabled": true,
+      "maxWidthPx": 320,
+      "viewportWidthCap": "84vw",
+      "breakpointPx": 850,
+      "escapeDismissal": true,
+      "backdropDismissal": true,
+      "routeSelectionDismissal": true,
+      "focusTrap": true,
+      "focusRestoration": true,
+      "bodyScrollLock": true
+    }
+  },
+  "header": {
+    "desktopHeightPx": 66,
+    "smallScreenHeightPx": 58,
+    "singleInstance": true
+  },
+  "accessibility": {
+    "semanticNavigation": true,
+    "activeRouteAriaCurrent": true,
+    "visibleFocus": true,
+    "collapsedTooltips": true,
+    "mobileDrawerDialog": true,
+    "reducedMotion": true
+  },
+  "responsiveVisualVerification": "NOT VERIFIED - no browser automation/browser tool; no screenshot image was present in the supplied attachment directory",
+  "tests": {
+    "shellRegression": {"passed": 2, "failed": 0},
+    "fullSuite": {"total": 119, "passed": 109, "failed": 0, "skipped": 10},
+    "fullSuiteSkips": "Opt-in database integration suites",
+    "typescript": {"status": "PASS", "command": "npx tsc --noEmit"},
+    "lint": {"status": "PASS WITH WARNINGS", "errors": 0, "warnings": 51, "warningScope": "Existing unrelated files"},
+    "build": {"status": "PASS", "command": "npm run build", "nextVersion": "16.3.5", "staticPagesGenerated": 122},
+    "routeSmoke": {"status": "PASS", "routes200": 18, "routes404NotDefined": 2, "authenticatedBrowserDOM": "NOT VERIFIED"},
+    "consoleAndHydration": "NOT VERIFIED - browser runtime unavailable"
+  },
+  "database": {
+    "migrations": 0,
+    "writes": 0,
+    "rlsChanged": false,
+    "permissionOrRbacChanges": 0
+  },
+  "scope": {
+    "navigationConfigurationChanged": false,
+    "authChanged": false,
+    "apiChanged": false,
+    "organizationLogicChanged": false,
+    "businessLogicChanged": false,
+    "dependenciesChanged": 0,
+    "testPageOnDisk": false
+  },
+  "filesChanged": [
+    "src/components/shell/hospital-shell.tsx",
+    "src/app/hospital-shell.css",
+    "tests/hospital-shell.test.mjs",
+    "tests/reports/sidebar-shell-redesign-final-result.md",
+    "tests/reports/sidebar-shell-redesign-final-result.json"
+  ],
+  "limitations": [
+    "Authenticated browser DOM and visual QA at the requested viewport sizes were not performed.",
+    "Browser console, hydration warnings, and runtime duplicate API-call counts were not inspected.",
+    "The requested /medical-records and /doctors paths are not defined; /clinical and /doctors-providers are the current routes."
+  ]
+}

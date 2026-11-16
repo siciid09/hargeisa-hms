@@ -1,0 +1,463 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useHospitalContext } from '@/components/shell/hospital-shell';
+
+type Session = { accessToken?: string | null; refreshToken?: string | null };
+type Envelope<T> = { success: boolean; data?: T; error?: { message?: string }; meta?: { total?: number } };
+type Row = Record<string, unknown>;
+type Facility = { id: string; name: string; code?: string };
+type Section = 'overview' | 'donors' | 'donorHistory' | 'donations' | 'screening' | 'qualificationHistory' | 'units' | 'unitReviewHistory' | 'movements' | 'requests' | 'requestDecisions' | 'crossmatches' | 'reservations' | 'issues' | 'receipts' | 'transfusions' | 'observations' | 'verifications' | 'reactions' | 'groupings' | 'components' | 'traceability' | 'settings';
+type Field = { name: string; label: string; type?: 'text' | 'number' | 'date' | 'datetime-local' | 'textarea' | 'select' | 'checkbox'; required?: boolean; options?: string[]; help?: string; defaultValue?: string };
+type Operation = { title: string; path: string; fields: Field[]; row?: Row; policyCorrection?: boolean };
+
+const sections: { id: Section; label: string; permission?: string }[] = [
+  { id: 'overview', label: 'Overview', permission: 'blood_units.read' },
+  { id: 'donors', label: 'Donors', permission: 'blood_donors.read' },
+  { id: 'donorHistory', label: 'Eligibility history', permission: 'blood_donors.read' },
+  { id: 'donations', label: 'Donations & screening', permission: 'blood_donations.read' },
+  { id: 'screening', label: 'Screening evidence', permission: 'blood_screening.read' },
+  { id: 'qualificationHistory', label: 'Donation decisions', permission: 'blood_screening.read' },
+  { id: 'units', label: 'Inventory', permission: 'blood_units.read' },
+  { id: 'unitReviewHistory', label: 'Unit review history', permission: 'blood_units.read' },
+  { id: 'movements', label: 'Unit movements', permission: 'blood_units.read' },
+  { id: 'requests', label: 'Requests', permission: 'blood_requests.read' },
+  { id: 'requestDecisions', label: 'Request decisions', permission: 'blood_requests.read' },
+  { id: 'crossmatches', label: 'Crossmatch', permission: 'blood_crossmatches.read' },
+  { id: 'reservations', label: 'Reservations', permission: 'blood_reservations.read' },
+  { id: 'issues', label: 'Issue & receipt', permission: 'blood_issues.read' },
+  { id: 'receipts', label: 'Receipt records', permission: 'blood_issues.read' },
+  { id: 'transfusions', label: 'Transfusions', permission: 'blood_transfusions.read' },
+  { id: 'observations', label: 'Monitoring', permission: 'blood_transfusions.read' },
+  { id: 'verifications', label: 'Bedside checks', permission: 'blood_transfusions.read' },
+  { id: 'reactions', label: 'Reactions', permission: 'blood_reactions.read' },
+  { id: 'groupings', label: 'ABO/Rh records', permission: 'blood_grouping.read' },
+  { id: 'components', label: 'Components', permission: 'blood_units.read' },
+  { id: 'traceability', label: 'Traceability', permission: 'blood_traceability.read' },
+  { id: 'settings', label: 'Facility policy', permission: 'blood_policies.read' },
+];
+
+const configs: Record<string, { title: string; fields: Field[] }> = {
+  donorUpdate: { title: 'Update donor profile', fields: [
+    { name: 'donorNumber', label: 'Donor number', required: true }, { name: 'fullName', label: 'Full name', required: true },
+    { name: 'sexAtBirth', label: 'Sex at birth' }, { name: 'dateOfBirth', label: 'Date of birth', type: 'date' },
+    { name: 'phone', label: 'Phone' }, { name: 'address', label: 'Address' },
+  ] },
+  donorCreate: { title: 'Register donor', fields: [
+    { name: 'donorNumber', label: 'Donor number', required: true }, { name: 'fullName', label: 'Full name', required: true },
+    { name: 'sexAtBirth', label: 'Sex at birth' }, { name: 'dateOfBirth', label: 'Date of birth', type: 'date' },
+    { name: 'donorType', label: 'Donor type' }, { name: 'phone', label: 'Phone' }, { name: 'address', label: 'Address' },
+  ] },
+  donorEligibility: { title: 'Record donor eligibility decision', fields: [
+    { name: 'eligibilityStatus', label: 'Decision', type: 'select', options: ['eligible', 'deferred', 'ineligible'], required: true },
+    { name: 'reason', label: 'Reason', type: 'textarea' }, { name: 'effectiveUntil', label: 'Effective until', type: 'datetime-local' },
+  ] },
+  donationCreate: { title: 'Register donation', fields: [
+    { name: 'donorId', label: 'Donor ID', required: true }, { name: 'donationType', label: 'Donation type' },
+    { name: 'collectedAt', label: 'Collected at', type: 'datetime-local', required: true }, { name: 'volumeMl', label: 'Volume (mL)', type: 'number' }, { name: 'notes', label: 'Notes', type: 'textarea' },
+  ] },
+  screening: { title: 'Record screening evidence', fields: [
+    { name: 'testCode', label: 'Test code', required: true }, { name: 'specimenReference', label: 'Specimen reference' },
+    { name: 'laboratoryResultId', label: 'Shared lab result ID' }, { name: 'externalResultReference', label: 'External result reference' },
+    { name: 'result', label: 'Result value / reference' }, { name: 'interpretation', label: 'Recorded interpretation', required: true },
+    { name: 'status', label: 'Evidence status', type: 'select', options: ['pending', 'completed', 'invalidated'], required: true }, { name: 'performedAt', label: 'Performed at', type: 'datetime-local' },
+  ] },
+  qualification: { title: 'Record donation qualification', fields: [
+    { name: 'decision', label: 'Decision', type: 'select', options: ['qualified', 'deferred', 'rejected'], required: true }, { name: 'reason', label: 'Reason', type: 'textarea' },
+  ] },
+  unitCreate: { title: 'Register blood unit', fields: [
+    { name: 'donationId', label: 'Qualified donation ID', required: true }, { name: 'unitNumber', label: 'Unit identifier', required: true },
+    { name: 'componentType', label: 'Component code', required: true }, { name: 'aboGroup', label: 'ABO group', type: 'select', options: ['', 'A', 'B', 'AB', 'O'] },
+    { name: 'rhD', label: 'RhD result', type: 'select', options: ['', 'true', 'false'] }, { name: 'volumeMl', label: 'Volume (mL)', type: 'number' },
+    { name: 'collectedAt', label: 'Collected at', type: 'datetime-local' }, { name: 'expiresAt', label: 'Expires at', type: 'datetime-local' }, { name: 'storageLocationId', label: 'Storage location ID' },
+  ] },
+  unitReview: { title: 'Record unit review', fields: [
+    { name: 'decision', label: 'Decision', type: 'select', options: ['qualified', 'deferred', 'rejected'], required: true }, { name: 'reason', label: 'Reason', type: 'textarea' },
+  ] },
+  unitReason: { title: 'Confirm inventory action', fields: [{ name: 'reason', label: 'Reason', type: 'textarea' }] },
+  reserve: { title: 'Reserve unit for request', fields: [
+    { name: 'bloodRequestId', label: 'Approved request ID', required: true }, { name: 'expiresAt', label: 'Reservation expiry', type: 'datetime-local' },
+  ] },
+  requestCreate: { title: 'Create blood request', fields: [
+    { name: 'patientId', label: 'Patient ID', required: true }, { name: 'encounterId', label: 'Encounter ID' }, { name: 'admissionId', label: 'Admission ID' },
+    { name: 'requestingDepartmentId', label: 'Requesting department ID' }, { name: 'requestingClinicianStaffId', label: 'Requesting clinician staff ID' },
+    { name: 'componentType', label: 'Component code', required: true }, { name: 'quantityUnits', label: 'Quantity', type: 'number', required: true },
+    { name: 'priority', label: 'Priority', required: true }, { name: 'reason', label: 'Clinical indication / reason', type: 'textarea', required: true }, { name: 'clinicalInformation', label: 'Additional clinical information', type: 'textarea' },
+  ] },
+  decision: { title: 'Request decision', fields: [{ name: 'reason', label: 'Reason', type: 'textarea' }] },
+  crossmatchCreate: { title: 'Record crossmatch result', fields: [
+    { name: 'bloodRequestId', label: 'Request ID', required: true }, { name: 'bloodUnitId', label: 'Unit ID', required: true },
+    { name: 'sampleReference', label: 'Sample reference', required: true }, { name: 'laboratoryResultId', label: 'Shared lab result ID' }, { name: 'externalResultReference', label: 'External result reference' },
+    { name: 'aboGroup', label: 'ABO group', type: 'select', options: ['', 'A', 'B', 'AB', 'O'] }, { name: 'rhD', label: 'RhD result', type: 'select', options: ['', 'true', 'false'] },
+    { name: 'antibodyScreenReference', label: 'Antibody screen reference' }, { name: 'methodReference', label: 'Method reference', required: true },
+    { name: 'compatibilityInterpretation', label: 'Explicit lab interpretation', type: 'select', options: ['compatible', 'incompatible', 'inconclusive'], required: true },
+    { name: 'validUntil', label: 'Valid until', type: 'datetime-local', required: true }, { name: 'notes', label: 'Notes', type: 'textarea' },
+  ] },
+  crossmatchAmend: { title: 'Amend finalized crossmatch', fields: [
+    { name: 'reason', label: 'Correction reason', type: 'textarea', required: true }, { name: 'correction.compatibilityInterpretation', label: 'Corrected interpretation', type: 'select', options: ['compatible', 'incompatible', 'inconclusive'], required: true },
+    { name: 'correction.validUntil', label: 'Corrected validity', type: 'datetime-local', required: true }, { name: 'correction.notes', label: 'Corrected notes', type: 'textarea' },
+  ] },
+  issue: { title: 'Issue reserved unit', fields: [{ name: 'bloodRequestId', label: 'Request ID', required: true }] },
+  emergencyIssue: { title: 'Emergency issue override', fields: [
+    { name: 'bloodRequestId', label: 'Request ID', required: true }, { name: 'reason', label: 'Emergency reason', type: 'textarea', required: true }, { name: 'authorizationReference', label: 'Authorization reference', required: true },
+  ] },
+  receive: { title: 'Record clinical receipt', fields: [
+    { name: 'receivingArea', label: 'Receiving area' }, { name: 'condition', label: 'Condition', required: true }, { name: 'exceptionNote', label: 'Exception note', type: 'textarea' }, { name: 'reason', label: 'Reason' },
+  ] },
+  return: { title: 'Return issued unit to quarantine', fields: [{ name: 'reason', label: 'Return reason', type: 'textarea', required: true }] },
+  transfusionCreate: { title: 'Create transfusion record', fields: [{ name: 'bloodIssueId', label: 'Received issue ID', required: true }, { name: 'clinicalLocation', label: 'Clinical location' }] },
+  verification: { title: 'Record bedside verification', fields: [
+    { name: 'checkCode', label: 'Verification item', type: 'select', options: ['patient_identity','patient_record','unit_identity','component','abo_rh_information','expiry','compatibility_reference','required_documentation'], required: true },
+    { name: 'passed', label: 'Check passed', type: 'select', options: ['true','false'], required: true }, { name: 'evidenceReference', label: 'Evidence reference' }, { name: 'notes', label: 'Notes', type: 'textarea' },
+  ] },
+  observation: { title: 'Record transfusion observation', fields: [
+    { name: 'observedAt', label: 'Observed at', type: 'datetime-local' }, { name: 'observationType', label: 'Observation type', required: true }, { name: 'value', label: 'Value', type: 'number' }, { name: 'valueText', label: 'Text value' }, { name: 'unit', label: 'Unit' }, { name: 'note', label: 'Note', type: 'textarea' },
+  ] },
+  reaction: { title: 'Report transfusion reaction', fields: [
+    { name: 'detectedAt', label: 'Detected at', type: 'datetime-local', required: true }, { name: 'classification', label: 'Classification', required: true }, { name: 'severity', label: 'Severity' }, { name: 'signsSymptoms', label: 'Signs and symptoms', type: 'textarea', required: true }, { name: 'actionsTaken', label: 'Actions taken', type: 'textarea' }, { name: 'transfusionState', label: 'Transfusion state' },
+  ] },
+  closeReaction: { title: 'Close reaction investigation', fields: [{ name: 'outcome', label: 'Investigation outcome', type: 'textarea', required: true }] },
+  policy: { title: 'Configure facility policy', fields: [
+    { name: 'policyKey', label: 'Policy key', type: 'select', options: ['expiry','emergency_issue','identity_verification','request_approval','donation_screening','crossmatch','donor_eligibility'], required: true },
+    { name: 'configuration', label: 'Configuration JSON', type: 'textarea', required: true, help: 'Facility-specific values only. Clinical thresholds and compatibility rules are not inferred by this application.' },
+  ] },
+  component: { title: 'Configure component type', fields: [{ name: 'code', label: 'Code', required: true }, { name: 'displayName', label: 'Display name', required: true }] },
+  grouping: { title: 'Record ABO/Rh result', fields: [
+    { name: 'patientId', label: 'Patient ID (or use donor ID)', help: 'Exactly one patient or donor is required.' }, { name: 'donorId', label: 'Donor ID' }, { name: 'laboratoryResultId', label: 'Shared lab result ID' }, { name: 'sourceReference', label: 'Result source', required: true },
+    { name: 'aboGroup', label: 'ABO group', type: 'select', options: ['A','B','AB','O'], required: true }, { name: 'rhD', label: 'RhD result', type: 'select', options: ['true','false'], required: true },
+    { name: 'verificationState', label: 'Verification state', type: 'select', options: ['unverified','verified','conflicting'], required: true }, { name: 'conflictingResult', label: 'Conflicting result', type: 'select', options: ['true','false'] },
+  ] },
+};
+
+function valueLabel(value: unknown) {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value).replaceAll('_', ' ');
+}
+
+function createOperation(kind: string, row?: Row): Operation | null {
+  const id = row?.id ? String(row.id) : '';
+  const version = row?.version ? Number(row.version) : undefined;
+  const byKind: Record<string, { config: string; path: string }> = {
+    donorUpdate: { config: 'donorUpdate', path: `donors/${id}` },
+    donorCreate: { config: 'donorCreate', path: 'donors' },
+    donorEligibility: { config: 'donorEligibility', path: `donors/${id}/eligibility` },
+    donationCreate: { config: 'donationCreate', path: 'donations' },
+    screening: { config: 'screening', path: `donations/${id}/screening` },
+    qualification: { config: 'qualification', path: `donations/${id}/qualification` },
+    unitCreate: { config: 'unitCreate', path: 'units' },
+    unitReview: { config: 'unitReview', path: `units/${id}/review` },
+    quarantine: { config: 'unitReason', path: `units/${id}/quarantine` },
+    release: { config: 'unitReason', path: `units/${id}/release` },
+    discard: { config: 'unitReason', path: `units/${id}/discard` },
+    expire: { config: 'unitReason', path: `units/${id}/expire` },
+    reserve: { config: 'reserve', path: `units/${id}/reserve` },
+    reservationRelease: { config: 'decision', path: `reservations/${id}/release` },
+    requestCreate: { config: 'requestCreate', path: 'requests' },
+    approve: { config: 'decision', path: `requests/${id}/approve` },
+    reject: { config: 'decision', path: `requests/${id}/reject` },
+    cancel: { config: 'decision', path: `requests/${id}/cancel` },
+    crossmatchCreate: { config: 'crossmatchCreate', path: 'crossmatches' },
+    crossmatchFinalize: { config: 'decision', path: `crossmatches/${id}/finalize` },
+    crossmatchAmend: { config: 'crossmatchAmend', path: `crossmatches/${id}/amend` },
+    issue: { config: 'issue', path: `units/${id}/issue` },
+    emergencyIssue: { config: 'emergencyIssue', path: `units/${id}/emergency-issue` },
+    receive: { config: 'receive', path: `issues/${id}/receive` },
+    returnIssue: { config: 'return', path: `issues/${id}/return` },
+    transfusionCreate: { config: 'transfusionCreate', path: 'transfusions' },
+    verify: { config: 'verification', path: `transfusions/${id}/verify` },
+    observation: { config: 'observation', path: `transfusions/${id}/observations` },
+    reaction: { config: 'reaction', path: `transfusions/${id}/reactions` },
+    start: { config: 'decision', path: `transfusions/${id}/start` },
+    complete: { config: 'decision', path: `transfusions/${id}/complete` },
+    abort: { config: 'return', path: `transfusions/${id}/abort` },
+    investigate: { config: 'decision', path: `reactions/${id}/investigate` },
+    closeReaction: { config: 'closeReaction', path: `reactions/${id}/close` },
+    policy: { config: 'policy', path: 'policies' },
+    policyEdit: { config: 'policy', path: 'policies' },
+    component: { config: 'component', path: 'components' },
+    grouping: { config: 'grouping', path: 'grouping-results' },
+  };
+  const selected = byKind[kind];
+  const definition = selected ? configs[selected.config] : null;
+  if (!selected || !definition) return null;
+  const fields = [...definition.fields];
+  if (kind === 'donorUpdate' && row) {
+    for (const field of fields) {
+      const value = row[field.name];
+      if (value !== null && value !== undefined) field.defaultValue = field.name === 'dateOfBirth' ? String(value).slice(0, 10) : String(value);
+    }
+  }
+  if (kind === 'policyEdit' && row) {
+    fields[0] = { name: 'policyKey', label: 'Policy key', required: true, defaultValue: String(row.policyKey ?? '') };
+    fields[1] = { name: 'configuration', label: 'Configuration JSON', type: 'textarea', required: true, defaultValue: JSON.stringify(row.configuration ?? {}, null, 2), help: 'Facility-specific values only.' };
+  }
+  if (version !== undefined && ['donorUpdate','donorEligibility','qualification','unitReview','quarantine','release','discard','expire','reserve','reservationRelease','approve','reject','cancel','crossmatchFinalize','crossmatchAmend','issue','emergencyIssue','returnIssue','start','complete','abort','investigate','closeReaction','policyEdit'].includes(kind)) {
+    fields.push({ name: 'expectedVersion', label: 'Expected version', type: 'number', required: true, help: `Current record version: ${version}` });
+  }
+  return { title: definition.title, path: selected.path, fields, row, policyCorrection: kind === 'crossmatchAmend' };
+}
+
+function permissionForOperation(kind: string) {
+  const map: Record<string, string> = {
+    donorCreate: 'blood_donors.create', donorUpdate: 'blood_donors.update', donorEligibility: 'blood_donors.update', donationCreate: 'blood_donations.create', screening: 'blood_screening.create', qualification: 'blood_screening.qualify',
+    unitCreate: 'blood_units.create', unitReview: 'blood_units.review', quarantine: 'blood_units.quarantine', release: 'blood_units.release', discard: 'blood_units.dispose', expire: 'blood_units.expire', reserve: 'blood_units.reserve', reservationRelease: 'blood_reservations.release',
+    requestCreate: 'blood_requests.create', approve: 'blood_requests.approve', reject: 'blood_requests.reject', cancel: 'blood_requests.cancel', crossmatchCreate: 'blood_crossmatches.create', crossmatchFinalize: 'blood_crossmatches.update', crossmatchAmend: 'blood_crossmatches.update', issue: 'blood_issues.create', emergencyIssue: 'blood_issues.emergency', receive: 'blood_issues.receive', returnIssue: 'blood_issues.return', transfusionCreate: 'blood_transfusions.create', verify: 'blood_transfusions.update', observation: 'blood_transfusions.update', reaction: 'blood_reactions.create', start: 'blood_transfusions.start', complete: 'blood_transfusions.complete', abort: 'blood_transfusions.cancel', investigate: 'blood_reactions.update', closeReaction: 'blood_reactions.close', policy: 'blood_policies.manage', policyEdit: 'blood_policies.manage', component: 'blood_components.manage', grouping: 'blood_grouping.record',
+  };
+  return map[kind];
+}
+
+function actionKey() {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  return `bb-${Date.now()}-${Math.random().toString(36).slice(2, 16)}`;
+}
+
+export function BloodBankWorkspace() {
+  const shell = useHospitalContext();
+  const token = shell?.token ?? '';
+  const sessionRef = useRef<Session>(shell?.session ?? {});
+  const [permissions, setPermissions] = useState<string[]>([]);
+  const [facilities, setFacilities] = useState<Facility[]>([]);
+  const [facilityId, setFacilityId] = useState('');
+  const [requestedSection, setRequestedSection] = useState<Section>('overview');
+  const [rows, setRows] = useState<Row[]>([]);
+  const [overview, setOverview] = useState<Row | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [operation, setOperation] = useState<Operation | null>(null);
+  const [operationKind, setOperationKind] = useState('');
+  const [formBusy, setFormBusy] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [traceKind, setTraceKind] = useState<'patients' | 'donors'>('patients');
+  const [traceId, setTraceId] = useState('');
+  const [traceData, setTraceData] = useState<unknown>(null);
+  const [traceBusy, setTraceBusy] = useState(false);
+  const [traceError, setTraceError] = useState('');
+  const [facilityError, setFacilityError] = useState('');
+
+  useEffect(() => { sessionRef.current = { ...sessionRef.current, ...shell?.session, accessToken: token }; }, [shell?.session, token]);
+
+  const apiFetch = useCallback(async (path: string, init: RequestInit = {}) => {
+    const current = sessionRef.current;
+    const headers = new Headers(init.headers);
+    headers.set('Authorization', `Bearer ${current.accessToken || token}`);
+    let response = await fetch(path, { ...init, headers, cache: 'no-store' });
+    const refreshToken = current.refreshToken;
+    if (response.status === 401 && refreshToken) {
+      const refreshed = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken }), cache: 'no-store' });
+      const envelope = await refreshed.json() as Envelope<Session>;
+      if (!refreshed.ok || !envelope.success || !envelope.data?.accessToken) throw new Error('Your session has expired. Please sign in again.');
+      const next = { ...current, ...envelope.data, refreshToken: envelope.data.refreshToken || refreshToken };
+      sessionRef.current = next;
+      try { sessionStorage.setItem('hms-session', JSON.stringify(next)); } catch { /* The shell still holds the refreshed token in memory. */ }
+      headers.set('Authorization', `Bearer ${next.accessToken}`);
+      response = await fetch(path, { ...init, headers, cache: 'no-store' });
+    }
+    return response;
+  }, [token]);
+
+  const read = useCallback(async <T,>(response: Response, fallback: string): Promise<T> => {
+    let payload: Envelope<T>;
+    try { payload = await response.json() as Envelope<T>; } catch { throw new Error(fallback); }
+    if (!response.ok || !payload.success || payload.data === undefined) throw new Error(payload.error?.message || fallback);
+    return payload.data;
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    void Promise.all([
+      apiFetch('/api/v1/auth/context').then((response) => read<{ permissions: string[] }>(response, 'Access could not be loaded.')),
+      apiFetch('/api/v1/facilities?page=1&limit=100&active=true').then((response) => read<Facility[] | { items?: Facility[]; data?: Facility[] }>(response, 'Facilities could not be loaded.')),
+    ]).then(([context, facilityResult]) => {
+      if (!active) return;
+      const facilityList = Array.isArray(facilityResult) ? facilityResult : facilityResult.items ?? facilityResult.data ?? [];
+      setPermissions(context.permissions ?? []); setFacilities(facilityList);
+      setFacilityId((current) => current && facilityList.some((facility) => facility.id === current) ? current : facilityList[0]?.id ?? '');
+      setFacilityError(facilityList.length ? '' : 'No accessible facility was returned for this account.');
+    }).catch((cause: unknown) => { if (active) setFacilityError(cause instanceof Error ? cause.message : 'Facility access could not be loaded.'); });
+    return () => { active = false; };
+  }, [apiFetch, read, token]);
+
+  const has = useCallback((permission?: string) => Boolean(permission && permissions.includes(permission)), [permissions]);
+  const visibleSections = useMemo(() => sections.filter((item) => item.id === 'traceability' ? has('blood_traceability.read') || has('blood_transfusions.read') : has(item.permission)), [has]);
+  const section = visibleSections.some((item) => item.id === requestedSection) ? requestedSection : visibleSections[0]?.id ?? 'overview';
+
+  useEffect(() => {
+    if (!facilityId || section === 'traceability' || !has(sections.find((item) => item.id === section)?.permission)) return;
+    let active = true;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ facilityId, limit: '100', offset: '0' });
+    if (search.trim()) params.set('q', search.trim());
+    if (status) params.set('status', status);
+    const listName: Record<Section, string> = { overview: 'overview', donors: 'donors', donorHistory: 'donor-eligibility', donations: 'donations', screening: 'donation-screening', qualificationHistory: 'donation-qualification-history', units: 'units', unitReviewHistory: 'unit-review-history', movements: 'movements', requests: 'requests', requestDecisions: 'request-decisions', crossmatches: 'crossmatches', reservations: 'reservations', issues: 'issues', receipts: 'issue-receipts', transfusions: 'transfusions', observations: 'transfusion-observations', verifications: 'transfusion-verifications', reactions: 'reactions', groupings: 'grouping-results', components: 'components', traceability: '', settings: 'policies' };
+    const load = async () => {
+      await Promise.resolve();
+      if (!active) return;
+      setLoading(true); setError('');
+      const target = section === 'overview' ? 'overview' : listName[section];
+      const payload = await read<Row | Row[]>(await apiFetch(`/api/v1/blood-workflow/${target}?${params}`, { signal: controller.signal }), 'Blood Bank data could not be loaded.');
+      if (!active) return;
+      if (section === 'overview') { setOverview(payload as Row); setRows([]); }
+      else setRows(Array.isArray(payload) ? payload : []);
+    };
+    void load().then(() => { if (active) setLoading(false); }).catch((cause: unknown) => { if (active && !(cause instanceof DOMException && cause.name === 'AbortError')) { setLoading(false); setError(cause instanceof Error ? cause.message : 'Blood Bank data could not be loaded.'); } });
+    return () => { active = false; controller.abort(); };
+  }, [apiFetch, facilityId, has, read, reload, search, section, status]);
+
+  const begin = (kind: string, row?: Row) => {
+    const access = permissionForOperation(kind);
+    const value = createOperation(kind, row);
+    if (!access || !has(access) || !value) return;
+    if (kind === 'reserve' && !has('blood_reservations.create')) return;
+    if (kind === 'emergencyIssue' && !has('blood_issues.create')) return;
+    setOperationKind(kind); setOperation(value); setFormError('');
+  };
+
+  async function submitOperation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!operation) return;
+    setFormBusy(true); setFormError('');
+    const form = new FormData(event.currentTarget);
+    const payload: Record<string, unknown> = {};
+    for (const field of operation.fields) {
+      const raw = form.get(field.name);
+      const stringValue = typeof raw === 'string' ? raw.trim() : '';
+      if (!stringValue) continue;
+      if (field.name.startsWith('correction.')) {
+        const [, key] = field.name.split('.');
+        const correction = (payload.correction ?? {}) as Record<string, unknown>;
+        correction[key] = stringValue; payload.correction = correction;
+      } else if (field.name === 'configuration') {
+        try { payload.configuration = JSON.parse(stringValue) as unknown; } catch { setFormBusy(false); setFormError('Configuration must be valid JSON.'); return; }
+      } else if (field.type === 'number') payload[field.name] = Number(stringValue);
+      else if (field.name === 'rhD' || field.name === 'passed' || field.name === 'conflictingResult') payload[field.name] = stringValue === 'true';
+      else payload[field.name] = stringValue;
+    }
+    if (operation.row?.version !== undefined && ['donorUpdate','donorEligibility','qualification','unitReview','quarantine','release','discard','expire','reserve','reservationRelease','approve','reject','cancel','crossmatchFinalize','crossmatchAmend','issue','emergencyIssue','returnIssue','start','complete','abort','investigate','closeReaction'].includes(operationKind)) payload.expectedVersion = Number(payload.expectedVersion || operation.row.version);
+    const query = new URLSearchParams({ facilityId });
+    try {
+      const response = await apiFetch(`/api/v1/blood-workflow/${operation.path}?${query}`, { method: operationKind === 'donorUpdate' ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': actionKey() }, body: JSON.stringify(payload) });
+      await read<unknown>(response, 'Blood Bank action could not be completed.');
+      setOperation(null); setReload((count) => count + 1);
+    } catch (cause) { setFormError(cause instanceof Error ? cause.message : 'Blood Bank action could not be completed.'); }
+    finally { setFormBusy(false); }
+  }
+
+  async function loadTraceability(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!traceId.trim() || !facilityId) return;
+    if (traceKind === 'donors' && !has('blood_traceability.read')) { setTraceError('Donor traceability permission is required.'); return; }
+    setTraceBusy(true); setTraceError(''); setTraceData(null);
+    try {
+      const payload = await read<unknown>(await apiFetch(`/api/v1/blood-workflow/traceability/${traceKind}/${encodeURIComponent(traceId.trim())}?facilityId=${encodeURIComponent(facilityId)}`), 'Traceability could not be loaded.');
+      setTraceData(payload);
+    } catch (cause) { setTraceError(cause instanceof Error ? cause.message : 'Traceability could not be loaded.'); }
+    finally { setTraceBusy(false); }
+  }
+
+  function rowActions(item: Row) {
+    const state = String(item.status ?? item.eligibilityStatus ?? item.qualificationState ?? item.investigationState ?? '');
+    const actions: [string, string][] = [];
+    if (section === 'donors') { if (has('blood_donors.update')) actions.push(['donorUpdate', 'Edit profile']); actions.push(['donorEligibility', 'Eligibility']); if (has('blood_donations.create')) actions.push(['donationCreate', 'Register donation']); }
+    if (section === 'donations') { actions.push(['screening', 'Record screening']); actions.push(['qualification', 'Qualify / defer']); if (has('blood_units.create')) actions.push(['unitCreate', 'Create unit']); }
+    if (section === 'units') {
+      if (['quarantined','processing'].includes(state) && has('blood_units.review')) actions.push(['unitReview', 'Review']);
+      if (!['issued','discarded','expired'].includes(state) && has('blood_units.quarantine')) actions.push(['quarantine', 'Quarantine']);
+      if (state === 'quarantined' && has('blood_units.release')) actions.push(['release', 'Release']);
+      if (!['issued','discarded'].includes(state) && has('blood_units.dispose')) actions.push(['discard', 'Discard']);
+      if (item.expired === true && state !== 'issued' && state !== 'discarded' && has('blood_units.expire')) actions.push(['expire', 'Mark expired']);
+      if (has('blood_units.reserve')) actions.push(['reserve', 'Reserve']);
+      if (has('blood_issues.create')) actions.push(['issue', 'Issue']);
+      if (has('blood_issues.emergency')) actions.push(['emergencyIssue', 'Emergency issue']);
+    }
+    if (section === 'requests' && state === 'requested') { actions.push(['approve', 'Approve']); actions.push(['reject', 'Reject']); actions.push(['cancel', 'Cancel']); }
+    if (section === 'crossmatches') { if (state === 'draft') actions.push(['crossmatchFinalize', 'Finalize']); if (state === 'finalized') actions.push(['crossmatchAmend', 'Amend']); }
+    if (section === 'reservations' && state === 'active') actions.push(['reservationRelease', 'Release reservation']);
+    if (section === 'issues') { if (state === 'issued') actions.push(['receive', 'Record receipt']); if (['issued','received'].includes(state)) actions.push(['returnIssue', 'Return']); if (state === 'received') actions.push(['transfusionCreate', 'Create transfusion']); }
+    if (section === 'transfusions') { if (state === 'ready') actions.push(['verify', 'Record verification']); if (state === 'ready') actions.push(['start', 'Start']); if (state === 'in_progress') { actions.push(['observation', 'Record observation']); actions.push(['reaction', 'Report reaction']); actions.push(['complete', 'Complete']); actions.push(['abort', 'Abort']); } }
+    if (section === 'reactions') { if (state === 'open') actions.push(['investigate', 'Investigate']); if (state === 'investigating') actions.push(['closeReaction', 'Close investigation']); }
+    if (section === 'settings') actions.push(['policyEdit', 'Edit policy']);
+    return actions.filter(([kind]) => has(permissionForOperation(kind)) && (kind !== 'reserve' || has('blood_reservations.create')) && (kind !== 'emergencyIssue' || has('blood_issues.create'))).map(([kind, label]) => <button key={kind} type="button" onClick={() => begin(kind, item)} className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">{label}</button>);
+  }
+
+  const columns: Record<Section, string[]> = {
+    overview: [], donors: ['donorNumber','fullName','sexAtBirth','dateOfBirth','donorType','phone','eligibilityStatus','lastDonationAt'], donorHistory: ['donorNumber','eligibilityStatus','reason','effectiveUntil','assessedByStaffId','assessedAt','supersedesId'], donations: ['donationNumber','donorNumber','donorId','donationType','collectedAt','screeningState','qualificationState','version'], screening: ['donationId','testCode','specimenReference','laboratoryResultId','externalResultReference','interpretation','status','performedAt','recordedAt'], qualificationHistory: ['donationNumber','decision','reason','decidedByStaffId','decidedAt'],
+    units: ['unitNumber','componentType','aboGroup','rhD','volumeMl','expiresAt','storageLocationId','status','qualificationState','version'], unitReviewHistory: ['unitNumber','decision','reason','actorStaffId','decidedAt'], requests: ['requestNumber','medicalRecordNumber','patientName','componentType','quantityUnits','priority','status','requestedAt','version'], requestDecisions: ['requestNumber','decision','patientId','reason','actorStaffId','decidedAt'],
+    movements: ['bloodUnitId','movementType','fromStatus','toStatus','bloodRequestId','bloodIssueId','reason','occurredAt'],
+    crossmatches: ['requestNumber','unitNumber','sampleReference','methodReference','compatibilityInterpretation','validUntil','status','version'], reservations: ['unitNumber','bloodRequestId','patientId','status','expiresAt','reservedAt','version'],
+    issues: ['requestNumber','unitNumber','medicalRecordNumber','status','emergencyIssue','issuedAt','receivedAt','returnedAt','version'], receipts: ['bloodIssueId','bloodRequestId','bloodUnitId','receivingArea','condition','exceptionNote','reason','receivedByStaffId','receivedAt'], transfusions: ['medicalRecordNumber','unitNumber','componentType','clinicalLocation','status','startedAt','completedAt','version'],
+    observations: ['transfusionId','observedAt','observationType','value','valueText','unit','note','actorStaffId'], verifications: ['transfusionId','checkCode','passed','evidenceReference','verifiedByStaffId','verifiedAt'],
+    reactions: ['transfusionId','detectedAt','classification','severity','investigationState','outcome','version'], groupings: ['patientId','donorId','aboGroup','rhD','sourceReference','verificationState','verifiedAt','conflictingResult'], components: ['code','displayName','active','facilityId'], traceability: [], settings: ['policyKey','configuration','validationStatus','version','updatedAt'],
+  };
+
+  if (!shell || !token) return <div className="p-8 text-sm text-slate-600">Loading authenticated workspace…</div>;
+  if (!visibleSections.length) return <main className="mx-auto max-w-5xl p-5"><section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950"><h1 className="text-lg font-semibold">Blood Bank access required</h1><p className="mt-2">Your account has no Blood Bank read permission. Ask an administrator to assign the appropriate role.</p></section></main>;
+
+  return <main className="mx-auto max-w-[1600px] space-y-5 p-4 sm:p-6 lg:p-8">
+    <header className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end">
+      <div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-rose-700">Clinical operations</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">Blood Bank &amp; Transfusion</h1><p className="mt-1 text-sm text-slate-600">Donor qualification, inventory, compatibility evidence, issue, administration and traceability.</p></div>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs font-medium text-slate-600">Facility
+          {facilities.length ? <select value={facilityId} onChange={(event) => { setFacilityId(event.target.value); setReload((count) => count + 1); }} className="min-w-48 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">{facilities.map((facility) => <option key={facility.id} value={facility.id}>{facility.name}{facility.code ? ` · ${facility.code}` : ''}</option>)}</select>
+            : <input value={facilityId} onChange={(event) => { setFacilityId(event.target.value.trim()); setFacilityError('Facility list unavailable. Enter a facility UUID authorized for your account.'); }} placeholder="Facility UUID" className="min-w-48 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900" />}
+        </label>
+        <button type="button" onClick={() => setReload((count) => count + 1)} disabled={!facilityId || loading} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 disabled:opacity-50">Refresh</button>
+      </div>
+    </header>
+
+    <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950"><strong>Clinical policy status:</strong> RESEARCH_BASELINE_PENDING_LOCAL_CLINICAL_VALIDATION. Facility policy values control screening, emergency issue, expiry and verification behavior.</div>
+    {facilityError && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{facilityError}</div>}
+
+    <nav aria-label="Blood Bank sections" className="flex gap-2 overflow-x-auto border-b border-slate-200 pb-2">
+      {visibleSections.map((item) => <button key={item.id} type="button" onClick={() => { setRequestedSection(item.id); setError(''); setStatus(''); }} aria-current={section === item.id ? 'page' : undefined} className={`shrink-0 rounded-t-md border-b-2 px-3 py-2 text-sm font-medium ${section === item.id ? 'border-rose-700 text-rose-800' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>{item.label}</button>)}
+    </nav>
+
+    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div><h2 className="text-lg font-semibold text-slate-900">{visibleSections.find((item) => item.id === section)?.label}</h2><p className="text-sm text-slate-500">Actions are recorded with the authenticated actor and facility scope.</p></div>
+      <div className="flex flex-wrap gap-2">
+        {['donors','donations','units','requests','crossmatches','settings'].includes(section) && <input aria-label="Search Blood Bank records" placeholder="Search records" value={search} onChange={(event) => setSearch(event.target.value)} className="w-48 rounded-lg border border-slate-300 px-3 py-2 text-sm" />}
+        {['units','requests','crossmatches','reservations','issues','transfusions','reactions'].includes(section) && <select aria-label="Filter by status" value={status} onChange={(event) => setStatus(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="">All statuses</option>{(section === 'units' ? ['quarantined','available','released','reserved','issued','discarded','expired','processing'] : section === 'requests' ? ['requested','approved','partially_issued','fulfilled','rejected','cancelled'] : section === 'crossmatches' ? ['draft','finalized'] : section === 'reservations' ? ['active','released','expired','consumed'] : section === 'issues' ? ['issued','received','returned'] : section === 'transfusions' ? ['ready','in_progress','completed','aborted'] : ['open','investigating','closed']).map((value) => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}</select>}
+        {section === 'donors' && has('blood_donors.create') && <button onClick={() => begin('donorCreate')} className="rounded-lg bg-rose-800 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-900">Register donor</button>}
+        {section === 'donations' && has('blood_donations.create') && <button onClick={() => begin('donationCreate')} className="rounded-lg bg-rose-800 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-900">Register donation</button>}
+        {section === 'units' && has('blood_units.create') && <button onClick={() => begin('unitCreate')} className="rounded-lg bg-rose-800 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-900">Register unit</button>}
+        {section === 'requests' && has('blood_requests.create') && <button onClick={() => begin('requestCreate')} className="rounded-lg bg-rose-800 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-900">New request</button>}
+        {section === 'crossmatches' && has('blood_crossmatches.create') && <button onClick={() => begin('crossmatchCreate')} className="rounded-lg bg-rose-800 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-900">Record crossmatch</button>}
+        {section === 'components' && has('blood_components.manage') && <button onClick={() => begin('component')} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700">Add component</button>}
+        {section === 'groupings' && has('blood_grouping.record') && <button onClick={() => begin('grouping')} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700">Record ABO/Rh result</button>}
+        {section === 'settings' && has('blood_policies.manage') && <button onClick={() => begin('policy')} className="rounded-lg bg-rose-800 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-900">Configure policy</button>}
+      </div>
+    </div>
+
+    {section === 'overview' && <>
+      {loading && <div className="grid animate-pulse grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({ length: 8 }, (_, index) => <div key={index} className="h-24 rounded-xl bg-slate-100" />)}</div>}
+      {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
+      {!loading && overview && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[['Available units','available'],['Reserved units','reserved'],['Expired units','expired'],['Quarantined units','quarantined'],['Requests pending','pending'],['Requests approved','approved'],['Active transfusions','active'],['Open reactions','open']].map(([label,key]) => <article key={key} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{valueLabel(overview[key])}</p></article>)}</div>}
+      {!loading && overview && <p className="text-sm text-slate-600">Expiring soon: {overview.expiringSoon === null ? 'Configure an expiry warning window in facility policy.' : valueLabel(overview.expiringSoon)}</p>}
+      {!loading && !overview && !error && <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">No facility census is available.</p>}
+    </>}
+
+    {section === 'traceability' && <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <div><h3 className="font-semibold text-slate-900">Restricted traceability lookup</h3><p className="mt-1 text-sm text-slate-600">Reverse patient history is available to transfusion readers. Donor-to-recipient tracing requires the separate traceability permission.</p></div>
+      <form onSubmit={loadTraceability} className="flex flex-col gap-2 sm:flex-row"><select value={traceKind} onChange={(event) => setTraceKind(event.target.value as 'patients' | 'donors')} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="patients">Patient history</option>{has('blood_traceability.read') && <option value="donors">Donor trace</option>}</select><input value={traceId} onChange={(event) => setTraceId(event.target.value)} placeholder="Patient or donor UUID" required className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"/><button disabled={traceBusy} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{traceBusy ? 'Searching…' : 'Search'}</button></form>
+      {traceError && <p role="alert" className="text-sm text-red-700">{traceError}</p>}{traceData !== null && <pre className="max-h-[520px] overflow-auto rounded-lg bg-slate-950 p-4 text-xs text-slate-100">{JSON.stringify(traceData, null, 2)}</pre>}
+    </section>}
+
+    {section !== 'overview' && section !== 'traceability' && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      {loading ? <div className="animate-pulse space-y-3 p-5" aria-label="Loading Blood Bank records">{Array.from({ length: 5 }, (_, index) => <div key={index} className="h-12 rounded-lg bg-slate-100" />)}</div>
+        : error ? <div role="alert" className="m-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>
+          : rows.length === 0 ? <div className="p-12 text-center"><div className="mx-auto mb-3 grid size-10 place-items-center rounded-full bg-slate-100 text-lg text-slate-500">—</div><h3 className="font-semibold text-slate-800">No records found</h3><p className="mt-1 text-sm text-slate-500">Change filters or create the first record for this facility.</p></div>
+            : <div className="overflow-x-auto"><table className="min-w-full divide-y divide-slate-200 text-left text-sm"><thead className="bg-slate-50"><tr>{columns[section].map((column) => <th key={column} scope="col" className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{column.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`).replaceAll('_',' ')}</th>)}<th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{rows.map((item) => <tr key={String(item.id)} className="align-top hover:bg-slate-50/70">{columns[section].map((column) => <td key={column} className="max-w-64 whitespace-nowrap px-4 py-3 text-slate-700">{column === 'configuration' ? <code className="block max-w-72 truncate text-xs" title={valueLabel(item[column])}>{valueLabel(item[column])}</code> : valueLabel(item[column])}</td>)}<td className="min-w-52 px-4 py-3"><div className="flex flex-wrap gap-1.5">{rowActions(item)}</div></td></tr>)}</tbody></table></div>}
+    </section>}
+
+    <footer className="flex flex-col gap-2 border-t border-slate-200 pt-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between"><span>{rows.length} records shown · facility scoped</span><span>Every controlled status change uses a named workflow action.</span></footer>
+
+    {operation && <div role="presentation" className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-3" onMouseDown={(event) => { if (event.target === event.currentTarget && !formBusy) setOperation(null); }}><section role="dialog" aria-modal="true" aria-labelledby="blood-action-title" className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wide text-rose-700">Blood Bank action</p><h2 id="blood-action-title" className="mt-1 text-xl font-semibold text-slate-950">{operation.title}</h2></div><button type="button" onClick={() => setOperation(null)} disabled={formBusy} aria-label="Close" className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100">✕</button></div>
+      <form onSubmit={submitOperation} className="mt-5 space-y-4"><div className="grid gap-4 sm:grid-cols-2">{operation.fields.map((field) => <label key={field.name} className={`grid gap-1.5 text-sm font-medium text-slate-700 ${field.type === 'textarea' ? 'sm:col-span-2' : ''}`}>{field.label}{field.type === 'textarea' ? <textarea name={field.name} required={field.required} rows={3} defaultValue={field.defaultValue} className="rounded-lg border border-slate-300 px-3 py-2 font-normal" /> : field.type === 'select' ? <select name={field.name} required={field.required} defaultValue={field.defaultValue ?? ''} className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal"><option value="">Select…</option>{field.options?.filter((option) => option !== '').map((option) => <option key={option} value={option}>{option.replaceAll('_',' ')}</option>)}</select> : <input name={field.name} type={field.type ?? 'text'} required={field.required} step={field.type === 'number' ? 'any' : undefined} defaultValue={field.name === 'expectedVersion' ? String(operation.row?.version ?? '') : field.defaultValue} className="rounded-lg border border-slate-300 px-3 py-2 font-normal" />}{field.help && <span className="text-xs font-normal text-slate-500">{field.help}</span>}</label>)}</div>
+        {formError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{formError}</p>}
+        <div className="flex justify-end gap-2 border-t border-slate-200 pt-4"><button type="button" onClick={() => setOperation(null)} disabled={formBusy} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button><button disabled={formBusy} className="rounded-lg bg-rose-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{formBusy ? 'Saving…' : 'Record action'}</button></div>
+      </form></section></div>}
+  </main>;
+}

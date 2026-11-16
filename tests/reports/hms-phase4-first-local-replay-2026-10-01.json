@@ -1,0 +1,189 @@
+﻿{
+  "title": "HMS Phase 4 First Local Baseline Replay",
+  "date": "2026-10-01",
+  "status": "PASS_FIRST_LOCAL_REPLAY_AND_REFERENCE_MATCH",
+  "scope": "One authorized first replay to a disposable local PostgreSQL target, followed by read-only catalog and fingerprint verification. No later phase or second replay started.",
+  "target": {
+    "host": "127.0.0.1",
+    "port": 5433,
+    "database": "hms_baseline_replay",
+    "user": "postgres",
+    "sslmode": "disable",
+    "sslmodeScope": "localhost only, as authorized",
+    "identityVerified": true,
+    "serverAddress": "127.0.0.1",
+    "serverPort": 5433,
+    "serverVersion": "PostgreSQL 17.11 on x86_64-windows, compiled by msvc-19.44.35228, 64-bit",
+    "clientVersion": "psql 17.11",
+    "pgIsReady": {
+      "passed": true,
+      "result": "accepting connections",
+      "exitCode": 0
+    },
+    "preReplay": {
+      "passed": true,
+      "hmsSchemaPresent": false,
+      "hmsAndPublicRelations": 0,
+      "hmsAndPublicRoutines": 0,
+      "nonSystemCustomSchemas": 0
+    }
+  },
+  "source": {
+    "path": "tests/artifacts/hms-reference-2026-10-01-schema.sql",
+    "bytes": 589621,
+    "sha256": "DBACFF624428B4FC5500E00749CF803235D872711E2114D422843EA9414342D5",
+    "expectedSha256": "DBACFF624428B4FC5500E00749CF803235D872711E2114D422843EA9414342D5",
+    "expectedSha256Matched": true,
+    "modified": false
+  },
+  "staticInspection": {
+    "performed": true,
+    "createSchemas": 1,
+    "schemaName": "hms",
+    "tables": 199,
+    "functions": 42,
+    "procedures": 0,
+    "sequences": 3,
+    "views": 1,
+    "triggers": 104,
+    "explicitIndexes": {
+      "nonUnique": 174,
+      "unique": 59,
+      "total": 233
+    },
+    "createExtensionStatements": 0,
+    "createTypeStatements": 0,
+    "ownerChanges": 0,
+    "grantOrRevokeStatements": 0,
+    "copyStatements": 0,
+    "destructiveSchemaStatements": 0,
+    "insertTokensInsideStoredRoutineBodies": 1,
+    "updateTokensInsideStoredRoutineBodies": 1,
+    "topLevelDmlStatements": 0,
+    "qualifiedExternalSchemaReferences": ["pg_catalog"],
+    "emergencyEventsDefinitionPresent": true,
+    "triageAssessmentsDefinitionPresent": true
+  },
+  "replay": {
+    "attempted": true,
+    "targetIdentityVerifiedBeforeReplay": true,
+    "singleTransaction": true,
+    "onErrorStop": true,
+    "exitCode": 0,
+    "committed": true,
+    "sqlErrors": 0,
+    "dataRowsLoaded": 0,
+    "patientDataQueried": false,
+    "command": "C:\\pgsql\\bin\\psql.exe --no-psqlrc --no-password --set=ON_ERROR_STOP=1 --single-transaction --file=tests/artifacts/hms-reference-2026-10-01-schema.sql --dbname=\"host=127.0.0.1 port=5433 dbname=hms_baseline_replay user=postgres sslmode=disable\"",
+    "log": {
+      "path": "tests/artifacts/hms-reference-2026-10-01-replay.log",
+      "bytes": 45356,
+      "lines": 1684,
+      "sha256": "9E517E391FBB8E4717829BBA48831315320D2E8E47FCD8C2E23B2D994157F449"
+    },
+    "nonFatalProbeWarning": "psql: warning: extra command-line argument \"host=127.0.0.1 port=5433 dbname=hms_baseline_replay user=postgres sslmode=disable\" ignored",
+    "warningDisposition": "A corrected explicit-target identity check passed before replay; the replay command used the connection string as the --dbname value."
+  },
+  "postReplayCatalog": {
+    "readOnlyTransaction": true,
+    "rolledBackAfterReads": true,
+    "counts": {
+      "ordinaryTables": 199,
+      "partitionedTables": 0,
+      "foreignTables": 0,
+      "columnsIncludingView": 3004,
+      "primaryKeys": 199,
+      "foreignKeys": 783,
+      "uniqueConstraints": 86,
+      "checkConstraints": 182,
+      "totalConstraints": 1250,
+      "catalogIndexes": 518,
+      "sequences": 3,
+      "routines": 42,
+      "triggers": 104,
+      "views": 1,
+      "materializedViews": 0,
+      "rlsEnabledTables": 0,
+      "policies": 0
+    },
+    "referenceCountsMatched": true,
+    "indexCountExplanation": "233 explicit CREATE INDEX statements plus 285 primary-key/unique-constraint backing indexes equals 518 catalog indexes."
+  },
+  "emergencyTriage": {
+    "emergency_events": {
+      "present": true,
+      "columns": 11,
+      "constraints": 4,
+      "indexes": 1,
+      "triggers": 0,
+      "rlsEnabled": false,
+      "policies": 0
+    },
+    "triage_assessments": {
+      "present": true,
+      "columns": 12,
+      "constraints": 4,
+      "indexes": 1,
+      "triggers": 0,
+      "rlsEnabled": false,
+      "policies": 0
+    },
+    "workflowOrMigrationChanges": false
+  },
+  "fingerprint": {
+    "standard": "hms-schema-fingerprint/v1",
+    "approvedImplementationPreviouslyExisted": false,
+    "temporaryReadOnlyVerifierUsed": true,
+    "temporaryVerifierRemoved": true,
+    "sha256": "19899931dce0fe2e2620c34a1e42db35a9fe4b5701217b2e2d74caae824ded81",
+    "referenceFingerprintDerivedDuringThisRun": true,
+    "referenceCapture": "tests/reports/hms-live-schema-capture-2026-09-30.json",
+    "referenceCaptureSha256": "462364891f099fc736464c13f195ba51870cec650211b9d62cb4539159f348f8",
+    "matches": true,
+    "allSectionsMatch": true,
+    "matchedSections": [
+      "schema",
+      "relations",
+      "columns",
+      "constraints",
+      "indexes",
+      "sequences",
+      "views",
+      "routines",
+      "triggers",
+      "policies"
+    ],
+    "normalization": "Stable object and key ordering; normalized catalog-deparsed SQL; environment-specific ownership/ACLs, OIDs, timestamps, planner estimates, and sequence current values excluded. Equivalent PostgreSQL 17.6/17.11 deparser placement of text-array casts in the view was normalized."
+  },
+  "historicalMigrations": {
+    "manifest": "tests/reports/hms-phase3-approved-decision-record-2026-09-30.json",
+    "filesPresent": 24,
+    "hashesMatched": 24,
+    "hashMismatches": 0,
+    "executed": 0,
+    "september27BackupUsed": false
+  },
+  "safety": {
+    "localSchemaDdlApplied": true,
+    "localDataRowsWritten": 0,
+    "localVerificationQueriesReadOnly": true,
+    "supabaseConnections": 0,
+    "supabaseSqlStatements": 0,
+    "supabaseWrites": 0,
+    "applicationSourceModified": false,
+    "migrationFilesModified": false,
+    "sourceSchemaFileModified": false,
+    "emergencyTriageWorkflowModified": false,
+    "uiModified": false,
+    "navigationModified": false,
+    "testsRun": false,
+    "secondReplayRun": false,
+    "phase5Started": false,
+    "filesCreatedOrUpdated": [
+      "tests/reports/hms-phase4-first-local-replay-2026-10-01.md",
+      "tests/reports/hms-phase4-first-local-replay-2026-10-01.json",
+      "tests/artifacts/hms-reference-2026-10-01-replay.log"
+    ]
+  },
+  "finalGate": "PASS — FIRST LOCAL HMS BASELINE REPLAY AND REFERENCE CATALOG/FINGERPRINT MATCH"
+}

@@ -1,0 +1,288 @@
+{
+  "title": "ICU / Critical Care Persistence and Workflow Specification",
+  "date": "2026-10-02",
+  "status": "SPECIFICATION_READY",
+  "mode": "read_only_planning",
+  "implementation_authorized": false,
+  "safety": {
+    "databaseConnectionsThisTask": 0,
+    "sqlStatementsThisTask": 0,
+    "databaseWrites": 0,
+    "migrationsExecuted": 0,
+    "sourceChanges": 0,
+    "permissionChanges": 0,
+    "navigationChanges": 0,
+    "emergencyTriageChanges": 0
+  },
+  "evidence": {
+    "readinessAudit": "tests/reports/icu-critical-care-readiness-audit-2026-10-02.md",
+    "readinessAuditJson": "tests/reports/icu-critical-care-readiness-audit-2026-10-02.json",
+    "readinessAuditResult": "REQUIRES_DATABASE_MODEL_CHANGES",
+    "architectureAudit": "tests/reports/hms-domain-architecture-audit.md",
+    "basis": "Existing read-only schema and code audit; this specification performed no new database inspection. Remote ICU operational rows and role grants were not inspected in the readiness audit."
+  },
+  "currentSchema": {
+    "icuTables": [
+      "icu_units",
+      "icu_beds",
+      "icu_stays",
+      "icu_bed_assignments",
+      "icu_monitoring_records",
+      "icu_assessments",
+      "icu_fluid_records",
+      "icu_rounds",
+      "icu_clinical_events",
+      "icu_handovers",
+      "icu_discharge_summaries",
+      "ventilators",
+      "ventilator_assignments",
+      "ventilator_settings",
+      "ventilator_events"
+    ],
+    "tableCount": 15,
+    "columns": 227,
+    "constraints": 76,
+    "indexes": 27,
+    "updatedAtTriggers": 4,
+    "rlsEnabledTables": 0,
+    "policies": 0,
+    "remoteDataRowsRead": false,
+    "remotePermissionGrantsVerified": false
+  },
+  "currentApplication": {
+    "apiFamilies": [
+      {
+        "name": "icu-admissions",
+        "routes": ["/api/v1/icu-admissions", "/api/v1/icu-admissions/[icuAdmissionId]"],
+        "currentPersistence": "hms.admissions"
+      },
+      {
+        "name": "icu-beds",
+        "routes": ["/api/v1/icu-beds", "/api/v1/icu-beds/[icuBedId]"],
+        "currentPersistence": "hms.beds"
+      },
+      {
+        "name": "icu-monitoring",
+        "routes": ["/api/v1/icu-monitoring", "/api/v1/icu-monitoring/[icuMonitoringId]"],
+        "currentPersistence": "hms.observations"
+      },
+      {
+        "name": "icu-care",
+        "routes": ["/api/v1/icu-care", "/api/v1/icu-care/[icuCareId]"],
+        "currentPersistence": "hms.care_plans"
+      }
+    ],
+    "dedicatedIcuTablesUsedByTheseApis": false,
+    "icuWorkspaceExists": false,
+    "icuSpecificTestSuiteExists": false,
+    "icuAuditWriterIntegrationExists": false,
+    "actorFieldsCurrentlyClientSupplied": true
+  },
+  "architecture": {
+    "center": "hms.icu_stays",
+    "principle": "Use dedicated ICU and ventilator tables for ICU-specific state; use shared HMS domains as the sole authority for shared concepts. No dual writes or parallel patient/admission/bed/medication/transfer/billing models.",
+    "physicalBedLink": "hms.icu_beds.bed_id -> hms.beds.id",
+    "icuOccupancyAuthority": "hms.icu_bed_assignments",
+    "generalObservationAuthority": "hms.observations",
+    "icuMonitoringAuthority": "hms.icu_monitoring_records",
+    "legacyCutover": "Stop new ICU metadata writes to generic tables after an approved cutover. Inventory/map historical rows separately; do not delete or silently reclassify them."
+  },
+  "canonicalOwnership": [
+    {"concept":"patient","owner":"hms.patients"},
+    {"concept":"encounter","owner":"hms.encounters"},
+    {"concept":"hospital admission","owner":"hms.admissions"},
+    {"concept":"ICU stay","owner":"hms.icu_stays"},
+    {"concept":"ICU unit","owner":"hms.icu_units"},
+    {"concept":"ICU bed overlay","owner":"hms.icu_beds"},
+    {"concept":"physical hospital bed","owner":"hms.beds"},
+    {"concept":"ICU bed assignment and occupancy history","owner":"hms.icu_bed_assignments"},
+    {"concept":"general clinical observations/vitals","owner":"hms.observations"},
+    {"concept":"ICU bedside monitoring","owner":"hms.icu_monitoring_records"},
+    {"concept":"critical-care assessment","owner":"hms.icu_assessments"},
+    {"concept":"nursing assessment","owner":"hms.nursing_assessments and revision tables"},
+    {"concept":"ICU fluid balance","owner":"hms.icu_fluid_records"},
+    {"concept":"non-ICU nursing fluid entries","owner":"hms.nursing_fluid_entries and revision tables"},
+    {"concept":"medication request","owner":"hms.medication_requests"},
+    {"concept":"medication administration","owner":"hms.medication_administrations"},
+    {"concept":"ICU round","owner":"hms.icu_rounds"},
+    {"concept":"ICU clinical event","owner":"hms.icu_clinical_events"},
+    {"concept":"ICU handover","owner":"hms.icu_handovers"},
+    {"concept":"ventilator equipment","owner":"hms.ventilators; hms.assets remains asset master"},
+    {"concept":"ventilator assignment","owner":"hms.ventilator_assignments"},
+    {"concept":"ventilator settings","owner":"hms.ventilator_settings"},
+    {"concept":"ventilator events","owner":"hms.ventilator_events"},
+    {"concept":"ICU discharge/transition summary","owner":"hms.icu_discharge_summaries"},
+    {"concept":"patient transfer","owner":"hms.patient_transfers and transfer handovers"},
+    {"concept":"billing","owner":"shared encounter charges, charge catalog, invoices, payments"}
+  ],
+  "legacyMetadataCutover": {
+    "admissionsMetadataToStopWriting": ["icu marker", "unit type", "ICU acuity", "ICU attending/admitting IDs", "ICU location/support metadata"],
+    "beds": "Keep hms.beds as physical bed; stop creating generic bed rows as an ICU overlay. Put ICU capability in hms.icu_beds.",
+    "observationsMetadataToStopWritingAsIcuAuthority": ["ICU monitoring frequency", "device details", "alert level", "ICU monitor snapshot payload"],
+    "carePlansMetadataToStopWritingAsIcuAuthority": ["ICU unit marker", "ICU acuity", "respiratory support", "escalation", "nursing lead"],
+    "preserveExistingRows": true
+  },
+  "stayLifecycle": {
+    "proposedStates": ["planned", "awaiting_admission", "admitted", "active", "discharge_pending", "transferred", "discharged", "deceased", "cancelled"],
+    "proposedTerminalStates": ["transferred", "discharged", "deceased", "cancelled"],
+    "observation": {
+      "proposedTreatment": "Not a lifecycle state; model as acuity/monitoring level or approved unit/admission class.",
+      "approvalRequired": true
+    },
+    "proposedTransitions": [
+      {"from":"planned","to":"awaiting_admission","guard":"request accepted for queueing"},
+      {"from":"planned","to":"cancelled","guard":"authorized cancellation before arrival; reason required"},
+      {"from":"awaiting_admission","to":"admitted","guard":"patient, encounter, admission policy, unit, staff, and placement verified"},
+      {"from":"awaiting_admission","to":"cancelled","guard":"before ICU acceptance; reason required"},
+      {"from":"admitted","to":"active","guard":"handover accepted and care responsibility recorded"},
+      {"from":"admitted","to":"cancelled","guard":"only if no ICU care was accepted; correction reason and audit"},
+      {"from":"active","to":"discharge_pending","guard":"authorized clinician begins discharge/transfer"},
+      {"from":"discharge_pending","to":"active","guard":"uncompleted discharge cancelled with reason and version check"},
+      {"from":"discharge_pending","to":"discharged","guard":"summary/destination complete; bed released; hospital admission closes only if leaving hospital"},
+      {"from":"active or discharge_pending","to":"transferred","guard":"transfer out accepted and linked to shared transfer/handover"},
+      {"from":"active or discharge_pending","to":"deceased","guard":"death workflow verified and required summary recorded"}
+    ],
+    "terminalMutationPolicy": "No reopening or silent edits; a later readmission is a new ICU stay; corrections append linked records and audit events.",
+    "clinicalApprovalRequired": ["status vocabulary", "admitted vs active boundary", "observation meaning", "cancel boundary", "transferred meaning", "destination semantics"]
+  },
+  "admissionPolicyProposal": {
+    "patientAndEncounterRequired": true,
+    "patientMustMatchEncounter": true,
+    "generalAdmission": "An inpatient ICU stay references the shared admission and it must exist before active care. If absent, an approved workflow may invoke shared admissions service atomically; do not create a parallel ICU admission.",
+    "plannedStayMayLackAdmission": true,
+    "sequentialStaysPerEncounterOrAdmission": "Allowed; each ICU readmission is a new stay.",
+    "simultaneousActiveStaysPerPatient": "At most one, unless explicitly approved otherwise.",
+    "sameFacilityUnitMove": "Keep one continuous ICU stay; close source and create destination bed assignment.",
+    "facilityTransfer": "End source stay and link receiving workflow through one shared patient transfer."
+  },
+  "bedModel": {
+    "canonicalPhysicalLink": "icu_beds.bed_id",
+    "occupancyAuthority": "icu_bed_assignments",
+    "proposedStatusesApprovalRequired": {
+      "available":"Ready with no active assignment",
+      "reserved":"Held for pending placement; not occupied",
+      "occupied":"Derived from one active assignment; not independently editable",
+      "cleaning":"Unavailable pending cleaning",
+      "maintenance":"Unavailable for maintenance",
+      "blocked":"Unavailable by operational hold",
+      "inactive":"Decommissioned/unavailable"
+    },
+    "databaseInvariantsRequired": ["No overlapping active assignments to one ICU bed", "One current ICU bed per stay", "Unavailable beds cannot be assigned"]
+  },
+  "clinicalRecordRules": {
+    "monitoring": "icu_monitoring_records is authoritative for ICU bedside monitor snapshots; observations remains the general coded observation source. Do not duplicate a vital event.",
+    "assessments": "icu_assessments is medical/critical care; nursing_assessments remains nursing-owned.",
+    "assessmentFinalization": "Draft edits only before finalization; finalized record immutable; amendment is linked, reasoned, attributed, and append-only. Persisted draft status is optional if drafts can remain client-side.",
+    "fluid": "icu_fluid_records owns ICU intake/output; nursing_fluid_entries owns non-ICU nursing fluid workflow; no mirrored event.",
+    "fluidCorrections": "Append linked correction/reversal with reason and actor; calculate balance from retained entries.",
+    "ventilators": "One active assignment per device; assignment belongs to stay/patient; timestamped settings and events are append-only; correction is linked and attributed; asset master remains hms.assets.",
+    "authorship": "Authenticated principal -> app_users -> staff. Never trust client-supplied actor IDs.",
+    "assignment": "AUTHORED BY is separate from ASSIGNED TO; assignees are validated same-tenant staff."
+  },
+  "transferDischargeRules": [
+    {"flow":"Emergency to ICU","rule":"Reuse patient, encounter and Emergency episode; accept handover; ensure shared admission per policy; create one ICU stay and placement."},
+    {"flow":"Ward to ICU","rule":"Reuse existing admission/encounter and one shared patient transfer/handover; create/activate ICU stay atomically."},
+    {"flow":"ICU to ward","rule":"Link shared transfer/handover; close ICU placement/stay; keep hospital admission open unless leaving hospital."},
+    {"flow":"ICU to theatre","rule":"Temporary transfer keeps stay active; link theatre/procedure and handover; bed hold/release requires approval; traveling device remains assigned."},
+    {"flow":"ICU to ICU same facility","rule":"Same stay; close source and create destination ICU bed assignment."},
+    {"flow":"ICU to another facility","rule":"End source stay; use one shared patient transfer; receiving encounter/admission policy applies."},
+    {"flow":"ICU discharge","rule":"Finalize ICU summary and close stay/bed in one transaction; shared hospital admission closes only if patient leaves hospital."},
+    {"flow":"Death in ICU","rule":"Use existing death/admission policy; transition ICU stay to deceased; close bed and consistently release equipment; no deletion."}
+  ],
+  "auditHistory": {
+    "writer": "src/modules/audit/audit.writer.ts",
+    "sameTransactionAsMutation": true,
+    "auditedOperations": ["stay lifecycle", "admission link", "unit/bed and team assignment", "monitoring", "assessment finalize/amend", "fluid correction", "round/event/escalation", "handover", "ventilator assignment/settings/events", "transfer", "discharge/death", "correction/void"],
+    "recordPolicy": "Finalized clinical records are immutable. Corrections retain the original and append a linked, reasoned, actor-attributed correction.",
+    "revisionSchema": "Required only for record types that permit correction and cannot express a reviewable correction chain using existing fields; select minimal self-reference or revision structure after reviewing existing audit payloads. Audit-only history is insufficient if clinicians cannot follow the corrected record chain."
+  },
+  "tenantIntegrity": {
+    "rls": "Remains disabled; no RLS changes proposed.",
+    "databaseSafeguards": ["Composite tenant/relationship keys for stay, patient, encounter, admission, facility, unit, bed and child rows", "Child patient must equal stay patient", "Unit/bed/facility must be compatible", "Staff actor and assignee must be same-tenant and active", "Ventilator/asset/bed/stay facility compatibility", "Active occupancy/device assignment uniqueness"],
+    "apiSafeguards": ["Scope every repository query by authenticated organization/facility", "Resolve parent stay before child query/write", "Bind child read/write by both child ID and path stay ID", "Reject or 404 nested parent mismatch", "Derive authorship from authenticated identity; validate client-selected assignee separately"],
+    "compositeKeyDdl": "Must be derived and reviewed against actual parent uniqueness/data; no SQL in this report."
+  },
+  "concurrency": {
+    "transactions": ["Stay creation/acceptance plus any required shared admission, bed assignment and audit", "Bed transfer locking source/destination in stable order", "Stay transition/discharge/death with summary and assignment release", "Ventilator assign/release with device lock", "Care-team interval change", "Clinical append plus audit"],
+    "versioning": "Use monotonic version or reliable compare-and-swap token on mutable stay/placement state; updated_at alone is not sufficient. Require expected version for state changes.",
+    "staleRequest": "409 Conflict"
+  },
+  "idempotency": {
+    "requiredOperations": ["stay create/accept", "bed assignment/transfer", "discharge/death", "ventilator assign/release", "cross-domain admission/transfer orchestration"],
+    "keyScope": ["organization", "authenticated user", "operation", "client key"],
+    "persistence": "Store request hash and outcome atomically with clinical mutation; same key/same request replays result; same key/different request conflicts.",
+    "appendEndpointPolicy": "Monitoring, assessment, fluid and setting writes should accept keys or stable event IDs when client retries are possible.",
+    "currentSupport": "No ICU idempotency path found in readiness audit; check for a shared HMS store before adding minimal storage."
+  },
+  "permissions": {
+    "compatibilityRecommendation": "Keep existing namespaces; reuse shared-domain permission checks for shared operations.",
+    "existingGroups": {
+      "icu_admissions.*":"Census/stay intake and lifecycle actions",
+      "icu_beds.*":"Unit/bed configuration and placement",
+      "icu_monitoring.*":"Monitoring reads, writes and corrections",
+      "icu_care.*":"Assessments, rounds, events, handovers, fluids, ventilator workflow and summaries"
+    },
+    "possibleExpansion": "Security-owner decision only if existing groups cannot enforce least privilege; candidates icu_discharge.*, icu_ventilator.*, icu_history.*.",
+    "permissionsGranted": false,
+    "remoteRoleGrantsVerified": false
+  },
+  "apiProposal": {
+    "stayCentered": true,
+    "routes": [
+      "GET /api/v1/icu/units",
+      "GET,POST /api/v1/icu/stays",
+      "GET,PATCH /api/v1/icu/stays/[stayId]",
+      "POST /api/v1/icu/stays/[stayId]/accept",
+      "POST /api/v1/icu/stays/[stayId]/bed",
+      "GET,POST /api/v1/icu/stays/[stayId]/monitoring",
+      "GET,POST /api/v1/icu/stays/[stayId]/assessments",
+      "GET,POST /api/v1/icu/stays/[stayId]/fluids",
+      "GET,POST /api/v1/icu/stays/[stayId]/rounds",
+      "GET,POST /api/v1/icu/stays/[stayId]/events",
+      "GET,POST /api/v1/icu/stays/[stayId]/handovers",
+      "GET,POST /api/v1/icu/stays/[stayId]/ventilator-assignments",
+      "POST /api/v1/icu/stays/[stayId]/transfer",
+      "POST /api/v1/icu/stays/[stayId]/discharge"
+    ],
+    "contract": ["Bounded deterministic pagination", "Parent ID always enforced", "Server-derived actors", "Idempotency keys for consequential creates/transitions", "Expected version for mutable transitions", "Use shared service for admissions/transfers/medication/labs/imaging/procedures/billing"],
+    "errorMapping": {"401":"unauthenticated","403":"permission denied","404":"out of scope or parent mismatch","409":"stale version, duplicate key conflict, or occupied resource","422":"invalid lifecycle/clinical validation","400":"malformed request"}
+  },
+  "uiProposal": {
+    "features": ["organization/facility-scoped census", "unit selector and bed board", "active patient/stay summary", "care-team assignments", "monitoring trends and due status", "assessments and rounds", "intake/output", "medication administrations", "lab/radiology/procedure results", "ventilator/device state", "events/escalation acknowledgement", "handovers", "transfer and discharge"],
+    "sourceAndTimeVisible": true,
+    "navigationChanged": false
+  },
+  "databaseChanges": [
+    {"classification":"REQUIRED","change":"Composite tenant and relationship constraints for patient/encounter/admission/stay/facility/unit/bed/child/staff/ventilator/assets.","reason":"Current single-ID foreign keys do not enforce tenant or patient consistency while RLS is disabled."},
+    {"classification":"REQUIRED","change":"DB-enforced unique active ICU bed occupancy, one current bed per stay, and one active ventilator assignment per device.","reason":"Prevent concurrent double assignment."},
+    {"classification":"REQUIRED","change":"Monotonic version or durable compare-and-swap token for mutable ICU stay/placement state.","reason":"Prevent stale writes; updated_at is not a concurrency contract."},
+    {"classification":"REQUIRED","change":"Persistent idempotency outcomes for stay, placement/transfer, discharge/death and device operations if shared infrastructure is absent.","reason":"Safe retry behavior for consequential clinical mutations."},
+    {"classification":"REQUIRED","change":"Stay-specific time-bounded care-team assignment history unless existing shared model provides equivalent history.","reason":"Current attending/admitting columns do not represent bedside/other staff intervals."},
+    {"classification":"REQUIRED","change":"Linked correction/revision mechanism for finalized record types that allow correction and cannot use existing fields.","reason":"Clinicians need a reviewable correction chain while original records remain retained."},
+    {"classification":"REQUIRED_AFTER_CLINICAL_APPROVAL","change":"Checks for approved lifecycle states, required timestamps/fields, bed statuses, and controlled record types.","reason":"Current status/type fields are unconstrained; permissible values require clinical approval."},
+    {"classification":"OPTIONAL","change":"Persisted assessment draft/finalized status.","reason":"Only if server-side drafts must persist."},
+    {"classification":"OPTIONAL","change":"Monitoring schedules, missed-reading alerts, threshold/acknowledgement records.","reason":"Only after cadence, threshold and response policy is approved."},
+    {"classification":"OPTIONAL","change":"Structured lines/tubes/drains/oxygen support or richer qualification snapshots.","reason":"Only for approved needs not met by shared device, asset, monitoring, nursing or procedure domains."},
+    {"classification":"OPTIONAL","change":"Copy organization_id onto ICU child relations.","reason":"Only if needed for indexed scoping; avoid denormalization when composite facility/stay keys suffice."},
+    {"classification":"NOT_REQUIRED","change":"New ICU-specific patient, encounter, admission, medication, lab, imaging, procedure, transfer or billing tables.","reason":"Existing shared HMS domains are authoritative."},
+    {"classification":"NOT_REQUIRED","change":"A second physical ICU bed/assignment model or duplicate observation/fluid records.","reason":"Dedicated ICU overlays and assignment tables already exist; shared records remain single-source."},
+    {"classification":"OUT_OF_SCOPE","change":"RLS, grants, navigation, Emergency/Triage, baseline/fingerprint/runner changes.","reason":"Explicit task prohibitions."}
+  ],
+  "decisions": {
+    "supportedByArchitecture": ["Use existing dedicated ICU tables", "Keep shared HMS domains authoritative", "Use icu_beds.bed_id for physical bed link", "Use shared audit writer and auth-derived actor", "Keep RLS/navigation/Emergency-Triage unchanged in this work"],
+    "projectOwnerApproval": ["Legacy wrapper cutover and historical metadata mapping", "Composite constraint strategy and compatibility", "Shared versus minimal ICU idempotency and staff assignment storage", "Permission group sufficiency or least-privilege expansion", "Current-route compatibility/deprecation window"],
+    "clinicalApproval": ["Lifecycle vocabulary and transitions", "General admission/ED-to-ICU/readmission/unit transfer policy", "Bed and theatre hold/release behavior", "Monitoring cadence/alerts/observation projection", "Assessment/finalization/correction rules", "Fluid categories and units", "Ventilator/device carry/correction rules", "Care-team roles", "Transfer/discharge/death/handover requirements"]
+  },
+  "implementationOrder": [
+    "Project-owner and clinical approval of architecture and workflow rules",
+    "Approved read-only inventory and mapping of historical generic ICU-tagged records",
+    "Review minimal additive schema/backfill/cutover plan",
+    "Implement transactional stay-centered backend with auth-derived authorship and audit",
+    "Add approved migrations and verify in a disposable environment",
+    "Add repository/service/API/tenant/permission/concurrency/history/idempotency tests",
+    "Build ICU workspace; navigation review remains separate",
+    "Stage and deploy under a separately approved release process"
+  ],
+  "finalStatus": "SPECIFICATION_READY",
+  "implementationGate": "Implementation remains gated on project-owner/security and clinical approvals; specification readiness is not approval to implement."
+}

@@ -1,0 +1,46 @@
+{
+  "status": "PASS WITH LIMITATION",
+  "scope": "Patients directory and profile UI presentation only",
+  "changes": [
+    "Updated the Patients directory heading, organization scope marker, exact server-provided patient total, search workspace, and record table styling.",
+    "Added a responsive phone card list with patient identity, MRN, sex, date of birth and estimate marker, status, registered date, and record link.",
+    "Styled the patient profile header and panels to match the directory."
+  ],
+  "preserved": [
+    "Existing authenticated API calls and organization context",
+    "patients.read, patients.create, and patients.update permission checks",
+    "Search, pagination, create, edit, detail, related contacts and addresses, and patient profile navigation",
+    "Patient-scoped profile sections and their existing permission behavior",
+    "Server-controlled MRN, status, and organization behavior"
+  ],
+  "verification": {
+    "typescript": { "status": "PASS", "command": "npx tsc --noEmit", "details": "Completed with exit code 0." },
+    "lint": { "status": "PASS WITH LIMITATION", "command": "npm run lint", "details": "Completed with exit code 0; 51 warnings in files outside this UI change; no lint errors." },
+    "build": { "status": "PASS", "command": "npm run build", "details": "Next.js 16.3.5 production build completed and included the Patients list and profile routes." },
+    "focused_tests": { "status": "PASS", "command": "node --test tests/patients-dashboard-ui.test.mjs tests/hospital-shell.test.mjs", "passed": 6, "failed": 0 },
+    "page_http_smoke": { "status": "PASS", "details": "GET /patients and GET /patients/{UUID-shaped non-existent ID} returned HTTP 200." },
+    "unauthenticated_api": { "status": "PASS", "details": "GET /api/v1/patients returned HTTP 401." },
+    "responsive_source_checks": { "status": "PASS", "details": "Structural test confirms fitted desktop table and phone card list breakpoints." },
+    "visual_browser_review": { "status": "NOT VERIFIED", "details": "No browser automation package or safe authenticated browser session was available." },
+    "authenticated_workflows": { "status": "NOT VERIFIED", "details": "No safe existing authenticated session was available; no test account or patient record was created." }
+  },
+  "data_safety": {
+    "database_used": false,
+    "patient_records_created_or_modified": false,
+    "environment_changed": false,
+    "navigation_changed": false,
+    "api_or_permission_logic_changed": false
+  },
+  "files_changed": [
+    "src/components/modules/patient-management.tsx",
+    "src/components/modules/patient-profile.tsx",
+    "src/app/module-route.css",
+    "tests/patients-dashboard-ui.test.mjs",
+    "tests/reports/patients-ui-redesign-final-result.md",
+    "tests/reports/patients-ui-redesign-final-result.json"
+  ],
+  "limitations": [
+    "Authenticated patient workflows were not exercised.",
+    "Visual browser review across device sizes was not performed."
+  ]
+}

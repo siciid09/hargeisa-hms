@@ -1,0 +1,122 @@
+# Phase 6 Authenticated Security Verification
+
+- Result: **PARTIAL**
+- Generated: 2026-09-27T00:26:35.249Z
+- Supabase project: `kncrcyvzyqyzgcsdaoeh` (disposable)
+- Database: `postgres` as `postgres` via the disposable pooler
+- PostgreSQL RLS: **0/43 tables enabled; 0 policies**
+- Application checks: **PASS**
+- Production accessed: **no**
+- Synthetic Auth identities created: 7
+- Fixture role mappings updated: 6
+- Dedicated workflow permission grants before/after: 0/0
+- Role coverage: The fixture has no Organization A lab technician or verifier assignment; lab_technician, lab_verifier, and unauthorized role checks ran in Organization B.
+
+## Security finding
+
+- **HIGH — PostgreSQL RLS:** No hms table has row-level security enabled and there are no hms policies; the HTTP checks establish application-layer JWT/RBAC and tenant filtering only.
+
+## Checks
+
+- PASS — disposable Auth email autoconfirm enabled
+- PASS — Auth login admin_a ({"status":200,"code":null})
+- PASS — JWT database context admin_a ({"status":200,"code":null})
+- PASS — Auth current user admin_a ({"status":200,"code":null})
+- PASS — Auth login doctor_a ({"status":200,"code":null})
+- PASS — JWT database context doctor_a ({"status":200,"code":null})
+- PASS — Auth current user doctor_a ({"status":200,"code":null})
+- PASS — Auth login nurse_a ({"status":200,"code":null})
+- PASS — JWT database context nurse_a ({"status":200,"code":null})
+- PASS — Auth current user nurse_a ({"status":200,"code":null})
+- PASS — Auth login lab_b ({"status":200,"code":null})
+- PASS — JWT database context lab_b ({"status":200,"code":null})
+- PASS — Auth current user lab_b ({"status":200,"code":null})
+- PASS — Auth login verifier_b ({"status":200,"code":null})
+- PASS — JWT database context verifier_b ({"status":200,"code":null})
+- PASS — Auth current user verifier_b ({"status":200,"code":null})
+- PASS — Auth login unauthorized_b ({"status":200,"code":null})
+- PASS — JWT database context unauthorized_b ({"status":200,"code":null})
+- PASS — Auth current user unauthorized_b ({"status":200,"code":null})
+- PASS — JWT identity and database-resolved tenant/role override hostile metadata
+- PASS — missing bearer token rejected ({"status":401,"code":""})
+- PASS — ES256 signature tampering rejected ({"status":401,"code":""})
+- PASS — unsigned JWT rejected ({"status":401,"code":""})
+- PASS — organization header cannot switch tenant ({"status":401,"code":""})
+- PASS — Auth login for user with no HMS role ({"status":200,"code":null})
+- PASS — user without organization membership rejected by HMS ({"status":401,"code":""})
+- PASS — RBAC admin_a catalog list ({"status":200,"code":null})
+- PASS — RBAC admin_a orders list ({"status":200,"code":null})
+- PASS — RBAC admin_a specimens list ({"status":200,"code":null})
+- PASS — RBAC admin_a results list ({"status":200,"code":null})
+- PASS — RBAC admin_a result items list ({"status":403,"code":""})
+- PASS — RBAC doctor_a catalog list ({"status":403,"code":""})
+- PASS — RBAC doctor_a orders list ({"status":403,"code":""})
+- PASS — RBAC doctor_a specimens list ({"status":403,"code":""})
+- PASS — RBAC doctor_a results list ({"status":403,"code":""})
+- PASS — RBAC doctor_a result items list ({"status":403,"code":""})
+- PASS — RBAC nurse_a catalog list ({"status":403,"code":""})
+- PASS — RBAC nurse_a orders list ({"status":403,"code":""})
+- PASS — RBAC nurse_a specimens list ({"status":403,"code":""})
+- PASS — RBAC nurse_a results list ({"status":403,"code":""})
+- PASS — RBAC nurse_a result items list ({"status":403,"code":""})
+- PASS — RBAC lab_b catalog list ({"status":200,"code":null})
+- PASS — RBAC lab_b orders list ({"status":200,"code":null})
+- PASS — RBAC lab_b specimens list ({"status":200,"code":null})
+- PASS — RBAC lab_b results list ({"status":200,"code":null})
+- PASS — RBAC lab_b result items list ({"status":403,"code":""})
+- PASS — RBAC verifier_b catalog list ({"status":200,"code":null})
+- PASS — RBAC verifier_b orders list ({"status":200,"code":null})
+- PASS — RBAC verifier_b specimens list ({"status":200,"code":null})
+- PASS — RBAC verifier_b results list ({"status":200,"code":null})
+- PASS — RBAC verifier_b result items list ({"status":403,"code":""})
+- PASS — RBAC unauthorized_b catalog list ({"status":403,"code":""})
+- PASS — RBAC unauthorized_b orders list ({"status":403,"code":""})
+- PASS — RBAC unauthorized_b specimens list ({"status":403,"code":""})
+- PASS — RBAC unauthorized_b results list ({"status":403,"code":""})
+- PASS — RBAC unauthorized_b result items list ({"status":403,"code":""})
+- PASS — A admin cannot read B catalog item ({"status":404,"code":"r"})
+- PASS — B lab role cannot read A catalog item ({"status":404,"code":"r"})
+- PASS — A admin cannot read B order ({"status":404,"code":"r"})
+- PASS — B lab role cannot read A order ({"status":404,"code":"r"})
+- PASS — A admin cannot read B specimen ({"status":404,"code":"r"})
+- PASS — B lab role cannot read A specimen ({"status":404,"code":"r"})
+- PASS — A admin cannot read B result ({"status":404,"code":"r"})
+- PASS — B verifier cannot read A result ({"status":404,"code":"r"})
+- PASS — A admin cannot update B catalog ({"status":404,"code":"r"})
+- PASS — A admin cannot update B order ({"status":404,"code":"r"})
+- PASS — A admin cannot update B specimen ({"status":404,"code":"r"})
+- PASS — A admin cannot update B result ({"status":404,"code":"r"})
+- PASS — doctor cannot create catalog test ({"status":403,"code":""})
+- PASS — denied catalog write made no row
+- PASS — authorized order create ignores spoofed tenant and actor fields ({"status":201,"code":null})
+- PASS — order tenant and audit actor come from verified auth context
+- PASS — order cannot attach a cross-organization catalog test ({"status":404,"code":"r"})
+- PASS — order cannot mismatch service request patient/encounter ({"status":404,"code":"r"})
+- PASS — B technician cannot attach a B test to an A order ({"status":404,"code":"r"})
+- PASS — authorized catalog create ignores spoofed organization and actor ({"status":201,"code":null})
+- PASS — authorized catalog update ({"status":200,"code":null})
+- PASS — authorized catalog deactivate ({"status":200,"code":null})
+- PASS — catalog create/update/deactivate audit is correctly attributed
+- PASS — authorized specimen creation scoped by authenticated organization ({"status":201,"code":null})
+- PASS — specimen cannot pair A patient with B order ({"status":404,"code":"r"})
+- PASS — result rejects performing staff from another organization ({"status":404,"code":"r"})
+- PASS — authorized result create validates tenant relationships ({"status":201,"code":null})
+- PASS — result cannot join an A patient to a B order ({"status":404,"code":"r"})
+- PASS — preliminary result action allowed by existing update permission ({"status":200,"code":null})
+- PASS — critical designation allowed by existing update permission ({"status":200,"code":null})
+- PASS — lab order submit is denied without dedicated grant ({"status":403,"code":""})
+- PASS — specimen process is denied without dedicated grant ({"status":403,"code":""})
+- PASS — specimen reject is denied without dedicated grant ({"status":403,"code":""})
+- PASS — result verify is denied without dedicated grant ({"status":403,"code":""})
+- PASS — result correction is denied without dedicated grant ({"status":403,"code":""})
+- PASS — critical notification is denied without dedicated grant ({"status":403,"code":""})
+- PASS — lab result item creation permission reflects fixture grants ({"status":403,"code":""})
+- PASS — final result mutation guarded by workflow state ({"status":409,"code":""})
+- PASS — refresh token rotation ({"status":200,"code":null})
+- PASS — refreshed JWT context remains valid ({"status":200,"code":null})
+- PASS — logout revokes Supabase session ({"status":200,"code":null})
+- PASS — logged-out refresh token rejected ({"status":400,"code":"refresh_token_not_found"})
+- PASS — workflow permission grants unchanged
+- PASS — no laboratory role-permission rows were added or removed
+
+Synthetic Auth users and synthetic HTTP test data remain in the disposable project. Passwords, access tokens, refresh tokens, and anon keys are not included in this report.

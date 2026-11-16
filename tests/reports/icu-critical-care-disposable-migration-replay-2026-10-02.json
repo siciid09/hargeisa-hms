@@ -1,0 +1,96 @@
+{
+  "title": "ICU / Critical Care Disposable Migration Replay",
+  "date": "2026-10-02",
+  "finalStatus": "REQUIRES_DDL_REVIEW",
+  "statusScope": "stopped before migration creation or execution; review required before disposable replay",
+  "remoteSafety": {
+    "supabaseConnected": false,
+    "databaseWrites": 0,
+    "migrationsExecuted": 0,
+    "permissionChanges": 0,
+    "sourceChanges": 0,
+    "navigationChanges": 0,
+    "emergencyTriageChanges": 0
+  },
+  "localSafety": {
+    "target": "127.0.0.1:5433/hms_baseline_replay",
+    "user": "postgres",
+    "postgresVersion": "17.11",
+    "readOnlyTransactionVerified": true,
+    "rollbackCompleted": true,
+    "databaseWrites": 0,
+    "migrationsExecuted": 0,
+    "migrationFilesCreatedOrModified": 0,
+    "testsRun": 0,
+    "syntheticRowsCreated": 0,
+    "disposableReplaysRun": 0
+  },
+  "targetState": {
+    "hmsOrdinaryTables": 202,
+    "hmsViews": 1,
+    "icuRelations": 15,
+    "migrationLedgerPresent": false,
+    "currentApplicationSchemaFingerprint": "d45d52a6bca845d3d763c01d86f5c9c49d1e3bdd84d474f8bbe9a3a6053faa42",
+    "pinnedBaselineFingerprint": "d8381c8f9f615e466bc91f2cae5ebfb99bab3dbab3f2027fee7451d9d665dd92",
+    "matchesPinnedBaseline": false,
+    "interpretation": "Current local schema is post Emergency/Triage workflow; pinned baseline is pre-workflow. Reproducing pinned baseline while respecting the no Emergency/Triage change boundary is unresolved."
+  },
+  "migrationRunner": {
+    "modified": false,
+    "targetGuardBypassed": false,
+    "localTestDatabasePrefixRequired": "hms_migration_runner_test_",
+    "providedDatabaseAcceptedByLocalTestResolver": false,
+    "developmentTargetWouldUseGuardedConfiguredProject": true,
+    "statusOrApplyCommandRun": false
+  },
+  "architectureReview": {
+    "source": "tests/reports/icu-critical-care-architecture-decision-record-2026-10-02.md",
+    "approvalState": "PROPOSED DECISIONS PENDING HUMAN APPROVAL",
+    "implementationAuthorizedBySourceRecord": false,
+    "relevantPendingDecisions": [
+      "Project/security B: tenant-integrity strategy and composite constraints",
+      "Project/security D: ICU-owned idempotency relation unless an approved shared facility is selected",
+      "Project/security E: ICU stay-specific staff assignment history unless an approved shared model is selected",
+      "Project/security F: ICU unit/physical-bed configuration ownership and wrapper boundary",
+      "Clinical I: single open assignment per bed and per stay",
+      "Clinical M: ventilator assignment/correction behavior",
+      "Clinical N: care-team roles, eligibility, assignment and interval rules"
+    ],
+    "ddlObjectInventoryReviewedButNotApproved": [
+      "7 composite parent unique keys",
+      "composite ICU foreign keys",
+      "joined-relationship constraint triggers or approved service enforcement",
+      "partial unique indexes for open ICU bed assignments and ventilator assignments",
+      "hms.icu_action_requests (conditional on approval)",
+      "hms.icu_stay_staff_assignments (conditional on approval)"
+    ]
+  },
+  "replay": {
+    "candidateMigrationFilename": "20261002_icu_critical_care_integrity.sql",
+    "candidateFilenameReserved": false,
+    "migrationCreated": false,
+    "checksum": null,
+    "replay1": "not run",
+    "replay2": "not run",
+    "schemaFingerprintsAfterMigration": [],
+    "ledgerChecksumVerified": false,
+    "syntheticConstraintTests": "not run",
+    "idempotencyTests": "not run",
+    "staffAssignmentTests": "not run",
+    "lockingMeasurement": "not run",
+    "rollbackTest": "not run",
+    "testDataRemaining": 0
+  },
+  "blockers": [
+    "Relevant project/security and clinical decisions remain pending in the authoritative architecture decision record.",
+    "The existing local target fingerprint does not match the pinned baseline and its migration ledger is absent.",
+    "The current migration runner does not accept hms_baseline_replay as its local-test target, and the configured development path is not a local target.",
+    "Resetting to the pinned pre-Emergency/Triage baseline and reaching the pre-ICU schema conflicts with the instruction not to modify Emergency/Triage unless a reviewed replay boundary is clarified."
+  ],
+  "requiredActionsBeforeRetry": [
+    "Record approvals for the affected project/security and clinical decisions.",
+    "Authorize a runner-compatible disposable target and resolve the pre-ICU baseline/replay boundary without modifying the runner.",
+    "Complete review of exact composite FK, joined-trigger, partial-index, and conditional support-table DDL.",
+    "Then create the migration and run two disposable replays plus synthetic, locking, and rollback validations."
+  ]
+}
