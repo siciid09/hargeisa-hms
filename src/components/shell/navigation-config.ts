@@ -137,6 +137,7 @@ export const hospitalNavigation: HospitalNavigationSection[] = [
   {
     label: 'PEOPLE',
     items: [
+      { label: 'Staff Directory', href: '/staff-directory', icon: 'users' },
       { label: 'Staff', href: '/staff', icon: 'badge', requiredPermissions: ['staff.read'] },
       { label: 'Users & Access', href: '/users-access', icon: 'shield', requiredPermissions: ['users.read'] },
     ],
