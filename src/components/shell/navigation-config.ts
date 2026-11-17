@@ -22,7 +22,8 @@ export const hospitalNavigation: HospitalNavigationSection[] = [
       { label: 'Discharge', href: '/discharges', icon: 'hospital', requiredPermissions: ['admissions.read'] },
       { label: 'Nursing', href: '/nursing', icon: 'hospital', requiredPermissions: ['nursing_workspace.read'] },
       { label: 'Patient Transfers', href: '/patient-transfers', icon: 'hospital', requiredAnyPermissions: ['patient_transfers.read', 'admissions.read'] },
-      { label: 'Emergency / Triage', href: '/emergency', icon: 'hospital', requiredAnyPermissions: ['emergency_events.read', 'triage_assessments.read'] },
+      // The workspace needs emergency_events.read; triage alone only shows an "access unavailable" panel.
+      { label: 'Emergency / Triage', href: '/emergency', icon: 'hospital', requiredPermissions: ['emergency_events.read'] },
       { label: 'Surgery', href: '/surgery', icon: 'hospital', requiredPermissions: ['surgery.read'] },
       { label: 'Maternity', href: '/maternity', icon: 'hospital', requiredPermissions: ['maternity.read'] },
       { label: 'ICU / Critical Care', href: '/icu', icon: 'hospital', requiredAnyPermissions: ['icu_admissions.read', 'icu_beds.read', 'icu_monitoring.read', 'icu_care.read'] },
@@ -109,7 +110,8 @@ export const hospitalNavigation: HospitalNavigationSection[] = [
       },
       {
         label: 'Procurement', href: '/procurement', icon: 'building', requiredAnyPermissions: [
-          'purchase_orders.read', 'goods_receipts.read', 'stock_requisitions.read',
+          // Stock requisitions live on the Inventory page, not here.
+          'purchase_orders.read', 'goods_receipts.read',
         ],
       },
       { label: 'Suppliers', href: '/suppliers', icon: 'building', requiredPermissions: ['suppliers.read'] },
@@ -147,7 +149,8 @@ export const hospitalNavigation: HospitalNavigationSection[] = [
     items: [
       { label: 'Departments', href: '/departments', icon: 'building', requiredPermissions: ['departments.read'] },
       { label: 'Facilities', href: '/facilities', icon: 'map', requiredPermissions: ['facilities.read'] },
-      { label: 'Wards, Rooms & Beds', href: '/locations', icon: 'hospital', requiredPermissions: ['facilities.read'] },
+      // The hierarchy cannot be browsed past the facility without wards.read.
+      { label: 'Wards, Rooms & Beds', href: '/locations', icon: 'hospital', requiredPermissions: ['facilities.read', 'wards.read'] },
       { label: 'Organization', href: '/organization', icon: 'settings', requiredPermissions: ['organizations.read'] },
     ],
   },

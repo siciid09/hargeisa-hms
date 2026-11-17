@@ -82,3 +82,11 @@ test('notifications navigation requires the permission enforced by its API', () 
   const notifications = navigationItemForPath('/notifications');
   assert.deepEqual(notifications?.requiredPermissions, ['notifications.read']);
 });
+
+// Role walkthrough 2026-11-17: these pages were visible to roles that could not use them.
+test('menu only shows pages the role can actually use', () => {
+  assert.deepEqual(navigationItemForPath('/emergency')?.requiredPermissions, ['emergency_events.read'], 'triage-only roles saw "Emergency access is unavailable"');
+  assert.ok(!navigationItemForPath('/procurement')?.requiredAnyPermissions?.includes('stock_requisitions.read'), 'requisitions are on the Inventory page');
+  assert.ok(navigationItemForPath('/inventory')?.requiredAnyPermissions?.includes('stock_requisitions.read'));
+  assert.deepEqual(navigationItemForPath('/locations')?.requiredPermissions, ['facilities.read', 'wards.read'], 'facilities-only roles hit "Ward read access is required"');
+});
