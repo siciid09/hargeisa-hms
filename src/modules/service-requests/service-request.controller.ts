@@ -11,6 +11,7 @@ import {
 
 import * as service
   from './service-request.service';
+import { recordAuditEvent } from '@/modules/audit/audit.writer';
 
 const SERVICE_REQUEST_PERMISSIONS = {
   READ:
@@ -54,6 +55,8 @@ export async function createServiceRequestHandler(
         auth.organizationId,
         body
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'SERVICE_REQUEST_CREATED', entityType: 'service_requests', entityId: result.id, patientId: result.patientId, encounterId: result.encounterId ?? undefined, newValues: { status: result.status } });
 
     return successResponse(
       result,
@@ -148,12 +151,20 @@ export async function updateServiceRequestHandler(
     const body =
       await req.json();
 
+    const before =
+      await service.getServiceRequestService(
+        auth.organizationId,
+        serviceRequestId
+      );
+
     const result =
       await service.updateServiceRequestService(
         auth.organizationId,
         serviceRequestId,
         body
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'SERVICE_REQUEST_UPDATED', entityType: 'service_requests', entityId: result.id, patientId: result.patientId, encounterId: result.encounterId ?? undefined, oldValues: { status: before.status }, newValues: { status: result.status, changedFields: Object.keys(body ?? {}) } });
 
     return successResponse(
       result
@@ -185,6 +196,8 @@ export async function deleteServiceRequestHandler(
         auth.organizationId,
         serviceRequestId
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'SERVICE_REQUEST_DELETED', entityType: 'service_requests', entityId: result.id, patientId: result.patientId, encounterId: result.encounterId ?? undefined, oldValues: { status: result.status } });
 
     return successResponse(
       result

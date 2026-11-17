@@ -15,6 +15,7 @@ import {
 
 import * as service
   from './queue.service';
+import { recordAuditEvent } from '@/modules/audit/audit.writer';
 
 export async function createQueueHandler(
   req: NextRequest
@@ -52,6 +53,8 @@ export async function createQueueHandler(
         auth.organizationId,
         body
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'QUEUE_CREATED', entityType: 'queues', entityId: queue.id, newValues: { name: queue.name, facilityId: queue.facilityId, departmentId: queue.departmentId, active: queue.active } });
 
     return successResponse(
       queue,
@@ -160,6 +163,8 @@ export async function updateQueueHandler(
         queueId,
         body
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'QUEUE_UPDATED', entityType: 'queues', entityId: queue.id, newValues: { name: queue.name, active: queue.active, changedFields: Object.keys(body ?? {}) } });
 
     return successResponse(
       queue

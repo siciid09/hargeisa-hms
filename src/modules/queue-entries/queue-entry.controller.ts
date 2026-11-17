@@ -17,6 +17,7 @@ import {
 
 import * as service
   from './queue-entry.service';
+import { recordAuditEvent } from '@/modules/audit/audit.writer';
 
 export async function createQueueEntryHandler(
   req: NextRequest,
@@ -75,6 +76,8 @@ export async function createQueueEntryHandler(
           queueId,
         }
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'QUEUE_ENTRY_CREATED', entityType: 'queue_entries', entityId: queueEntry.id, patientId: queueEntry.patientId, encounterId: queueEntry.encounterId ?? undefined, newValues: { queueId: queueEntry.queueId, status: queueEntry.status, ticketNumber: queueEntry.ticketNumber } });
 
     return successResponse(
       queueEntry,
@@ -225,6 +228,8 @@ export async function updateQueueEntryHandler(
         queueEntryId,
         body
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'QUEUE_ENTRY_UPDATED', entityType: 'queue_entries', entityId: queueEntry.id, patientId: queueEntry.patientId, encounterId: queueEntry.encounterId ?? undefined, newValues: { status: queueEntry.status, changedFields: Object.keys(body ?? {}) } });
 
     return successResponse(
       queueEntry

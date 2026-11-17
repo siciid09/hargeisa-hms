@@ -24,6 +24,7 @@ import {
   CreateSpecimenDto,
   UpdateSpecimenDto,
 } from './specimen.types';
+import { recordAuditEvent } from '@/modules/audit/audit.writer';
 
 export async function createSpecimenHandler(
   req: NextRequest
@@ -43,6 +44,8 @@ export async function createSpecimenHandler(
         auth.organizationId,
         body
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'SPECIMEN_CREATED', entityType: 'specimens', entityId: result.id, patientId: result.patientId, encounterId: result.encounterId ?? undefined, newValues: { status: result.status, accessionNumber: result.accessionNumber, labOrderId: result.labOrderId } });
 
     return successResponse(
       result,
@@ -177,12 +180,20 @@ export async function updateSpecimenHandler(
     const body =
       (await req.json()) as UpdateSpecimenDto;
 
+    const before =
+      await getSpecimenService(
+        auth.organizationId,
+        specimenId
+      );
+
     const result =
       await updateSpecimenService(
         auth.organizationId,
         specimenId,
         body
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'SPECIMEN_UPDATED', entityType: 'specimens', entityId: result.id, patientId: result.patientId, encounterId: result.encounterId ?? undefined, oldValues: { status: before.status }, newValues: { status: result.status, changedFields: Object.keys(body ?? {}) } });
 
     return successResponse(
       result
