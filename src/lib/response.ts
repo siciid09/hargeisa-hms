@@ -109,8 +109,10 @@ export function errorResponse(
       },
     };
 
+    const retryAfter = error.statusCode === 429 ? (error.details as { retryAfterSeconds?: number } | undefined)?.retryAfterSeconds : undefined;
     return NextResponse.json(response, {
       status: error.statusCode,
+      ...(retryAfter ? { headers: { 'Retry-After': String(retryAfter) } } : {}),
     });
   }
 

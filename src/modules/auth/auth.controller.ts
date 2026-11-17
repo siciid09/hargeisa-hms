@@ -1,3 +1,4 @@
+import { guardLogin, guardRegister } from '@/lib/login-rate-limit';
 import { headers } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -173,9 +174,9 @@ export async function loginHandler(
     }
 
     const result =
-        await login(
+        await guardLogin(req, parsed.data.identifier, () => login(
       parsed.data
-    );
+    ));
 
     return successResponse(
       result,
@@ -224,6 +225,8 @@ export async function registerHandler(
         422
       );
     }
+
+    await guardRegister(req);
 
     const result =
         await register(

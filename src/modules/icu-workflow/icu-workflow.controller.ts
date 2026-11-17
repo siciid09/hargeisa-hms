@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import { requirePermission } from '@/lib/authorization';
+import { NotFoundError } from '@/lib/errors';
 import { PERMISSIONS } from '@/lib/permission-codes';
 import { errorResponse, successResponse } from '@/lib/response';
 import {
@@ -177,7 +178,7 @@ export async function ventilatorsHandler(req: NextRequest) {
 
 export async function ventilatorRecordsHandler(req: NextRequest, assignmentId: string, type: string) {
   try {
-    if (type !== 'settings' && type !== 'events') throw new Error('Unsupported ventilator record type.');
+    if (type !== 'settings' && type !== 'events') throw new NotFoundError('Unsupported ventilator record type.');
     const parsedType = type as 'settings' | 'events';
     const auth = await getAuthContext(req);
     const facilityId = await getVentilatorAssignmentFacilityId(scope(auth), assignmentId);
