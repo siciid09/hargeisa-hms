@@ -963,6 +963,8 @@ SURGERY_CASES: {
     UPDATE: 'incidents.update',
     ASSIGN: 'incidents.assign',
     CLOSE: 'incidents.close',
+    DEPARTMENT_REVIEW: 'incidents.department_review',
+    QUALITY_REVIEW: 'incidents.quality_review',
   },
 
   DOCUMENTS: {

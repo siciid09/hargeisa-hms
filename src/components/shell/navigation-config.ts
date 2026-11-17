@@ -152,6 +152,7 @@ export const hospitalNavigation: HospitalNavigationSection[] = [
     label: 'SYSTEM',
     items: [
       { label: 'Notifications', href: '/notifications', icon: 'bell', requiredPermissions: ['notifications.read'] },
+      { label: 'Incidents', href: '/incidents', icon: 'shield', requiredAnyPermissions: ['incidents.create', 'incidents.read'] },
       { label: 'Audit Logs', href: '/audit', icon: 'clock', requiredPermissions: ['audit.read'] },
       { label: 'Support', href: '/support', icon: 'shield' },
       { label: 'Roles & Permissions', href: '/roles', icon: 'shield', requiredPermissions: ['roles.read'] },
