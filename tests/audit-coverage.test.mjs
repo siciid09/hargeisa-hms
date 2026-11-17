@@ -90,7 +90,7 @@ test('queue and queue entry writes are audited', async () => {
   await queues.createQueueHandler(req({ facilityId: 'f1', name: 'TEST-Queue' }));
   await queues.updateQueueHandler(req({ active: false }), { queueId: 'q1' });
   await queueEntries.createQueueEntryHandler(req({ patientId: 'p1' }), { queueId: 'q1' });
-  await queueEntries.updateQueueEntryHandler(req({ status: 'called' }), { queueEntryId: 'r1' });
+  await queueEntries.updateQueueEntryHandler(req({ ticketNumber: 'T-2' }), { queueEntryId: 'r1' });
   assert.deepEqual(audits.map((a) => a.action), ['QUEUE_CREATED', 'QUEUE_UPDATED', 'QUEUE_ENTRY_CREATED', 'QUEUE_ENTRY_UPDATED']);
   assert.equal(audits[2].patientId, 'p1');
 });

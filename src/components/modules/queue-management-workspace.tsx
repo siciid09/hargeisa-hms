@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { QueueBoard } from '@/components/modules/queue-board';
 
 type Envelope<T> = {
   success: boolean;
@@ -432,7 +433,9 @@ export function QueueManagementWorkspace() {
                   <div><dt className="text-xs text-slate-500">Location reference</dt><dd className="mt-1 break-all text-slate-800">{queueDetails.locationId || 'Not assigned'}</dd></div>
                 </dl>
                 <div className="p-5">
-                  <h3 className="font-semibold text-slate-900">Queue entries</h3>
+                  <h3 className="font-semibold text-slate-900">Live queue</h3>
+                  <QueueBoard key={queueDetails.id} queueId={queueDetails.id} />
+                  <h3 className="mt-8 font-semibold text-slate-900">Entry history</h3>
                   {!canReadEntries ? <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This unfiltered entry list requires an organization-wide <code>queue_entries.read</code> grant. The API continues to enforce its own scope checks.</p>
                     : entriesLoading ? <p className="mt-3 text-sm text-slate-600" role="status">Loading queue entries…</p>
                       : entriesError ? <div className="mt-3" role="alert"><p className="text-sm text-red-800">{entriesError}</p><button type="button" className="mt-2 text-sm font-semibold text-blue-700" onClick={() => setReloadDetails((value) => value + 1)}>Retry</button></div>

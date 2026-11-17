@@ -19,6 +19,22 @@ import * as service
   from './queue-entry.service';
 import { recordAuditEvent } from '@/modules/audit/audit.writer';
 
+const QUEUE_LIFECYCLE_FIELDS = ['status', 'calledAt', 'serviceStartedAt', 'completedAt'] as const;
+
+/**
+ * Queue status and its timestamps change only through the audited queue actions
+ * (POST /api/v1/queues/{id}/actions/{join|call-next},
+ *  POST /api/v1/queue-entries/{id}/actions/{call|start|complete|no_show|cancel}).
+ */
+function rejectQueueLifecycleFields(body: unknown, allowWaitingStatus: boolean) {
+  if (!body || typeof body !== 'object') return;
+  for (const field of QUEUE_LIFECYCLE_FIELDS) {
+    if (!(field in body)) continue;
+    if (allowWaitingStatus && field === 'status' && (body as { status?: unknown }).status === 'waiting') continue;
+    throw new ValidationError('Queue status changes use the queue actions (join, call-next, call, start, complete, no_show, cancel).');
+  }
+}
+
 export async function createQueueEntryHandler(
   req: NextRequest,
   {
@@ -30,6 +46,7 @@ export async function createQueueEntryHandler(
   try {
     const body =
       await req.json();
+    rejectQueueLifecycleFields(body, true);
 
     const bodyQueueId =
       typeof body === 'object' &&
@@ -221,6 +238,7 @@ export async function updateQueueEntryHandler(
 
     const body =
       await req.json();
+    rejectQueueLifecycleFields(body, false);
 
     const queueEntry =
       await service.updateQueueEntryService(
