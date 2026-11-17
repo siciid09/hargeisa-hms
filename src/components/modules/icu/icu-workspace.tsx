@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { StaffPickerField } from '@/components/ui/record-pickers';
 import { Icon } from '@/components/ui/icon';
 import { acknowledgeIcuHandover, createIcuAssessment, createIcuClinicalEvent, createIcuDischargeSummary, createIcuFluidRecord, createIcuHandover, createIcuMonitoringRecord, createIcuRound, createIcuVentilatorEvent, createIcuVentilatorSetting, finalizeIcuAssessment, getIcuBeds, getIcuStay, getIcuStayAssessments, getIcuStayClinicalEvents, getIcuStayDischargeSummaries, getIcuStayFluidRecords, getIcuStayHandovers, getIcuStayMonitoringRecords, getIcuStayRounds, getIcuStayVentilatorAssignments, getIcuStays, getIcuUnits, getIcuVentilatorEvents, getIcuVentilatorSettings, getIcuVentilators, IcuApiError, updateIcuAssessmentDraft, updateIcuStay, type IcuAssessment, type IcuBed, type IcuClinicalEvent, type IcuDischargeSummary, type IcuFluidRecord, type IcuHandover, type IcuMonitoringRecord, type IcuRoundRecord, type IcuStay, type IcuStayAction, type IcuStayDetail, type IcuUnit, type IcuVentilator, type IcuVentilatorAssignment, type IcuVentilatorEvent, type IcuVentilatorSetting } from './icu-api';
 
@@ -956,7 +957,7 @@ function HandoversSection({ token, stayId, canRead, canCreate, canAcknowledge, o
     {formOpen && canCreate && <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><div className="mb-4"><h3 className="text-sm font-semibold text-slate-900">New handover</h3><p className="mt-1 text-xs text-slate-500">The authenticated staff member is recorded as sender by the server. Enter the recipient’s existing staff ID.</p></div>
       <form key={formVersion} onSubmit={(event) => void submitHandover(event)} className="grid gap-4"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <ClinicalTextInput label="Handover timestamp" name="handoverDatetime" type="datetime-local" maxLength={40} defaultValue={localDateTime(new Date().toISOString())} />
-        <ClinicalTextInput label="Recipient staff ID" name="toStaffId" maxLength={36} required />
+        <StaffPickerField token={token} label="Handing over to" name="toStaffId" />
         <ClinicalTextInput label="Shift" name="shift" maxLength={50} />
         <ClinicalTextArea label="Clinical summary" name="clinicalSummary" maxLength={10000} rows={3} />
         <ClinicalTextArea label="Current condition" name="currentCondition" maxLength={5000} rows={3} />

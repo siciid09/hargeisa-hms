@@ -29,13 +29,12 @@ export function LaboratoryResults({ token, permissions, initialStatus, initialCr
   const [critical, setCritical] = useState(initialCritical ?? '');
   const [patient, setPatient] = useState<PatientChoice | null>(null);
   const [orderId, setOrderId] = useState('');
-  const debouncedOrderId = useDebouncedValue(orderId.trim());
   const [selectedId, setSelectedId] = useState('');
   const [openCreate, setOpenCreate] = useState(false);
   const params = new URLSearchParams({ limit: String(LAB_PAGE_SIZE), offset: String((page - 1) * LAB_PAGE_SIZE) });
   if (patient?.id) params.set('patientId', patient.id);
-  const validOrderId = !debouncedOrderId || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(debouncedOrderId);
-  if (debouncedOrderId && validOrderId) params.set('labOrderId', debouncedOrderId);
+  if (patient?.id && orderId) params.set('labOrderId', orderId);
+  const patientOrders = useLabPage<Row>(token, patient?.id ? queryPath('/api/v1/lab-orders', new URLSearchParams({ patientId: patient.id, limit: '50', offset: '0' })) : '');
   if (status) params.set('resultStatus', status);
   if (critical) params.set('criticalResult', critical);
   const listing = useLabPage<Row>(token, queryPath('/api/v1/lab-results', params));
@@ -52,7 +51,7 @@ export function LaboratoryResults({ token, permissions, initialStatus, initialCr
     {permissions.has('lab_results.create') && !canCreate && <LabNotice kind="info">Result entry also requires patient and order read access to select the exact ordered test.</LabNotice>}
     <div className="lab-toolbar">
       <div className="lab-toolbar-picker"><PatientPicker token={token} value={patient} onChange={(value) => { setPatient(value); setPage(1); }} label="Patient filter" required={false}/></div>
-      <label className="lab-field"><span>Order ID</span><input value={orderId} onChange={(event) => { setOrderId(event.target.value); setPage(1); }} placeholder="Filter by order UUID"/>{!validOrderId && <small className="lab-error-text">Enter the full order UUID to apply this filter.</small>}</label>
+      {patient?.id && <label className="lab-field"><span>Order</span><select value={orderId} onChange={(event) => { setOrderId(event.target.value); setPage(1); }}><option value="">All orders for this patient</option>{patientOrders.items.map((o) => <option key={String(o.id)} value={String(o.id)}>{[o.orderedAt ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(String(o.orderedAt))) : 'Order', String(o.status ?? '').replaceAll('_', ' ')].join(' · ')}</option>)}</select></label>}
       <SelectField label="Result status" value={status} onChange={(value) => { setStatus(value); setPage(1); }} options={statusOptions.map((item) => ({ value: item, label: item || 'All statuses' }))}/>
       <SelectField label="Critical" value={critical} onChange={(value) => { setCritical(value); setPage(1); }} options={[{ value: '', label: 'All results' }, { value: 'true', label: 'Critical only' }, { value: 'false', label: 'Not critical' }]}/>
       <ActionButton onClick={refresh} disabled={listing.loading}>Refresh</ActionButton>

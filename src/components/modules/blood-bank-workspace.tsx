@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { BloodTraceLookup } from './blood-trace-lookup';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string }; meta?: { total?: number } };
@@ -226,17 +227,13 @@ export function BloodBankWorkspace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const [facilityRetry, setFacilityRetry] = useState(0);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [operation, setOperation] = useState<Operation | null>(null);
   const [operationKind, setOperationKind] = useState('');
   const [formBusy, setFormBusy] = useState(false);
   const [formError, setFormError] = useState('');
-  const [traceKind, setTraceKind] = useState<'patients' | 'donors'>('patients');
-  const [traceId, setTraceId] = useState('');
-  const [traceData, setTraceData] = useState<unknown>(null);
-  const [traceBusy, setTraceBusy] = useState(false);
-  const [traceError, setTraceError] = useState('');
   const [facilityError, setFacilityError] = useState('');
 
   useEffect(() => { sessionRef.current = { ...sessionRef.current, ...shell?.session, accessToken: token }; }, [shell?.session, token]);
@@ -281,7 +278,7 @@ export function BloodBankWorkspace() {
       setFacilityError(facilityList.length ? '' : 'No accessible facility was returned for this account.');
     }).catch((cause: unknown) => { if (active) setFacilityError(cause instanceof Error ? cause.message : 'Facility access could not be loaded.'); });
     return () => { active = false; };
-  }, [apiFetch, read, token]);
+  }, [apiFetch, read, token, facilityRetry]);
 
   const has = useCallback((permission?: string) => Boolean(permission && permissions.includes(permission)), [permissions]);
   const visibleSections = useMemo(() => sections.filter((item) => item.id === 'traceability' ? has('blood_traceability.read') || has('blood_transfusions.read') : has(item.permission)), [has]);
@@ -347,16 +344,6 @@ export function BloodBankWorkspace() {
     finally { setFormBusy(false); }
   }
 
-  async function loadTraceability(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (!traceId.trim() || !facilityId) return;
-    if (traceKind === 'donors' && !has('blood_traceability.read')) { setTraceError('Donor traceability permission is required.'); return; }
-    setTraceBusy(true); setTraceError(''); setTraceData(null);
-    try {
-      const payload = await read<unknown>(await apiFetch(`/api/v1/blood-workflow/traceability/${traceKind}/${encodeURIComponent(traceId.trim())}?facilityId=${encodeURIComponent(facilityId)}`), 'Traceability could not be loaded.');
-      setTraceData(payload);
-    } catch (cause) { setTraceError(cause instanceof Error ? cause.message : 'Traceability could not be loaded.'); }
-    finally { setTraceBusy(false); }
-  }
 
   function rowActions(item: Row) {
     const state = String(item.status ?? item.eligibilityStatus ?? item.qualificationState ?? item.investigationState ?? '');
@@ -402,7 +389,7 @@ export function BloodBankWorkspace() {
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-xs font-medium text-slate-600">Facility
           {facilities.length ? <select value={facilityId} onChange={(event) => { setFacilityId(event.target.value); setReload((count) => count + 1); }} className="min-w-48 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">{facilities.map((facility) => <option key={facility.id} value={facility.id}>{facility.name}{facility.code ? ` · ${facility.code}` : ''}</option>)}</select>
-            : <input value={facilityId} onChange={(event) => { setFacilityId(event.target.value.trim()); setFacilityError('Facility list unavailable. Enter a facility UUID authorized for your account.'); }} placeholder="Facility UUID" className="min-w-48 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900" />}
+            : <span role="alert" className="flex min-h-9 items-center gap-2 text-sm text-amber-900">Facilities could not be loaded.<button type="button" onClick={() => setFacilityRetry((count) => count + 1)} className="rounded border border-amber-300 px-2 py-1 text-xs font-semibold">Try again</button></span>}
         </label>
         <button type="button" onClick={() => setReload((count) => count + 1)} disabled={!facilityId || loading} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 disabled:opacity-50">Refresh</button>
       </div>
@@ -441,8 +428,7 @@ export function BloodBankWorkspace() {
 
     {section === 'traceability' && <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <div><h3 className="font-semibold text-slate-900">Restricted traceability lookup</h3><p className="mt-1 text-sm text-slate-600">Reverse patient history is available to transfusion readers. Donor-to-recipient tracing requires the separate traceability permission.</p></div>
-      <form onSubmit={loadTraceability} className="flex flex-col gap-2 sm:flex-row"><select value={traceKind} onChange={(event) => setTraceKind(event.target.value as 'patients' | 'donors')} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="patients">Patient history</option>{has('blood_traceability.read') && <option value="donors">Donor trace</option>}</select><input value={traceId} onChange={(event) => setTraceId(event.target.value)} placeholder="Patient or donor UUID" required className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"/><button disabled={traceBusy} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{traceBusy ? 'Searching…' : 'Search'}</button></form>
-      {traceError && <p role="alert" className="text-sm text-red-700">{traceError}</p>}{traceData !== null && <pre className="max-h-[520px] overflow-auto rounded-lg bg-slate-950 p-4 text-xs text-slate-100">{JSON.stringify(traceData, null, 2)}</pre>}
+      {facilityId ? <BloodTraceLookup token={token} facilityId={facilityId} canTraceDonors={has('blood_traceability.read')} /> : <p className="text-sm text-slate-600">Choose a facility first.</p>}
     </section>}
 
     {section !== 'overview' && section !== 'traceability' && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { AssetSearchField } from '@/components/ui/record-pickers';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
@@ -167,7 +168,7 @@ export function MedicalGasWorkspace() {
           {can('medical_gas.configure') && snapshot.systems.length > 0 && <form onSubmit={(event) => submit('components', event)} className="mb-4 grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
             <select name="systemId" required className={input}><option value="">System</option>{snapshot.systems.map((system) => <option key={id(system.id)} value={id(system.id)}>{val(system.systemName)}</option>)}</select>
             <select name="componentType" required className={input}><option value="">Component type</option>{['source','storage','manifold','distribution','zone','valve_control','terminal','outlet','alarm_point','other'].map((type) => <option key={type} value={type}>{type.replaceAll('_',' ')}</option>)}</select>
-            <input name="engineeringIdentifier" maxLength={160} placeholder="Engineering identifier (optional)" className={input} /><input name="assetId" placeholder="Linked shared asset UUID (optional)" className={input} />
+            <input name="engineeringIdentifier" maxLength={160} placeholder="Engineering identifier (optional)" className={input} /><AssetSearchField token={token} label="Linked shared asset" />
             <input name="locationLabel" maxLength={200} placeholder="Confirmed area/location" className={input} /><input name="documentationReference" maxLength={1000} placeholder="Drawing reference" className={input} /><button disabled={busy} className={primary}>Add component in commissioning</button>
           </form>}
           {snapshot.components.length ? <div className="space-y-2">{snapshot.components.map((component) => <article key={id(component.id)} className="rounded-lg border border-slate-200 p-3"><p className="font-medium text-slate-900">{val(snapshot.systems.find((system) => system.id === component.systemId)?.systemName)} · {val(component.componentType).replaceAll('_',' ')}</p><p className="mt-1 text-xs text-slate-600">{val(component.engineeringIdentifier)} · {val(component.locationLabel)} · asset {val(component.assetId)} · {val(component.operationalState).replaceAll('_',' ')}</p>{can('medical_gas.approve') && component.operationalState !== 'decommissioned' && <InlineAction title="Record component state action" busy={busy} onSubmit={(values) => mutate(`components/${id(component.id)}/actions/${values.action}`, { expectedVersion: Number(component.version), reason: values.reason, documentationReference: values.reference })} fields={[[`action`,'Action','select:activate,take-out-of-service,start-maintenance,isolate,decommission'],['reason','Reason'],['reference','Evidence reference (required for activate)']]} />}</article>)}</div> : <Empty>NOT CONFIGURED · No infrastructure components have been registered.</Empty>}
@@ -218,7 +219,7 @@ export function MedicalGasWorkspace() {
 
         <Panel title="Maintenance links" hint="Maintenance execution remains in the shared Asset Maintenance module." count={snapshot.maintenance.length}>
           {can('medical_gas.record') && snapshot.systems.length > 0 && <form onSubmit={(event) => submit('maintenance-requirements', event)} className="mb-4 grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
-            <select name="systemId" required className={input}><option value="">System</option>{snapshot.systems.map((system) => <option key={id(system.id)} value={id(system.id)}>{val(system.systemName)}</option>)}</select><input name="assetId" required placeholder="Linked shared asset UUID" className={input} />
+            <select name="systemId" required className={input}><option value="">System</option>{snapshot.systems.map((system) => <option key={id(system.id)} value={id(system.id)}>{val(system.systemName)}</option>)}</select><AssetSearchField token={token} label="Shared asset" required />
             <input name="maintenanceType" required maxLength={200} placeholder="Maintenance type" className={input} /><input name="details" required maxLength={4000} placeholder="Reported technical requirement" className={input} /><button disabled={busy} className={primary}>Report requirement</button>
           </form>}
           {snapshot.maintenance.length ? <Table headers={['System','Requirement','State','Shared work status','Asset']} rows={snapshot.maintenance.map((item) => [val(item.systemName),val(item.maintenanceType),val(item.requirementState),val(item.workStatus),val(item.assetId)])} /> : <Empty>No Medical Gas maintenance requirements are linked.</Empty>}
