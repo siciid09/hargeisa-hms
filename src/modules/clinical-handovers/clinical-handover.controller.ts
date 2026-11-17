@@ -12,7 +12,7 @@ import {
   errorResponse,
   successResponse,
 } from '@/lib/response';
-import { ForbiddenError } from '@/lib/errors';
+import { ForbiddenError, ValidationError } from '@/lib/errors';
 import { recordAuditEvent, resolveActorStaffId } from '@/modules/audit/audit.writer';
 
 import {
@@ -28,6 +28,18 @@ import {
   UpdateClinicalHandoverDto,
 } from './clinical-handover.types';
 
+/**
+ * Acknowledgement is recipient-only and audited
+ * (POST /api/v1/nursing/handovers/{id}/acknowledgement); it can't be set or cleared here.
+ */
+function rejectAcknowledgementField(body: unknown) {
+  if (body && typeof body === 'object' && 'acknowledgedAt' in body) {
+    throw new ValidationError(
+      'Handovers are acknowledged by their recipient through POST /api/v1/nursing/handovers/{id}/acknowledgement.'
+    );
+  }
+}
+
 export async function createClinicalHandoverHandler(
   req: NextRequest
 ) {
@@ -39,6 +51,7 @@ export async function createClinicalHandoverHandler(
 
     const body =
       (await req.json()) as CreateClinicalHandoverDto;
+    rejectAcknowledgementField(body);
     if (typeof body.handoverType === 'string' && body.handoverType.toLowerCase().startsWith('nursing')) {
       throw new ForbiddenError('Use the audited Nursing handover workflow for Nursing handovers.');
     }
@@ -171,7 +184,11 @@ export async function updateClinicalHandoverHandler(
 
     const body =
       (await req.json()) as UpdateClinicalHandoverDto;
+    rejectAcknowledgementField(body);
     const existing = await getClinicalHandoverService(auth.organizationId,clinicalHandoverId);
+    if (existing.acknowledgedAt && body.toStaffId !== undefined && body.toStaffId !== existing.toStaffId) {
+      throw new ValidationError('An acknowledged handover cannot be reassigned to another recipient.');
+    }
     if (existing.handoverType.toLowerCase().startsWith('nursing') || body.handoverType?.toLowerCase().startsWith('nursing')) {
       throw new ForbiddenError('Use the audited Nursing handover workflow to change a Nursing handover.');
     }
