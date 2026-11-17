@@ -259,7 +259,9 @@ export async function actOnIncident(auth: Auth, id: string, action: IncidentActi
       oldValues: { status: current.status }, newValues: { status: row.status, reviews: Object.keys(reviews) },
       reason: input.reason ?? undefined,
     });
-    return mapIncident(row, actor.appUserId);
+    // Re-read with display names (investigator, reporter, department) for the response.
+    const named = await client.query<Row>(`SELECT ${COLUMNS}, ${NAMES} ${FROM} WHERE i.id = $1 AND f.organization_id = $2`, [id, auth.organizationId]);
+    return mapIncident(named.rows[0] ?? row, actor.appUserId);
   });
 }
 
