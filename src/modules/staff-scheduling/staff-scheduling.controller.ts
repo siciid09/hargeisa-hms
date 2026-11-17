@@ -6,6 +6,10 @@ import { ValidationError } from '@/lib/errors';
 import * as scheduling from './staff-scheduling.service';
 
 type RouteContext = { params?: Promise<{ path?: string[] }> };
+// First path segments that are collections, not shift ids. The /attendance and /leave-requests
+// routes reach this controller as path ['attendance'] / ['leave-requests']; without this guard the
+// shift-by-id branch below caught them and answered 400 'shiftId must be a valid identifier'.
+const COLLECTION_SEGMENTS = new Set(['attendance', 'leave-requests', 'assignees', 'context']);
 const P = {
   scheduleRead: 'staff_scheduling.read', scheduleCreate: 'staff_scheduling.create', scheduleAssign: 'staff_scheduling.assign', scheduleUpdate: 'staff_scheduling.update', scheduleCancel: 'staff_scheduling.cancel',
   attendanceRead: 'attendance.read', attendanceClock: 'attendance.clock', correctionRequest: 'attendance.correction_request', correctionReview: 'attendance.correction_review',
@@ -60,7 +64,7 @@ export async function handleStaffSchedulingRequest(req: NextRequest, context?: R
       const facilityId=facility(req.nextUrl.searchParams.get('facilityId'));const departmentValue=req.nextUrl.searchParams.get('departmentId');const departmentId=departmentValue?requiredId(departmentValue,'departmentId'):null;const auth=await requireAnyPermission(req,[P.scheduleRead as PermissionCode,P.scheduleCreate as PermissionCode,P.scheduleAssign as PermissionCode,P.scheduleUpdate as PermissionCode,P.scheduleCancel as PermissionCode],{facilityId,departmentId});
       return successResponse(await scheduling.schedulingContext(auth,facilityId,departmentId));
     }
-    if (first && !second && method === 'GET') {
+    if (first && !second && method === 'GET' && !COLLECTION_SEGMENTS.has(first)) {
       const scope = await scheduling.findShiftScope(base.organizationId, first); const auth = await authorize(req, P.scheduleRead, scope.facility_id, scope.department_id);
       return successResponse(await scheduling.getShift(auth, first));
     }
