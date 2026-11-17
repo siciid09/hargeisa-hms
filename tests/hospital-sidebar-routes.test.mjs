@@ -38,6 +38,13 @@ test('embedded module entry pages preserve permission checks and disclose missin
       assert.match(workspace, /<h1[^>]*>Queue Management<\/h1>/);
       continue;
     }
+    if (entry.href === '/procedures') {
+      assert.match(page, /ProceduresWorkspace/);
+      const workspace = await readFile(new URL('../src/components/modules/procedures-workspace.tsx', import.meta.url), 'utf8');
+      assert.match(workspace, /<h1[^>]*>Procedures<\/h1>/);
+      assert.match(workspace, /permissions\.has\('procedures\.read'\)/);
+      continue;
+    }
     if (entry.href === '/care-plans') {
       assert.match(page, /CarePlansWorkspace/);
       const workspace = await readFile(new URL('../src/components/modules/care-plans-workspace.tsx', import.meta.url), 'utf8');

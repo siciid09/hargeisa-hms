@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { PROCEDURE_CREATE_STATUSES } from './procedure.workflow';
+
 const uuidSchema = z.uuid();
 
 const dateTimeSchema = z
@@ -68,8 +70,11 @@ export const createProcedureSchema = z
         .min(1)
         .max(255),
 
+    // New records start scheduled/in progress, or completed when recorded after the
+    // fact. Later changes go through the lifecycle actions.
     status:
-      statusSchema
+      z
+        .enum(PROCEDURE_CREATE_STATUSES)
         .default('completed'),
 
     performedStart:

@@ -389,6 +389,15 @@ export async function updateProcedureService(
   const data =
     validation.data;
 
+  if (
+    data.status !== undefined &&
+    data.status !== existing.status
+  ) {
+    throw new ValidationError(
+      'Use POST /api/v1/procedures/{id}/actions/{start|complete|cancel|mark_error} to change a procedure status.'
+    );
+  }
+
   const targetEncounterId =
     data.encounterId !== undefined
       ? data.encounterId
