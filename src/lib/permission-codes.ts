@@ -1089,6 +1089,10 @@ SURGERY_CASES: {
     CREATE: 'surgery.create',
     UPDATE: 'surgery.update',
     DELETE: 'surgery.delete',
+    SCHEDULE: 'surgery.schedule',
+    CHECKLIST: 'surgery.checklist',
+    RECOVERY: 'surgery.recovery',
+    CANCEL: 'surgery.cancel',
   },
 
   ANESTHESIA: {
