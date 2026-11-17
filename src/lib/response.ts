@@ -114,6 +114,14 @@ export function errorResponse(
     });
   }
 
+  const mapped = mapDatabaseClientError(error);
+  if (mapped) {
+    return NextResponse.json<ApiResponse<null>>(
+      { success: false, error: { message: mapped.message, code: mapped.code } },
+      { status: mapped.status }
+    );
+  }
+
   const response: ApiResponse<null> = {
     success: false,
     error: {
@@ -125,4 +133,30 @@ export function errorResponse(
   return NextResponse.json(response, {
     status: 500,
   });
+}
+
+/**
+ * PostgreSQL errors caused by the request itself (malformed values, broken references,
+ * duplicates, rule violations) are client errors, not server failures. Map the common
+ * SQLSTATEs to 4xx with generic messages; constraint/table names and SQL never leave
+ * the server (they stay in the server log above). Anything else remains a 500.
+ */
+const DATABASE_CLIENT_ERRORS: Record<string, { status: number; code: string; message: string }> = {
+  '22P02': { status: 400, code: 'ValidationError', message: 'A request value has an invalid format (for example, an identifier that is not a valid UUID).' },
+  '22007': { status: 400, code: 'ValidationError', message: 'A date or time value has an invalid format.' },
+  '22008': { status: 400, code: 'ValidationError', message: 'A date or time value is out of range.' },
+  '22003': { status: 400, code: 'ValidationError', message: 'A numeric value is out of range.' },
+  '22001': { status: 400, code: 'ValidationError', message: 'A text value is too long.' },
+  '23502': { status: 400, code: 'ValidationError', message: 'A required value is missing.' },
+  '23503': { status: 400, code: 'ValidationError', message: 'The request references a record that does not exist or cannot be changed because other records depend on it.' },
+  '23514': { status: 400, code: 'ValidationError', message: 'The request breaks a data rule for this record.' },
+  '23505': { status: 409, code: 'ConflictError', message: 'The request conflicts with an existing record.' },
+};
+
+export function mapDatabaseClientError(error: unknown): { status: number; code: string; message: string } | null {
+  if (typeof error !== 'object' || error === null) return null;
+  const sqlState = (error as { code?: unknown }).code;
+  // pg DatabaseError carries a 5-character SQLSTATE plus a severity; ignore other "code" fields.
+  if (typeof sqlState !== 'string' || !/^[0-9A-Z]{5}$/.test(sqlState) || !('severity' in error)) return null;
+  return DATABASE_CLIENT_ERRORS[sqlState] ?? null;
 }
