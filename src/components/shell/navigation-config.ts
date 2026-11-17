@@ -29,6 +29,7 @@ export const hospitalNavigation: HospitalNavigationSection[] = [
       { label: 'Medical Gas', href: '/medical-gas', icon: 'hospital', requiredPermissions: ['medical_gas.read'] },
       { label: 'Referrals', href: '/referrals', icon: 'hospital', requiredPermissions: ['patients.read'], requiredAnyPermissions: ['referrals.read'] },
       { label: 'Queue Management', href: '/queues', icon: 'hospital', requiredAnyPermissions: ['queues.read', 'queue_entries.read'] },
+      { label: 'Service Requests', href: '/service-requests', icon: 'hospital', requiredPermissions: ['service_requests.read'] },
       { label: 'Care Plans', href: '/care-plans', icon: 'hospital', requiredAnyPermissions: ['care_plans.read', 'care_plans.create'] },
       {
         label: 'Pharmacy', href: '/pharmacy', icon: 'medication', requiredAnyPermissions: [
