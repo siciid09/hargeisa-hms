@@ -303,7 +303,10 @@ export async function getSurgeryBoard(organizationId: string, raw: unknown) {
       AND ($3::text IS NULL OR ots.procedure_name ILIKE $3 OR ots.session_number ILIKE $3 OR p.medical_record_number ILIKE $3 OR concat_ws(' ', p.first_name, p.last_name) ILIKE $3)
     ORDER BY ots.scheduled_start_at NULLS LAST, ots.id
     LIMIT 200`, [organizationId, filters.date ?? null, search])).rows;
+  const theatres = (await query<{ id: string; name: string; facility_id: string }>(`SELECT l.id, l.name, l.facility_id FROM hms.locations l
+    JOIN hms.facilities f ON f.id = l.facility_id WHERE f.organization_id = $1 AND l.location_type = 'theatre' AND l.active ORDER BY l.name`, [organizationId])).rows;
   return {
+    theatres: theatres.map((t) => ({ id: t.id, name: t.name, facilityId: t.facility_id })),
     requests: requests.map((r) => ({ id: r.id, requestNumber: r.request_number, procedureName: r.service_name, urgency: r.priority, status: r.status,
       requestedAt: iso(r.requested_at), reason: r.reason, patientId: r.patient_id, patientName: r.patient_name, patientMrn: r.patient_mrn,
       facilityId: r.facility_id, requestedByName: r.requested_by_name, hasEncounter: Boolean(r.encounter_id) })),

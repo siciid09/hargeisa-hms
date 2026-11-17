@@ -17,7 +17,7 @@ type Session = { id: string; sessionNumber: string; status: string; procedureNam
   actualStartAt: string | null; actualEndAt: string | null; cancellationReason: string | null; patientId: string; patientName: string | null; patientMrn: string | null;
   theatreName: string | null; surgeonName: string | null; anaesthetistName: string | null; scrubNurseName: string | null; circulatingNurseName: string | null;
   hasSurgicalConsent: boolean; checklist: { signIn: string | null; timeOut: string | null; signOut: string | null }; availableActions: SessionAction[] };
-type Board = { requests: SurgeryRequest[]; sessions: Session[] };
+type Board = { theatres: Theatre[]; requests: SurgeryRequest[]; sessions: Session[] };
 type Patient = { id: string; medical_record_number: string; first_name: string; middle_name: string | null; last_name: string | null; preferred_name: string | null };
 type Encounter = { id: string; encounterNumber?: string; encounterType?: string; status?: string; facilityId?: string };
 type Staff = { id: string; displayName?: string | null; firstName?: string | null; lastName?: string | null; professionalTitle?: string | null };
@@ -126,7 +126,7 @@ export function SurgeryWorkspace() {
       </section>}
     </>}
     {requesting && <RequestDialog api={api} onClose={() => setRequesting(false)} onDone={(n) => done(`Surgery requested (${n}).`)} />}
-    {scheduling && <ScheduleDialog api={api} request={scheduling} onClose={() => setScheduling(null)} onDone={(n) => done(`Scheduled ${n}.`)} />}
+    {scheduling && <ScheduleDialog api={api} request={scheduling} theatres={(board?.theatres ?? []).filter((t) => t.facilityId === scheduling.facilityId)} onClose={() => setScheduling(null)} onDone={(n) => done(`Scheduled ${n}.`)} />}
     {acting && <ActionDialog api={api} session={acting.session} action={acting.action} onClose={() => setActing(null)} onDone={(label) => done(`${acting.session.sessionNumber}: ${label}.`)} />}
   </div>;
 }
@@ -189,14 +189,13 @@ function RequestDialog({ api, onClose, onDone }: { api: Api; onClose: () => void
   </form></Modal>;
 }
 
-function ScheduleDialog({ api, request, onClose, onDone }: { api: Api; request: SurgeryRequest; onClose: () => void; onDone: (number: string) => void }) {
-  const [theatres, setTheatres] = useState<Theatre[]>([]); const [staff, setStaff] = useState<Staff[]>([]);
+function ScheduleDialog({ api, request, theatres, onClose, onDone }: { api: Api; request: SurgeryRequest; theatres: Theatre[]; onClose: () => void; onDone: (number: string) => void }) {
+  const [staff, setStaff] = useState<Staff[]>([]);
   const [form, setForm] = useState({ theatreLocationId: '', start: '', durationMinutes: '60', leadSurgeonStaffId: '', anesthetistStaffId: '', scrubNurseStaffId: '', circulatingNurseStaffId: '' });
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => {
-    api<Theatre[]>('/api/v1/operating-theatres?page=1&limit=100').then((t) => setTheatres(t.filter((x) => x.facilityId === request.facilityId))).catch(() => setTheatres([]));
     api<Staff[]>('/api/v1/staff?page=1&limit=100&employmentStatus=active').then(setStaff).catch(() => setStaff([]));
-  }, [api, request.facilityId]);
+  }, [api]);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const staffSelect = (key: 'leadSurgeonStaffId' | 'anesthetistStaffId' | 'scrubNurseStaffId' | 'circulatingNurseStaffId', optional: boolean) =>
     <select className={inputClass} value={form[key]} onChange={set(key)}><option value="">{optional ? 'Not assigned' : 'Choose'}</option>{staff.map((s) => <option key={s.id} value={s.id}>{staffLabel(s)}{s.professionalTitle ? ` · ${s.professionalTitle}` : ''}</option>)}</select>;
