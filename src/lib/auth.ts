@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { createRemoteJWKSet, errors as JoseErrors, jwtVerify } from 'jose';
-import { UnauthorizedError } from './errors';
+import { AppError, PasswordChangeRequiredError, UnauthorizedError } from './errors';
 import { query } from './database';
 import { ACTIVE_STAFF_EMPLOYMENT_SQL } from './staff-access';
 
@@ -39,6 +39,12 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
 
     if (!payload.sub) {
       throw new UnauthorizedError('Invalid token payload: missing user ID claim.');
+    }
+
+    // Accounts created with a temporary password may only change it (POST /profile/password,
+    // which does not use this context). app_metadata is server-controlled and signed in the JWT.
+    if ((payload.app_metadata as { must_change_password?: unknown } | undefined)?.must_change_password === true) {
+      throw new PasswordChangeRequiredError();
     }
 
     // Resolve tenant and role from the active database assignment. JWT metadata and
@@ -99,7 +105,7 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
       roleName: context.role_name,
     };
   } catch (error: unknown) {
-    if (error instanceof UnauthorizedError) {
+    if (error instanceof AppError) {
       throw error;
     }
 

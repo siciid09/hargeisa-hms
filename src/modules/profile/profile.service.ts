@@ -21,6 +21,7 @@ interface SupabaseAuthUser {
   email?: string | null;
   phone?: string | null;
   user_metadata?: Record<string, unknown> | null;
+  app_metadata?: { must_change_password?: unknown } & Record<string, unknown> | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -461,5 +462,28 @@ export async function changePasswordService(
     },
   });
 
+  // First login with a temporary password: the password is now the user's own, so lift the
+  // server-side lock. The client then refreshes its session to get a token without the flag.
+  if (authUser.app_metadata?.must_change_password === true) {
+    await clearMustChangePassword(authUser.id);
+  }
+
   return { changed: true };
+}
+
+async function clearMustChangePassword(authUserId: string) {
+  const { supabaseUrl } = getSupabaseConfig();
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!serviceKey) {
+    throw new ProfileServiceError('SUPABASE_CONFIGURATION_ERROR', 500, 'Account administration is not configured.');
+  }
+  const response = await fetch(`${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(authUserId)}`, {
+    method: 'PUT',
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ app_metadata: { must_change_password: false } }),
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    throw new ProfileServiceError('PASSWORD_FLAG_UPDATE_FAILED', 502, 'Your password was changed, but the account could not be unlocked. Please contact an administrator.');
+  }
 }

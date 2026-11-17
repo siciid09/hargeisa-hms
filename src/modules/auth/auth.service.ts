@@ -411,6 +411,7 @@ function buildAuthResult({
 
     user,
     account,
+    mustChangePassword: user?.app_metadata?.must_change_password === true,
   };
 }
 

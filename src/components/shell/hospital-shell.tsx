@@ -15,9 +15,12 @@ type ShellContextValue = { session: Session; context: UserContext; token: string
 const HospitalContext = createContext<ShellContextValue | null>(null);
 export function useHospitalContext() { return useContext(HospitalContext); }
 
+class PasswordChangeRequired extends Error {}
+
 async function readContext(response: Response): Promise<UserContext> {
   let envelope: Envelope<UserContext>;
   try { envelope = await response.json() as Envelope<UserContext>; } catch { throw new Error('Your account context could not be read.'); }
+  if (response.status === 403 && (envelope.error as { code?: string } | undefined)?.code === 'PasswordChangeRequiredError') throw new PasswordChangeRequired();
   if (!response.ok || !envelope.success || !envelope.data) throw new Error(response.status === 401 ? 'Your session has expired. Please sign in again.' : envelope.error?.message || 'Your account context could not be loaded.');
   return envelope.data;
 }
@@ -64,6 +67,7 @@ export function HospitalShell({ children }: { children: ReactNode }) {
           if (current) { setSession(auth); setContext(accountContext); setError(''); setLoading(false); }
         } catch (cause) {
           if (!current || (cause instanceof DOMException && cause.name === 'AbortError')) return;
+          if (cause instanceof PasswordChangeRequired) { router.replace('/change-password'); return; }
           const message = cause instanceof Error ? cause.message : 'Your account context could not be loaded.';
           if (/session has expired/i.test(message)) { sessionStorage.removeItem('hms-session'); router.replace('/'); return; }
           setError(message); setLoading(false);

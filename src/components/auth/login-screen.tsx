@@ -7,7 +7,7 @@ import { Icon } from '@/components/ui/icon';
 
 type LoginPayload = {
   success: boolean;
-  data?: { accessToken?: string | null; refreshToken?: string | null; expiresAt?: number | null };
+  data?: { accessToken?: string | null; refreshToken?: string | null; expiresAt?: number | null; mustChangePassword?: boolean };
   error?: { message?: string };
 };
 
@@ -38,7 +38,7 @@ export function LoginScreen() {
         throw new Error(payload.error?.message || 'Sign-in failed. Check your details and try again.');
       }
       sessionStorage.setItem('hms-session', JSON.stringify(payload.data));
-      router.push('/dashboard');
+      router.push(payload.data.mustChangePassword ? '/change-password' : '/dashboard');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Sign-in failed. Please try again.');
       setBusy(false);

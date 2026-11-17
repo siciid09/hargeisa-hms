@@ -72,6 +72,8 @@ export interface AuthResult {
   phone: string | null;
   user: SupabaseAuthUser | null;
   account: AppUserAccount | null;
+  /** Set for staff logins created with a temporary password until it is changed. */
+  mustChangePassword: boolean;
 }
 
 export interface AuthUserRecord {
