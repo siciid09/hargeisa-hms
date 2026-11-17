@@ -160,5 +160,20 @@ export function mapDatabaseClientError(error: unknown): { status: number; code: 
   const sqlState = (error as { code?: unknown }).code;
   // pg DatabaseError carries a 5-character SQLSTATE plus a severity; ignore other "code" fields.
   if (typeof sqlState !== 'string' || !/^[0-9A-Z]{5}$/.test(sqlState) || !('severity' in error)) return null;
+  if (sqlState === 'P0001') return mapBusinessRuleError(error as { message?: unknown; where?: unknown });
   return DATABASE_CLIENT_ERRORS[sqlState] ?? null;
+}
+
+/**
+ * P0001 = RAISE EXCEPTION from one of this schema's own business-rule triggers (e.g. "Overlapping
+ * active prices are not allowed for the same service and currency"). Those messages are written
+ * for people, so they are returned as a 409 instead of a generic 500. Only messages raised by
+ * hms.* functions are passed through; anything else (or a message wrapping another error) stays a 500.
+ */
+function mapBusinessRuleError(error: { message?: unknown; where?: unknown }) {
+  const message = typeof error.message === 'string' ? error.message.trim() : '';
+  const where = typeof error.where === 'string' ? error.where : '';
+  if (!message || message.length > 300 || !where.includes('PL/pgSQL function hms.')) return null;
+  if (/failed to process the row|SQLSTATE|ERROR:/i.test(message)) return null;
+  return { status: 409, code: 'ConflictError', message };
 }
