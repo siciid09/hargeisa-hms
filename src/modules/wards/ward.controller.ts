@@ -11,6 +11,7 @@ import {
 
 import * as service
   from './ward.service';
+import { recordAuditEvent } from '@/modules/audit/audit.writer';
 
 const WARD_PERMISSIONS = {
   READ:
@@ -54,6 +55,8 @@ export async function createWardHandler(
         auth.organizationId,
         body
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'WARD_CREATED', entityType: 'wards', entityId: ward.id, newValues: ward });
 
     return successResponse(
       ward,
@@ -160,6 +163,8 @@ export async function updateWardHandler(
         body
       );
 
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'WARD_UPDATED', entityType: 'wards', entityId: ward.id, newValues: { ...ward, changedFields: Object.keys(body ?? {}) } });
+
     return successResponse(
       ward
     );
@@ -190,6 +195,8 @@ export async function deleteWardHandler(
         auth.organizationId,
         wardId
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'WARD_DELETED', entityType: 'wards', entityId: ward.id, oldValues: ward });
 
     return successResponse(
       ward

@@ -11,6 +11,7 @@ import {
 
 import * as service
   from './bed.service';
+import { recordAuditEvent } from '@/modules/audit/audit.writer';
 
 const BED_PERMISSIONS = {
   READ:
@@ -54,6 +55,8 @@ export async function createBedHandler(
         auth.organizationId,
         body
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'BED_CREATED', entityType: 'beds', entityId: bed.id, newValues: bed });
 
     return successResponse(
       bed,
@@ -157,6 +160,8 @@ export async function updateBedHandler(
         body
       );
 
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'BED_UPDATED', entityType: 'beds', entityId: bed.id, newValues: { ...bed, changedFields: Object.keys(body ?? {}) } });
+
     return successResponse(
       bed
     );
@@ -187,6 +192,8 @@ export async function deleteBedHandler(
         auth.organizationId,
         bedId
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'BED_DELETED', entityType: 'beds', entityId: bed.id, oldValues: bed });
 
     return successResponse(
       bed

@@ -14,6 +14,7 @@ import {
 } from '@/lib/response';
 
 import * as service from './location.service';
+import { recordAuditEvent } from '@/modules/audit/audit.writer';
 
 export async function createLocationHandler(
   req: NextRequest
@@ -38,6 +39,7 @@ export async function createLocationHandler(
 
     const {
       organizationId,
+      userId,
     } = await requirePermission(
       req,
       PERMISSIONS.LOCATIONS.CREATE,
@@ -52,6 +54,8 @@ export async function createLocationHandler(
         organizationId,
         body
       );
+
+    await recordAuditEvent({ organizationId: organizationId, authUserId: userId, action: 'LOCATION_CREATED', entityType: 'locations', entityId: location.id, newValues: location });
 
     return successResponse(
       location,
@@ -166,6 +170,7 @@ export async function updateLocationHandler(
 
     const {
       organizationId,
+      userId,
     } = await requirePermission(
       req,
       PERMISSIONS.LOCATIONS.UPDATE,
@@ -181,6 +186,8 @@ export async function updateLocationHandler(
         locationId,
         body
       );
+
+    await recordAuditEvent({ organizationId: organizationId, authUserId: userId, action: 'LOCATION_UPDATED', entityType: 'locations', entityId: location.id, newValues: { ...location, changedFields: Object.keys(body ?? {}) } });
 
     return successResponse(
       location

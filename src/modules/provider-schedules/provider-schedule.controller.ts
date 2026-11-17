@@ -15,6 +15,7 @@ import {
 
 import * as service
   from './provider-schedule.service';
+import { recordAuditEvent } from '@/modules/audit/audit.writer';
 
 export async function createProviderScheduleHandler(
   req: NextRequest
@@ -32,6 +33,7 @@ export async function createProviderScheduleHandler(
 
     const {
       organizationId,
+      userId,
     } = await requirePermission(
       req,
       PERMISSIONS.PROVIDER_SCHEDULES.CREATE,
@@ -45,6 +47,8 @@ export async function createProviderScheduleHandler(
         organizationId,
         body
       );
+
+    await recordAuditEvent({ organizationId: organizationId, authUserId: userId, action: 'PROVIDER_SCHEDULE_CREATED', entityType: 'provider_schedules', entityId: schedule.id, newValues: schedule });
 
     return successResponse(
       schedule,
@@ -146,6 +150,7 @@ export async function updateProviderScheduleHandler(
 
     const {
       organizationId,
+      userId,
     } = await requirePermission(
       req,
       PERMISSIONS.PROVIDER_SCHEDULES.UPDATE,
@@ -160,6 +165,8 @@ export async function updateProviderScheduleHandler(
         scheduleId,
         body
       );
+
+    await recordAuditEvent({ organizationId: organizationId, authUserId: userId, action: 'PROVIDER_SCHEDULE_UPDATED', entityType: 'provider_schedules', entityId: schedule.id, newValues: { ...schedule, changedFields: Object.keys(body ?? {}) } });
 
     return successResponse(
       schedule

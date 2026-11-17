@@ -11,6 +11,7 @@ import {
 
 import * as service
   from './room.service';
+import { recordAuditEvent } from '@/modules/audit/audit.writer';
 
 const ROOM_PERMISSIONS = {
   READ:
@@ -54,6 +55,8 @@ export async function createRoomHandler(
         auth.organizationId,
         body
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'ROOM_CREATED', entityType: 'rooms', entityId: room.id, newValues: room });
 
     return successResponse(
       room,
@@ -157,6 +160,8 @@ export async function updateRoomHandler(
         body
       );
 
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'ROOM_UPDATED', entityType: 'rooms', entityId: room.id, newValues: { ...room, changedFields: Object.keys(body ?? {}) } });
+
     return successResponse(
       room
     );
@@ -187,6 +192,8 @@ export async function deleteRoomHandler(
         auth.organizationId,
         roomId
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'ROOM_DELETED', entityType: 'rooms', entityId: room.id, oldValues: room });
 
     return successResponse(
       room

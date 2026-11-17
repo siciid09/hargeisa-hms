@@ -99,6 +99,8 @@ test('every mutation handler in these controllers records an audit event', async
   for (const file of [
     'src/modules/specimens/specimen.controller.ts', 'src/modules/service-requests/service-request.controller.ts',
     'src/modules/queues/queue.controller.ts', 'src/modules/queue-entries/queue-entry.controller.ts',
+    'src/modules/beds/bed.controller.ts', 'src/modules/wards/ward.controller.ts', 'src/modules/rooms/room.controller.ts',
+    'src/modules/locations/location.controller.ts', 'src/modules/provider-schedules/provider-schedule.controller.ts',
   ]) {
     const source = await readFile(file, 'utf8');
     const handlers = source.split(/export async function /).slice(1);
