@@ -1,4 +1,4 @@
-import { guardLogin, guardRegister } from '@/lib/login-rate-limit';
+import { guardLogin, guardRegister, TooManyAttemptsError } from '@/lib/login-rate-limit';
 import { headers } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -66,9 +66,19 @@ function successResponse(
   );
 }
 
-function errorResponse(
+async function errorResponse(
   error: unknown
 ): Promise<NextResponse> {
+  if (error instanceof TooManyAttemptsError) {
+    const response = await jsonResponse(
+      { success: false, data: null, error: { code: 'TOO_MANY_ATTEMPTS', message: error.message } },
+      429
+    );
+    const retryAfter = (error.details as { retryAfterSeconds?: number } | undefined)?.retryAfterSeconds;
+    if (retryAfter) response.headers.set('Retry-After', String(retryAfter));
+    return response;
+  }
+
   if (
     error instanceof
     AuthServiceError
