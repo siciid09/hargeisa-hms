@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { PatientRadiologyHistory } from '@/components/modules/radiology/patient-radiology-history';
 import { PatientConsents } from '@/components/modules/patient-consents';
+import { PatientDocuments } from '@/components/modules/patient-documents';
 import { patientVisitLabResultStatus, patientVisitPanelState, patientVisitProfileHref } from '@/modules/patient-visit-continuity/profile-links.mjs';
 
 type Patient = {
@@ -218,6 +219,7 @@ export function PatientProfile({ patientId }: { patientId: string }) {
     </Panel>
     <PatientRadiologyHistory patientId={patient.id} token={token} permissions={permissions} />
     <PatientConsents patientId={patient.id} token={token} permissions={permissions} />
+    <PatientDocuments patientId={patient.id} token={token} permissions={permissions} />
     <Panel title="Activity" loading={activity.loading} error={activity.error} empty={activity.data.length === 0} emptyMessage="No activity recorded.">{activity.data.map((item) => <article key={item.id} className="flex flex-col gap-1 border-b border-slate-100 py-3 first:pt-0 last:border-0 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-sm font-semibold text-slate-800">{nice(item.action)}</p>{item.actorName && <p className="mt-1 text-sm text-slate-600">{item.actorName}</p>}</div><time className="text-xs text-slate-500">{date(item.createdAt, true, timeZone)}</time></article>)}</Panel>
   </main>;
 }
