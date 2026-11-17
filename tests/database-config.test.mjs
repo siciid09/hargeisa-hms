@@ -28,3 +28,9 @@ test('the pool uses the configurable timeout, not a hard-coded value', async () 
   assert.match(source, /connectionTimeoutMillis:\s*resolveConnectTimeoutMs\(process\.env\.DATABASE_CONNECT_TIMEOUT_MS\)/);
   assert.doesNotMatch(source, /connectionTimeoutMillis:\s*\d/);
 });
+
+test('the pool has an error listener so dropped idle connections cannot crash the process', async () => {
+  const source = await readFile('src/lib/database.ts', 'utf8');
+  assert.match(source, /withIdleErrorHandler\(new Pool\(/);
+  assert.match(source, /created\.on\('error'/);
+});

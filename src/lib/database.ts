@@ -41,7 +41,7 @@ const globalForPg = global as unknown as { pgPool: Pool };
 
 export const pool =
   globalForPg.pgPool ||
-  new Pool({
+  withIdleErrorHandler(new Pool({
     connectionString: process.env.DATABASE_URL,
     max: 10,
     idleTimeoutMillis: 30000,
@@ -57,7 +57,19 @@ export const pool =
           rejectUnauthorized: true,
           ...(databaseCa ? { ca: databaseCa } : {}),
         },
+  }));
+
+/**
+ * The Supabase pooler (or the network) can close idle connections. pg emits that as an
+ * 'error' on the pool; without a listener Node treats it as an uncaught exception and the
+ * server process can crash. Log it and let the pool discard the dead client instead.
+ */
+function withIdleErrorHandler(created: Pool): Pool {
+  created.on('error', (error) => {
+    console.error('[DB POOL] Idle database connection closed:', error.message);
   });
+  return created;
+}
 
 if (process.env.NODE_ENV !== 'production') {
   globalForPg.pgPool = pool;
