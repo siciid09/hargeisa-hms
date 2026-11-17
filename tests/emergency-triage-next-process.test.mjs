@@ -2386,6 +2386,11 @@ test('Next shutdown timeout reports pending cleanup and fallback exit to parent 
     childExitSignal: 'SIGTERM',
     childExitedAt: shutdownFailure.shutdownDiagnostics.childExitedAt,
     pendingCleanupStep: 'next-app-close',
+    readyAcknowledged: true,
+    startupErrorMessageReceived: false,
+    startupErrorObserved: false,
+    startupFailureDiagnostics: null,
+    startupFailureSummaryStatus: 'unavailable',
     requiredServerFilesAccessCount: 0,
     requiredServerFilesAccesses: [],
   });

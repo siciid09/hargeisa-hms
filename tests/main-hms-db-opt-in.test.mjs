@@ -52,14 +52,17 @@ test('fixed baseline replay integration requires a separate explicit opt-in', ()
   );
 });
 
-test('legacy Emergency/Triage HTTP harness refuses its fixed baseline target before startup by default', () => {
+// The harness now provisions a disposable database instead of using the fixed hms_baseline_replay
+// target; by default (no provisioning URL) it must still refuse before starting anything.
+test('legacy Emergency/Triage HTTP harness refuses to start without an explicit disposable-database opt-in', () => {
   const environment = { ...process.env };
   delete environment[BASELINE_REPLAY_DB_CONFIRMATION];
+  delete environment.HMS_MIGRATION_TEST_PROVISIONING_URL;
   const child = spawnSync(
     process.execPath,
     ['tests/emergency-triage-authenticated-local.integration.cjs'],
     { cwd: process.cwd(), env: environment, encoding: 'utf8', timeout: 5000 },
   );
   assert.equal(child.status, 2);
-  assert.match(child.stderr, /Refusing the fixed hms_baseline_replay HTTP test/);
+  assert.match(child.stderr, /HMS_MIGRATION_TEST_PROVISIONING_URL is not configured; no database was created./);
 });
