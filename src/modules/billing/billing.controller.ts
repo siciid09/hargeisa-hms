@@ -1,3 +1,4 @@
+import { listBillableSources } from './billing-sources';
 import type { NextRequest } from 'next/server';
 import { errorResponse, successResponse } from '@/lib/response';
 import { requirePermission } from '@/lib/authorization';
@@ -74,6 +75,8 @@ export async function handleBillingRequest(req: NextRequest, context?: RouteCont
       permission = perm.pricingCreate; execute = async (auth) => billing.createPrice(auth, await body(req));
     } else if (resource === 'pricing' && first && !second && method === 'PATCH') {
       permission = perm.pricingUpdate; execute = async (auth) => billing.endPrice(auth, first, await body(req));
+    } else if (resource === 'charges' && first === 'sources' && !second && method === 'GET') {
+      permission = perm.chargesRead; execute = (auth) => listBillableSources(auth.organizationId, Object.fromEntries(req.nextUrl.searchParams.entries()));
     } else if (resource === 'charges' && first === 'candidates' && method === 'GET') {
       permission = perm.chargesRead; execute = (auth) => billing.billingCandidates(auth, req.nextUrl.searchParams);
     } else if (resource === 'charges' && !first && method === 'GET') {
