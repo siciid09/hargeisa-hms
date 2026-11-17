@@ -24,6 +24,7 @@ import type {
   CreateGasTypeDto,
   UpdateGasTypeDto,
 } from './gas-type.types';
+import { recordAuditEvent } from '@/modules/audit/audit.writer';
 
 /**
  * CREATE
@@ -47,6 +48,8 @@ export async function createGasTypeHandler(
         auth.organizationId,
         body
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'GAS_TYPE_CREATED', entityType: 'gas_types', entityId: result.id, newValues: result });
 
     return successResponse(
       result,
@@ -173,6 +176,8 @@ export async function updateGasTypeHandler(
         gasTypeId,
         body
       );
+
+    await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'GAS_TYPE_UPDATED', entityType: 'gas_types', entityId: result.id, newValues: { ...result, changedFields: Object.keys(body ?? {}) } });
 
     return successResponse(
       result
