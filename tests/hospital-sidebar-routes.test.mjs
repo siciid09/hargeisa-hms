@@ -24,12 +24,7 @@ test('clinical sidebar destinations are distinct and resolve to their own page f
   }
 });
 
-test('embedded module entry pages preserve permission checks and disclose missing standalone UIs', async () => {
-  const landing = await readFile(new URL('../src/components/modules/clinical-module-landing.tsx', import.meta.url), 'utf8');
-  assert.match(landing, /requiredAnyPermissions\.some\(\(permission\) => permissions\.has\(permission\)\)/);
-  assert.match(landing, /workflow\.requiredPermissions\.every\(\(permission\) => permissions\.has\(permission\)\)/);
-  assert.match(landing, /Access restricted/);
-  assert.match(landing, /A dedicated user interface is not available yet/);
+test('every clinical module entry opens a dedicated workspace (no placeholder landing pages)', async () => {
   for (const entry of modules) {
     const page = await readFile(new URL(`../src/app/(hospital)/${entry.page}`, import.meta.url), 'utf8');
     if (entry.href === '/queues') {
@@ -74,8 +69,7 @@ test('embedded module entry pages preserve permission checks and disclose missin
       assert.match(workspace, /permissions\.has\('referrals\.read'\)/);
       continue;
     }
-    assert.match(page, /ClinicalModuleLanding/);
-    assert.ok(page.includes(`title="${entry.label}"`), `${entry.label} route has its own title`);
+    assert.fail(`${entry.label} (${entry.href}) has no dedicated workspace; placeholder landing pages are not allowed`);
   }
 });
 
