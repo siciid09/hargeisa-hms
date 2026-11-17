@@ -21,6 +21,8 @@ export class AppError extends Error {
 }
 
 export class NotFoundError extends AppError {
+  // Explicit: minification renames classes, and this name is the API error code.
+  override name = 'NotFoundError';
   constructor(
     message: string = 'Resource not found'
   ) {
@@ -30,6 +32,8 @@ export class NotFoundError extends AppError {
 
 export class PatientNotFoundError
   extends NotFoundError {
+  // Explicit: minification renames classes, and this name is the API error code.
+  override name = 'PatientNotFoundError';
   constructor(patientId: string) {
     super(
       `Patient with identifier '${patientId}' was not found in the system.`
@@ -39,6 +43,8 @@ export class PatientNotFoundError
 
 export class ValidationError
   extends AppError {
+  // Explicit: minification renames classes, and this name is the API error code.
+  override name = 'ValidationError';
   constructor(
     message: string,
     details?: unknown
@@ -52,6 +58,8 @@ export class ValidationError
 }
 
 export class PatientValidationError extends AppError {
+  // Explicit: minification renames classes, and this name is the API error code.
+  override name = 'PatientValidationError';
   constructor(message: string, details?: unknown) {
     super(message, 422, details);
   }
@@ -59,6 +67,8 @@ export class PatientValidationError extends AppError {
 
 export class ConflictError
   extends AppError {
+  // Explicit: minification renames classes, and this name is the API error code.
+  override name = 'ConflictError';
   constructor(message: string) {
     super(message, 409);
   }
@@ -66,6 +76,8 @@ export class ConflictError
 
 export class SequenceGenerationError
   extends AppError {
+  // Explicit: minification renames classes, and this name is the API error code.
+  override name = 'SequenceGenerationError';
   constructor(sequenceName: string) {
     super(
       `Failed to generate next sequence number for: ${sequenceName}`,
@@ -76,6 +88,8 @@ export class SequenceGenerationError
 
 export class UnauthorizedError
   extends AppError {
+  // Explicit: minification renames classes, and this name is the API error code.
+  override name = 'UnauthorizedError';
   constructor(
     message: string = 'Unauthorized access'
   ) {
@@ -91,6 +105,8 @@ export class UnauthorizedError
  */
 export class ForbiddenError
   extends AppError {
+  // Explicit: minification renames classes, and this name is the API error code.
+  override name = 'ForbiddenError';
   constructor(
     message: string =
       'You do not have permission to perform this action.'
@@ -101,7 +117,19 @@ export class ForbiddenError
 
 export class StaffNotFoundError
   extends NotFoundError {
+  // Explicit: minification renames classes, and this name is the API error code.
+  override name = 'StaffNotFoundError';
   constructor(message: string) {
     super(message);
+  }
+}
+
+/** The account was created with a temporary password; only changing it is allowed. */
+export class PasswordChangeRequiredError
+  extends AppError {
+  // Explicit: minification renames classes, and this name is the API error code.
+  override name = 'PasswordChangeRequiredError';
+  constructor() {
+    super('You must change your temporary password before continuing.', 403, { passwordChangeRequired: true });
   }
 }

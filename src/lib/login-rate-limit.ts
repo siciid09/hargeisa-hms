@@ -21,6 +21,8 @@ export const LOCK_MINUTES = 15;
 const REGISTER_WINDOW_MINUTES = 60;
 
 export class TooManyAttemptsError extends AppError {
+  // Explicit: minification renames classes, and this name is the API error code.
+  override name = 'TooManyAttemptsError';
   constructor(retryAfterSeconds: number) {
     super('Too many attempts. Please wait a few minutes and try again.', 429, { retryAfterSeconds });
   }
