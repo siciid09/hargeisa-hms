@@ -188,7 +188,7 @@ export async function getMedicalGasSnapshot(scope: Scope, facilityId: string) {
       FROM hms.medical_gas_maintenance_links ml JOIN hms.medical_gas_systems s ON s.id=ml.system_id
       LEFT JOIN hms.medical_gas_components c ON c.id=ml.component_id
       LEFT JOIN hms.asset_maintenance am ON am.id=ml.asset_maintenance_id
-      WHERE ml.organization_id=$1::uuid AND ml.facility_id=$2::uuid ORDER BY ml.created_at DESC,ml.id DESC LIMIT 200`, [scope.organizationId, facilityId]),
+      WHERE ml.organization_id=$1::uuid AND ml.facility_id=$2::uuid ORDER BY ml.linked_at DESC,ml.id DESC LIMIT 200`, [scope.organizationId, facilityId]),
   ]);
   return {
     facilityId,
