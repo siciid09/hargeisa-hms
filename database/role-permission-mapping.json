@@ -1,0 +1,141 @@
+{
+  "formatVersion": 1,
+  "description": "Standard Hargeisa Group Hospital role -> permission mapping (additive). Source for migration 20261022. Rules: no *.delete, no organization/role/user/permission administration, no finance approvals outside the existing finance roles.",
+  "groups": {
+    "clinicalRead": [
+      "patients.read", "encounters.read", "allergies.read", "conditions.read", "observations.read", "clinical_notes.read",
+      "medication_requests.read", "medication_administrations.read", "medications.read",
+      "lab_orders.read", "lab_results.read", "lab_result_items.read", "imaging_orders.read", "imaging_reports.read", "imaging_studies.read",
+      "admissions.read", "bed_assignments.read", "beds.read", "wards.read", "rooms.read", "locations.read", "departments.read", "facilities.read",
+      "staff.read", "appointments.read", "referrals.read", "care_plans.read", "care_plan_goals.read", "procedures.read",
+      "service_requests.read", "specimens.read", "triage_assessments.read", "discharges.read", "patient_transfers.read",
+      "queues.read", "queue_entries.read", "encounter_participants.read", "encounter_locations.read",
+      "clinical_handovers.read", "clinical_handovers.create", "clinical_handovers.acknowledge",
+      "notifications.read", "notifications.update"
+    ],
+    "nursingCare": [
+      "nursing_workspace.read", "observations.create", "observations.update",
+      "nursing_assessments.read", "nursing_assessments.create", "nursing_assessments.update",
+      "nursing_notes.read", "nursing_notes.create", "nursing_notes.update", "nursing_notes.finalize",
+      "nursing_tasks.read", "nursing_tasks.create", "nursing_tasks.update", "nursing_tasks.assign",
+      "intake_output.read", "intake_output.create", "wounds.read", "wounds.create",
+      "medication_administrations.create", "medication_administrations.update",
+      "care_plans.create", "care_plans.update", "care_plan_goals.create", "care_plan_goals.update",
+      "clinical_handovers.update", "bed_assignments.create", "bed_assignments.update",
+      "triage_assessments.create", "triage_assessments.update", "patient_transfers.update",
+      "queue_entries.create", "queue_entries.update", "specimens.create", "specimens.update",
+      "dietary.read", "housekeeping.read", "housekeeping.create"
+    ],
+    "frontDesk": [
+      "patients.read", "patients.create", "patients.update", "appointments.read", "appointments.create", "appointments.update",
+      "encounters.read", "encounters.create", "queues.read", "queue_entries.read", "queue_entries.create", "queue_entries.update",
+      "provider_schedules.read", "staff.read", "departments.read", "facilities.read", "locations.read",
+      "patient_coverages.read", "patient_coverages.create", "patient_coverages.update", "payers.read",
+      "insurance_eligibility.read", "insurance_eligibility.check", "referrals.read", "notifications.read", "notifications.update"
+    ]
+  },
+  "roles": {
+    "doctor": {
+      "name": "Senior Doctor",
+      "create": false,
+      "groups": ["clinicalRead"],
+      "permissions": [
+        "encounters.create", "encounters.update", "encounter_participants.create", "encounter_participants.update",
+        "allergies.create", "allergies.update", "conditions.create", "conditions.update",
+        "clinical_notes.create", "clinical_notes.update", "observations.create", "observations.update",
+        "medication_requests.create", "medication_requests.update", "medication_requests.cancel", "medication_requests.discontinue",
+        "lab_orders.create", "lab_orders.update", "lab_orders.submit", "lab_orders.cancel",
+        "imaging_orders.create", "imaging_orders.update", "imaging_orders.cancel",
+        "procedures.create", "procedures.update", "referrals.create", "referrals.update", "referrals.accept", "referrals.complete",
+        "admissions.create", "admissions.update", "discharges.create", "discharges.update",
+        "patient_transfers.create", "patient_transfers.update", "patient_transfers.accept", "patient_transfers.complete", "patient_transfers.cancel",
+        "care_plans.create", "care_plans.update", "care_plan_goals.create", "care_plan_goals.update",
+        "triage_assessments.create", "triage_assessments.update", "service_requests.create", "service_requests.update",
+        "appointments.update", "emergency_events.read", "emergency_events.create", "emergency_events.update",
+        "icu_admissions.read", "icu_admissions.create", "icu_admissions.update", "icu_beds.read", "icu_care.read", "icu_care.create", "icu_care.update",
+        "icu_monitoring.read", "blood_requests.read", "blood_requests.create", "blood_requests.update", "blood_requests.cancel", "blood_transfusions.read",
+        "dietary.read", "dietary.order.create", "dietary.order.update", "dietary.order.discontinue", "nursing_workspace.read"
+      ]
+    },
+    "nurse": {
+      "name": "Nurse",
+      "create": false,
+      "groups": ["clinicalRead", "nursingCare"],
+      "permissions": [
+        "icu_admissions.read", "icu_beds.read", "icu_care.read", "icu_care.create", "icu_care.update",
+        "icu_monitoring.read", "icu_monitoring.create", "icu_monitoring.update",
+        "blood_transfusions.read", "blood_transfusions.create", "blood_transfusions.start", "blood_transfusions.update", "blood_transfusions.complete",
+        "blood_reactions.read", "blood_reactions.create", "emergency_events.read", "emergency_events.update"
+      ]
+    },
+    "midwife": {
+      "name": "Midwife",
+      "create": true,
+      "description": "Midwifery care: nursing documentation and maternity pathway (maternity permissions added when the maternity module ships).",
+      "groups": ["clinicalRead", "nursingCare"],
+      "permissions": []
+    },
+    "laboratory-technician": {
+      "name": "Laboratory Technician",
+      "create": false,
+      "groups": [],
+      "permissions": [
+        "patients.read", "encounters.read", "lab_orders.read", "lab_orders.update", "lab_test_catalog.read",
+        "specimens.read", "specimens.create", "specimens.update", "specimens.process", "specimens.reject",
+        "lab_results.read", "lab_results.create", "lab_results.update", "lab_result_items.read", "lab_result_items.create",
+        "service_requests.read", "service_requests.update", "notifications.read", "notifications.update"
+      ]
+    },
+    "laboratory-verifier": {
+      "name": "Laboratory Verifier",
+      "create": false,
+      "groups": [],
+      "permissions": [
+        "patients.read", "encounters.read", "lab_orders.read", "lab_orders.update", "lab_orders.complete", "lab_test_catalog.read",
+        "specimens.read", "lab_results.read", "lab_results.update", "lab_results.verify", "lab_results.correct", "lab_results.critical_notify",
+        "lab_result_items.read", "service_requests.read", "notifications.read", "notifications.update"
+      ]
+    },
+    "radiology": {
+      "name": "Radiology",
+      "create": true,
+      "description": "Radiographer / radiologist: schedule and perform imaging, report and verify.",
+      "groups": [],
+      "permissions": [
+        "patients.read", "encounters.read", "allergies.read", "imaging_orders.read", "imaging_orders.schedule", "imaging_orders.perform", "imaging_orders.update",
+        "imaging_studies.read", "imaging_studies.create", "imaging_studies.update",
+        "imaging_reports.read", "imaging_reports.create", "imaging_reports.update", "imaging_reports.verify", "imaging_reports.correct",
+        "imaging_reports.critical_notify", "imaging_reports.follow_up", "service_requests.read", "service_requests.update",
+        "notifications.read", "notifications.update"
+      ]
+    },
+    "pharmacist": {
+      "name": "Pharmacist",
+      "create": true,
+      "description": "Dispensing and pharmacy stock.",
+      "groups": [],
+      "permissions": [
+        "patients.read", "encounters.read", "allergies.read", "conditions.read", "medication_requests.read", "medication_administrations.read",
+        "medication_dispenses.read", "medication_dispenses.create", "medication_dispenses.update", "medications.read", "medications.create", "medications.update",
+        "inventory_items.read", "inventory_batches.read", "inventory_locations.read", "stock_balances.read", "stock_transactions.read", "stock_transactions.create",
+        "stock_requisitions.read", "stock_requisitions.fulfill", "notifications.read", "notifications.update"
+      ]
+    },
+    "receptionist": {
+      "name": "Receptionist",
+      "create": true,
+      "description": "Registration, appointments, queues and coverage checks.",
+      "groups": ["frontDesk"],
+      "permissions": []
+    },
+    "billing-officer": {
+      "name": "Billing Officer",
+      "create": false,
+      "groups": [],
+      "permissions": [
+        "patients.read", "encounters.read", "patient_coverages.read", "payers.read", "insurance_eligibility.read", "insurance_eligibility.check",
+        "billing.payments.read", "claims.read", "claims.create", "claims.submit", "claims.update", "notifications.read", "notifications.update"
+      ]
+    }
+  }
+}
