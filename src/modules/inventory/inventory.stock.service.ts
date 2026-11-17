@@ -224,7 +224,8 @@ export async function receiveStockInTransaction(client: PoolClient, input: {
   const actor = await actorFor(client, input.organizationId, input.authUserId);
   const { item, location } = await requireItemAndLocation(client, input.organizationId, input.itemId, input.locationId);
   const batch = await resolveInventoryBatch(client, input.organizationId, item, input.batchId);
-  const unitCost = input.unitCost ?? (batch ? String(batch.unit_cost) : null);
+  // A batch without a recorded cost must stay NULL (String(null) would send the text "null" to a numeric column).
+  const unitCost = input.unitCost ?? (batch?.unit_cost != null ? String(batch.unit_cost) : null);
   const balance = await increaseStock(client, input.itemId, input.locationId, batch ? String(batch.id) : null, input.quantity);
   const stockTransaction = await clientInsertStockTransaction(client, {
     itemId: input.itemId, batchId: batch ? String(batch.id) : null, fromLocationId: null,
