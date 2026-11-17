@@ -24,6 +24,7 @@ export const hospitalNavigation: HospitalNavigationSection[] = [
       { label: 'Patient Transfers', href: '/patient-transfers', icon: 'hospital', requiredAnyPermissions: ['patient_transfers.read', 'admissions.read'] },
       { label: 'Emergency / Triage', href: '/emergency', icon: 'hospital', requiredAnyPermissions: ['emergency_events.read', 'triage_assessments.read'] },
       { label: 'Surgery', href: '/surgery', icon: 'hospital', requiredPermissions: ['surgery.read'] },
+      { label: 'Maternity', href: '/maternity', icon: 'hospital', requiredPermissions: ['maternity.read'] },
       { label: 'ICU / Critical Care', href: '/icu', icon: 'hospital', requiredAnyPermissions: ['icu_admissions.read', 'icu_beds.read', 'icu_monitoring.read', 'icu_care.read'] },
       { label: 'Blood Bank / Transfusion', href: '/blood-bank', icon: 'hospital', requiredAnyPermissions: ['blood_donors.read', 'blood_donations.read', 'blood_units.read', 'blood_requests.read', 'blood_transfusions.read', 'blood_traceability.read'] },
       { label: 'Ambulance / Transport', href: '/transport', icon: 'ambulance', requiredPermissions: ['ambulance.read'] },
