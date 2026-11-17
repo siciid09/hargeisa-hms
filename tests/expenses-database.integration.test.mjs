@@ -235,7 +235,11 @@ test('Expenses main-HMS postflight, workflow invariants, tenant constraints and 
           await client.query(`ALTER TABLE hms.expense_events DISABLE TRIGGER trg_expense_events_immutable`);
           await client.query(`ALTER TABLE hms.expenses DISABLE TRIGGER trg_expenses_guard_workflow`);
           await client.query(`DELETE FROM hms.expense_events WHERE organization_id=$1 AND expense_id=$2`,[organizationId,expenseId]);
+          // Synthetic-fixture cleanup only (transaction-scoped): audit_logs is append-only after 20261021.
+          const auditGuard=(await client.query(`SELECT 1 FROM pg_trigger WHERE tgrelid='hms.audit_logs'::regclass AND tgname='audit_logs_reject_update_delete'`)).rowCount>0;
+          if(auditGuard)await client.query(`ALTER TABLE hms.audit_logs DISABLE TRIGGER audit_logs_reject_update_delete`);
           await client.query(`DELETE FROM hms.audit_logs WHERE organization_id=$1 AND entity_type='expense' AND entity_id=$2`,[organizationId,expenseId]);
+          if(auditGuard)await client.query(`ALTER TABLE hms.audit_logs ENABLE TRIGGER audit_logs_reject_update_delete`);
           const deleted=await client.query(`DELETE FROM hms.expenses WHERE organization_id=$1 AND id=$2 AND expense_number=$3 AND description=$4`,[organizationId,expenseId,expenseNumber,marker]);
           assert.equal(deleted.rowCount,1,'the exact synthetic concurrency record is cleaned');
           await client.query(`ALTER TABLE hms.expenses ENABLE TRIGGER trg_expenses_guard_workflow`);
