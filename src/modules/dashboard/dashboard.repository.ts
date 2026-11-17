@@ -1,4 +1,8 @@
 import { query } from '@/lib/database';
+import { ACTIVE_STAFF_EMPLOYMENT_SQL } from '@/lib/staff-access';
+
+/** Appointments that still count: cancelled ones drop out (rescheduled = moved but still on). */
+export const LIVE_APPOINTMENT_SQL = `LOWER(a.status) <> 'cancelled' AND a.cancelled_at IS NULL`;
 
 export type DashboardMetricKey =
   | 'todayAppointments'
@@ -92,6 +96,7 @@ export async function getDashboardMetrics(
           WHERE f.organization_id = o.id
             AND a.scheduled_start >= o.day_start
             AND a.scheduled_start < o.day_end
+            AND ${LIVE_APPOINTMENT_SQL}
         ) END AS "todayAppointments",
         CASE WHEN $3::boolean THEN (
           SELECT COUNT(*)::text FROM hms.patients p
@@ -99,7 +104,7 @@ export async function getDashboardMetrics(
         ) END AS "activePatients",
         CASE WHEN $4::boolean THEN (
           SELECT COUNT(*)::text FROM hms.staff s
-          WHERE s.organization_id = o.id AND s.employment_status = 'active'
+          WHERE s.organization_id = o.id AND ${ACTIVE_STAFF_EMPLOYMENT_SQL}
         ) END AS "activeStaff",
         CASE WHEN $5::boolean THEN (
           SELECT COUNT(DISTINCT s.id)::text
@@ -111,11 +116,11 @@ export async function getDashboardMetrics(
         CASE WHEN $6::boolean THEN (
           SELECT COUNT(*)::text FROM hms.departments d
           INNER JOIN hms.facilities f ON f.id = d.facility_id
-          WHERE f.organization_id = o.id
+          WHERE f.organization_id = o.id AND d.active AND f.active
         ) END AS departments,
         CASE WHEN $7::boolean THEN (
           SELECT COUNT(*)::text FROM hms.facilities f
-          WHERE f.organization_id = o.id
+          WHERE f.organization_id = o.id AND f.active
         ) END AS facilities
       FROM organization o;
     `,
@@ -197,6 +202,7 @@ export async function getTodaySchedule(
       INNER JOIN organization o ON o.id = af.organization_id
       WHERE af.organization_id = $1
         AND a.scheduled_start >= o.day_start AND a.scheduled_start < o.day_end
+        AND ${LIVE_APPOINTMENT_SQL}
       ORDER BY a.scheduled_start ASC, a.id ASC
       LIMIT 50;
     `,
@@ -214,8 +220,8 @@ export async function getUpcomingAppointments(
       ${scheduleSelect}
       WHERE af.organization_id = $1
         AND a.scheduled_start > now()
-        AND LOWER(a.status) <> 'cancelled'
-        AND a.cancelled_at IS NULL
+        AND ${LIVE_APPOINTMENT_SQL}
+        AND LOWER(a.status) NOT IN ('completed', 'no_show')
       ORDER BY a.scheduled_start ASC, a.id ASC
       LIMIT 8;
     `,

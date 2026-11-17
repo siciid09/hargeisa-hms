@@ -229,12 +229,12 @@ export function ManagementDashboard() {
     note: string;
     permissions: string[];
   }[] = [
-    { key: 'todayAppointments', label: "Today's appointments", icon: 'calendar', tone: 'amber', note: 'Scheduled for today', permissions: ['appointments.read'] },
+    { key: 'todayAppointments', label: "Today's appointments", icon: 'calendar', tone: 'amber', note: 'Scheduled today, excluding cancelled', permissions: ['appointments.read'] },
     { key: 'activePatients', label: 'Active patients', icon: 'users', tone: 'blue', note: 'Active patient records', permissions: ['patients.read'] },
-    { key: 'activeStaff', label: 'Active staff', icon: 'badge', tone: 'violet', note: 'Active staff records', permissions: ['staff.read'] },
+    { key: 'activeStaff', label: 'Active staff', icon: 'badge', tone: 'violet', note: 'Currently employed staff', permissions: ['staff.read'] },
     { key: 'providers', label: 'Providers', icon: 'doctor', tone: 'mint', note: 'Provider directory records', permissions: ['staff.read', 'staff.department_assignment.read', 'departments.read', 'facilities.read'] },
-    { key: 'departments', label: 'Departments', icon: 'building', tone: 'blue', note: 'Organization departments', permissions: ['departments.read'] },
-    { key: 'facilities', label: 'Facilities', icon: 'map', tone: 'violet', note: 'Organization facilities', permissions: ['facilities.read'] },
+    { key: 'departments', label: 'Departments', icon: 'building', tone: 'blue', note: 'Active departments', permissions: ['departments.read'] },
+    { key: 'facilities', label: 'Facilities', icon: 'map', tone: 'violet', note: 'Active facilities', permissions: ['facilities.read'] },
   ];
 
   const quickLinks = [
