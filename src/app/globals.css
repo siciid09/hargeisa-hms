@@ -26,3 +26,20 @@
   100% { box-shadow: 0 0 0 3px rgb(37 99 235 / 0); }
 }
 @media (prefers-reduced-motion: reduce) { .reveal-highlight { animation: none; outline: 3px solid rgb(37 99 235 / 0.5); } }
+
+/* One button style coloured by purpose (C10). `button.btn-*` is unlayered and more specific than
+   both Tailwind utilities and module CSS, so it wins wherever it is applied (see button-tone.ts). */
+button.btn-tone, a.btn-tone { font-weight: 700; border: 1px solid transparent; box-shadow: 0 1px 2px rgb(15 23 42 / .08); transition: background-color .15s, border-color .15s, color .15s; }
+button.btn-confirm, a.btn-confirm { background: #15803d; border-color: #15803d; color: #fff; }
+button.btn-confirm:hover:not(:disabled), a.btn-confirm:hover { background: #166534; border-color: #166534; }
+button.btn-view, a.btn-view { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+button.btn-view:hover:not(:disabled), a.btn-view:hover { background: #1e40af; border-color: #1e40af; }
+button.btn-warn, a.btn-warn { background: #d97706; border-color: #d97706; color: #fff; }
+button.btn-warn:hover:not(:disabled), a.btn-warn:hover { background: #b45309; border-color: #b45309; }
+button.btn-danger, a.btn-danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+button.btn-danger:hover:not(:disabled), a.btn-danger:hover { background: #b91c1c; border-color: #b91c1c; }
+button.btn-secondary, a.btn-secondary { background: #f1f5f9; border-color: #cbd5e1; color: #1e293b; }
+button.btn-secondary:hover:not(:disabled), a.btn-secondary:hover { background: #e2e8f0; border-color: #94a3b8; }
+button.btn-tone:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+button.btn-tone:focus-visible, a.btn-tone:focus-visible { outline: 3px solid rgb(37 99 235 / .45); outline-offset: 2px; }
+button.btn-tone svg, a.btn-tone svg { color: currentColor; }

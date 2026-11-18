@@ -91,7 +91,7 @@ export function SurgeryWorkspace() {
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div><p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Operating theatres</p><h1 className="mt-1 text-2xl font-semibold text-slate-950">Surgery</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-600">Request → schedule → WHO Surgical Safety Checklist (sign in, time out, sign out) → operation → recovery. Every step is recorded and audited.</p></div>
-      {can('surgery_cases.create') && <button type="button" onClick={() => setRequesting(true)} className={`${buttonClass} bg-blue-700 px-4 text-white hover:bg-blue-800`}>Request surgery</button>}
+      {can('surgery_cases.create') && <button type="button" onClick={() => setRequesting(true)} className={`${buttonClass} bg-blue-700 px-4 text-white hover:bg-blue-800 btn-tone btn-confirm`}>Request surgery</button>}
     </header>
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
     <div className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Surgery view">
@@ -104,7 +104,7 @@ export function SurgeryWorkspace() {
         <ul className="mt-2 divide-y divide-slate-100">{board.requests.map((r) => <li key={r.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div><p className="font-medium text-slate-900">{r.procedureName} <span className="ml-1 rounded bg-slate-100 px-1.5 text-[11px] font-bold uppercase text-slate-600">{r.urgency ?? 'elective'}</span></p>
             <p className="text-xs text-slate-500">{r.requestNumber} · <Link className="text-blue-700" href={`/patients/${encodeURIComponent(r.patientId)}`}>{r.patientName}</Link> (MRN {r.patientMrn}) · requested {when(r.requestedAt)}{r.requestedByName ? ` by ${r.requestedByName}` : ''}</p></div>
-          {can('surgery.schedule') && <button type="button" onClick={() => setScheduling(r)} className={`${buttonClass} bg-blue-700 text-white`}>Schedule</button>}
+          {can('surgery.schedule') && <button type="button" onClick={() => setScheduling(r)} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>Schedule</button>}
         </li>)}</ul>
       </section>}
       {view !== 'requests' && <section aria-label="Theatre sessions" className="space-y-3">
@@ -187,7 +187,7 @@ function RequestDialog({ api, onClose, onDone }: { api: Api; onClose: () => void
       <Field label="Facility"><select className={inputClass} value={facilityId} onChange={set('facilityId')}>{facilities.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></Field>
     </div>
     <Field label="Indication"><textarea className={`${inputClass} min-h-20 py-2`} maxLength={2000} value={form.reason} onChange={set('reason')} /></Field>
-    <button type="submit" disabled={busy} className={`${buttonClass} bg-blue-700 text-white`}>{busy ? 'Saving…' : 'Submit request'}</button>
+    <button type="submit" disabled={busy} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>{busy ? 'Saving…' : 'Submit request'}</button>
   </form></Modal>;
 }
 
@@ -226,7 +226,7 @@ function ScheduleDialog({ api, request, theatres, onClose, onDone }: { api: Api;
       <Field label="Circulating nurse">{staffSelect('circulatingNurseStaffId', true)}</Field>
     </div>
     {theatres.length === 0 && <p className="text-xs text-slate-500">No operating theatres are set up for this facility (Hospital locations of type “theatre”).</p>}
-    <button type="submit" disabled={busy || !request.hasEncounter} className={`${buttonClass} bg-blue-700 text-white`}>{busy ? 'Scheduling…' : 'Book theatre'}</button>
+    <button type="submit" disabled={busy || !request.hasEncounter} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>{busy ? 'Scheduling…' : 'Book theatre'}</button>
   </form></Modal>;
 }
 

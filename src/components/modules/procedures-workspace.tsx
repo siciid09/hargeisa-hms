@@ -119,7 +119,7 @@ export function ProceduresWorkspace() {
         <h1 className="mt-1 text-2xl font-semibold text-slate-950">Procedures</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-600">Scheduled and in-progress procedures across all patients, and the record of completed ones. Status changes are audited; records are never deleted.</p>
       </div>
-      {canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800`}>Schedule or record</button>}
+      {canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>Schedule or record</button>}
     </header>
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
     <div className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Procedure status">
@@ -130,7 +130,7 @@ export function ProceduresWorkspace() {
       <Field label="Search"><input className={inputClass} value={q} onChange={(event) => setQ(event.target.value)} placeholder="Patient, MRN, procedure or code" /></Field>
       <Field label="From"><input type="date" className={inputClass} value={dates.from} onChange={(event) => setDates((current) => ({ ...current, from: event.target.value }))} /></Field>
       <Field label="To"><input type="date" className={inputClass} value={dates.to} onChange={(event) => setDates((current) => ({ ...current, to: event.target.value }))} /></Field>
-      <div className="flex items-end"><button type="submit" className={`${buttonClass} w-full border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}>Search</button></div>
+      <div className="flex items-end"><button type="submit" className={`${buttonClass} w-full border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 btn-tone btn-view`}>Search</button></div>
     </form>
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
       <section aria-label="Procedure list" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -146,7 +146,7 @@ export function ProceduresWorkspace() {
             </li>)}</ul>}
         {meta.totalPages > 1 && <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm">
           <span className="text-slate-500">{meta.total} procedures · page {page} of {meta.totalPages}</span>
-          <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Next</button></span>
+          <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Next</button></span>
         </div>}
       </section>
       <aside aria-label="Procedure details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
@@ -202,7 +202,7 @@ function ProcedureDetail({ procedure, api, permissions, onChanged }: { procedure
         {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
         <div className="flex gap-2">
           <button type="button" disabled={busy} onClick={() => void run(pending)} className={`${buttonClass} ${pending === 'cancel' || pending === 'mark_error' ? 'bg-rose-700 hover:bg-rose-800' : 'bg-blue-700 hover:bg-blue-800'} text-white`}>{busy ? 'Saving…' : `Confirm ${PROCEDURE_ACTION_RULES[pending].label.toLowerCase()}`}</button>
-          <button type="button" disabled={busy} onClick={() => { setPending(null); setError(''); }} className={`${buttonClass} border border-slate-300 bg-white text-slate-700`}>Back</button>
+          <button type="button" disabled={busy} onClick={() => { setPending(null); setError(''); }} className={`${buttonClass} border border-slate-300 bg-white text-slate-700 btn-tone btn-secondary`}>Back</button>
         </div>
       </> : <div className="flex flex-wrap gap-2">{actions.map((action) => {
         const allowed = permissions.has(PROCEDURE_ACTION_RULES[action].permission);
@@ -267,7 +267,7 @@ function CreateProcedureDialog({ api, onClose, onCreated }: { api: Api; onClose:
           <Field label={form.status === 'scheduled' ? 'Planned start' : 'Started at'}><input type="datetime-local" className={inputClass} value={form.performedStart} onChange={set('performedStart')} /></Field>
         </div>
         <Field label="Reason"><textarea className={`${inputClass} min-h-20 py-2`} maxLength={2000} value={form.reason} onChange={set('reason')} /></Field>
-        <div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={onClose} className={`${buttonClass} border border-slate-300 bg-white text-slate-700`}>Cancel</button><button type="submit" disabled={saving} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800`}>{saving ? 'Saving…' : 'Save procedure'}</button></div>
+        <div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={onClose} className={`${buttonClass} border border-slate-300 bg-white text-slate-700 btn-tone btn-danger`}>Cancel</button><button type="submit" disabled={saving} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>{saving ? 'Saving…' : 'Save procedure'}</button></div>
       </form>
     </section>
   </div>;

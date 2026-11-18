@@ -113,8 +113,8 @@ export function QueueBoard({ queueId }: { queueId: string }) {
     {canUpdate && <div className="flex flex-wrap gap-1.5">
       {cancelling === entry.id ? <>
         <input className={`${inputClass} w-48`} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason (required)" aria-label="Cancellation reason" />
-        <button type="button" disabled={!reason.trim() || Boolean(busy)} onClick={() => void act(entry, 'cancel', reason.trim())} className={`${buttonClass} bg-rose-700 text-white`}>Confirm</button>
-        <button type="button" onClick={() => { setCancelling(null); setReason(''); }} className={`${buttonClass} border border-slate-300 bg-white`}>Back</button>
+        <button type="button" disabled={!reason.trim() || Boolean(busy)} onClick={() => void act(entry, 'cancel', reason.trim())} className={`${buttonClass} bg-rose-700 text-white btn-tone btn-confirm`}>Confirm</button>
+        <button type="button" onClick={() => { setCancelling(null); setReason(''); }} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Back</button>
       </> : availableQueueEntryActions(entry.status).map((action) => <button key={action} type="button" disabled={Boolean(busy)}
         onClick={() => { if (action === 'cancel') { setCancelling(entry.id); setReason(''); } else void act(entry, action); }}
         className={`${buttonClass} ${action === 'cancel' || action === 'no_show' ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-700 text-white hover:bg-blue-800'}`}>
@@ -129,7 +129,7 @@ export function QueueBoard({ queueId }: { queueId: string }) {
           .map(([label, value]) => <div key={label}><dt className="text-xs text-slate-500">{label}</dt><dd className="text-lg font-semibold text-slate-900">{value}</dd></div>)}
       </dl>
       <div className="flex gap-2">
-        {canCreate && <button type="button" onClick={() => setAdding((value) => !value)} className={`${buttonClass} border border-slate-300 bg-white text-slate-800`}>Add patient</button>}
+        {canCreate && <button type="button" onClick={() => setAdding((value) => !value)} className={`${buttonClass} border border-slate-300 bg-white text-slate-800 btn-tone btn-confirm`}>Add patient</button>}
         {canUpdate && <button type="button" disabled={Boolean(busy) || waiting.length === 0 || !board.queue.active}
           onClick={() => void run('call-next', `/api/v1/queues/${encodeURIComponent(queueId)}/actions/call-next`, {}, (entry) => `Called ${entry.ticketNumber ?? ''} — ${entry.patientName ?? 'patient'}.`)}
           className={`${buttonClass} bg-blue-700 px-4 text-white hover:bg-blue-800`}>{busy === 'call-next' ? 'Calling…' : 'Call next patient'}</button>}
@@ -186,7 +186,7 @@ function AddToQueue({ api, queueId, onAdded }: { api: Api; queueId: string; onAd
       <select className={`${inputClass} w-44`} value={priority} onChange={(event) => setPriority(event.target.value as QueuePriority)} aria-label="Priority">
         <option value="routine">Routine</option><option value="urgent">Urgent</option><option value="emergency">Emergency</option>
       </select>
-      <button type="submit" disabled={saving || !patient} className={`${buttonClass} bg-blue-700 text-white`}>{saving ? 'Adding…' : 'Add to queue'}</button>
+      <button type="submit" disabled={saving || !patient} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>{saving ? 'Adding…' : 'Add to queue'}</button>
     </div>
   </form>;
 }

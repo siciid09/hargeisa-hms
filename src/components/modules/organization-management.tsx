@@ -291,7 +291,7 @@ export function OrganizationManagement({ token }: { token: string }) {
           <p className="mt-2 text-sm text-slate-500">Manage your organization’s profile, contact information, and operational settings.</p>
         </div>
         {organization && canUpdate && !editing && (
-          <button onClick={startEditing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+          <button onClick={startEditing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 btn-tone btn-view">
             <Icon name="settings" size={16} /> Edit organization
           </button>
         )}
@@ -342,7 +342,7 @@ export function OrganizationManagement({ token }: { token: string }) {
                     {saveError && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800" role="alert">{saveError}</p>}
                     <div className="mt-5 flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
                       <span className="text-xs text-slate-500">Organization identity, status, and system metadata are server-controlled.</span>
-                      <div className="flex justify-end gap-2"><button type="button" onClick={cancelEditing} disabled={saving} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50">Cancel</button><button type="submit" disabled={saving || !hasUnsavedChanges} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{saving ? 'Saving…' : 'Save changes'}</button></div>
+                      <div className="flex justify-end gap-2"><button type="button" onClick={cancelEditing} disabled={saving} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 btn-tone btn-danger">Cancel</button><button type="submit" disabled={saving || !hasUnsavedChanges} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 btn-tone btn-confirm">{saving ? 'Saving…' : 'Save changes'}</button></div>
                     </div>
                   </form>
                 ) : (

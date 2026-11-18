@@ -5,6 +5,7 @@ import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { RevealMarker } from '@/components/ui/use-reveal';
 import { ChoiceSelect } from '@/components/ui/choice-select';
 import { CURRENCIES } from '@/lib/form-options';
+import { toneClassFor } from '@/lib/button-tone';
 
 type Row = Record<string, unknown>;
 type Envelope<T> = { success?: boolean; data?: T; error?: { message?: string } };
@@ -63,7 +64,7 @@ function Panel({ title, action, children }: { title: string; action?: ReactNode;
 
 function Button({ children, onClick, disabled = false, tone = 'primary', type = 'button' }: { children: ReactNode; onClick?: () => void; disabled?: boolean; tone?: 'primary' | 'quiet' | 'danger'; type?: 'button' | 'submit' }) {
   const colors = tone === 'danger' ? 'border border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100' : tone === 'quiet' ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50' : 'bg-blue-700 text-white hover:bg-blue-800';
-  return <button type={type} onClick={onClick} disabled={disabled} className={`min-h-9 rounded-md px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${colors}`}>{children}</button>;
+  return <button type={type} onClick={onClick} disabled={disabled} className={`min-h-9 rounded-md px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${colors} ${toneClassFor(children, tone)}`}>{children}</button>;
 }
 
 function Status({ value }: { value: string }) {

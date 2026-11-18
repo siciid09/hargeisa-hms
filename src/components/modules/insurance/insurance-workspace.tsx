@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { toneClassFor } from '@/lib/button-tone';
 
 type Row=Record<string,unknown>;
 type Page={items:Row[];total:number;limit:number;offset:number};
@@ -19,7 +20,7 @@ async function api<T>(token:string,url:string,init?:RequestInit):Promise<T>{
 }
 function Button({children,onClick,type='button',disabled=false,tone='primary'}:{children:ReactNode;onClick?:()=>void;type?:'button'|'submit';disabled?:boolean;tone?:'primary'|'quiet'|'danger'}){
   const style=tone==='primary'?'bg-blue-700 text-white hover:bg-blue-800':tone==='danger'?'border border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100':'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50';
-  return <button type={type} onClick={onClick} disabled={disabled} className={`min-h-9 rounded-md px-3 text-sm font-semibold disabled:opacity-50 ${style}`}>{children}</button>;
+  return <button type={type} onClick={onClick} disabled={disabled} className={`min-h-9 rounded-md px-3 text-sm font-semibold disabled:opacity-50 ${style} ${toneClassFor(children, tone)}`}>{children}</button>;
 }
 function Field({label,name,type='text',required=false,defaultValue,placeholder}:{label:string;name:string;type?:string;required?:boolean;defaultValue?:string;placeholder?:string}){
   return <label className="grid gap-1 text-xs font-medium text-slate-700"><span>{label}</span><input name={name} type={type} required={required} defaultValue={defaultValue} placeholder={placeholder} className="min-h-10 rounded-md border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"/></label>;

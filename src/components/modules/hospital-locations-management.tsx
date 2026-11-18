@@ -243,14 +243,14 @@ export function HospitalLocationsManagement({ token }: { token: string }) {
       {selectedFacility && <section className={sectionClass} aria-labelledby="ward-section-title"><RevealMarker openKey={selectedFacilityId}/>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 id="ward-section-title" className="text-lg font-semibold text-slate-950">1. Wards</h2><p className="mt-1 text-sm text-slate-500">{selectedFacility.name}</p></div>
-          {canCreateWards && canReadWards && <button type="button" onClick={() => { setWardFormOpen((open) => !open); setWardError(''); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800">{wardFormOpen ? 'Cancel' : 'Add ward'}</button>}
+          {canCreateWards && canReadWards && <button type="button" onClick={() => { setWardFormOpen((open) => !open); setWardError(''); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">{wardFormOpen ? 'Cancel' : 'Add ward'}</button>}
         </div>
         {!canReadWards ? <p className="mt-4 text-sm text-amber-900">Ward read access is required to continue through the hierarchy.</p> : <>
           {wardError && <p className="mt-3 text-sm text-rose-700" role="alert">{wardError}</p>}
           {wardFormOpen && canCreateWards && <form onSubmit={createWard} className="mt-4 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-[1fr_2fr_auto]">
             <label className="text-xs font-semibold text-slate-700">Ward code<input required maxLength={100} className={`${inputClass} mt-1`} value={wardCode} onChange={(event) => setWardCode(event.target.value)} /></label>
             <label className="text-xs font-semibold text-slate-700">Ward name<input required maxLength={255} className={`${inputClass} mt-1`} value={wardName} onChange={(event) => setWardName(event.target.value)} /></label>
-            <button disabled={saving !== null} className="mt-auto min-h-10 rounded-lg border border-blue-700 px-4 text-sm font-semibold text-blue-800 disabled:opacity-50">{saving === 'ward' ? 'Saving…' : 'Create active ward'}</button>
+            <button disabled={saving !== null} className="mt-auto min-h-10 rounded-lg border border-blue-700 px-4 text-sm font-semibold text-blue-800 disabled:opacity-50 btn-tone btn-confirm">{saving === 'ward' ? 'Saving…' : 'Create active ward'}</button>
           </form>}
           {loadingWards ? <p className="mt-4 text-sm text-slate-500" role="status">Loading wards…</p> : wards.length ? <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{wards.map((ward) => <button key={ward.id} type="button" onClick={() => { if (selectedWardId === ward.id) return; setSelectedWardId(ward.id); setSelectedRoomId(''); setRooms([]); setBeds([]); setLoadingRooms(Boolean(canReadRooms)); setRoomError(''); setLoadingBeds(false); setBedError(''); setNotice(''); }} aria-pressed={selectedWardId === ward.id} className={`rounded-xl border p-3 text-left ${selectedWardId === ward.id ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:border-slate-300'}`}><span className="block font-semibold text-slate-900">{ward.name}</span><span className="mt-1 block text-xs text-slate-500">{ward.code}</span><span className="mt-2 block"><Status active={ward.active} /></span></button>)}</div> : <p className="mt-4 text-sm text-slate-500">No wards are recorded for this facility.</p>}
         </>}
@@ -259,14 +259,14 @@ export function HospitalLocationsManagement({ token }: { token: string }) {
       {selectedWard && <section className={sectionClass} aria-labelledby="room-section-title"><RevealMarker openKey={selectedWardId}/>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 id="room-section-title" className="text-lg font-semibold text-slate-950">2. Rooms</h2><p className="mt-1 text-sm text-slate-500">Ward: {selectedWard.name}</p></div>
-          {canCreateRooms && canReadRooms && <button type="button" onClick={() => { setRoomFormOpen((open) => !open); setRoomError(''); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800">{roomFormOpen ? 'Cancel' : 'Add room'}</button>}
+          {canCreateRooms && canReadRooms && <button type="button" onClick={() => { setRoomFormOpen((open) => !open); setRoomError(''); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">{roomFormOpen ? 'Cancel' : 'Add room'}</button>}
         </div>
         {!canReadRooms ? <p className="mt-4 text-sm text-amber-900">Room read access is required to continue through the hierarchy.</p> : <>
           {roomError && <p className="mt-3 text-sm text-rose-700" role="alert">{roomError}</p>}
           {!canCreateRooms && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Room creation requires <code>rooms.create</code>.{canManageRolePermissions ? <> Use <Link href="/roles" className="font-semibold underline">Roles &amp; Permissions</Link> to add this existing permission to the appropriate organization role.</> : ' Ask a user with roles.permission.manage to update the organization role.'}</p>}
           {roomFormOpen && canCreateRooms && <form onSubmit={createRoom} className="mt-4 flex flex-col gap-3 rounded-xl bg-slate-50 p-4 sm:flex-row sm:items-end">
             <label className="flex-1 text-xs font-semibold text-slate-700">Room number<input required maxLength={100} className={`${inputClass} mt-1`} value={roomNumber} onChange={(event) => setRoomNumber(event.target.value)} /></label>
-            <button disabled={saving !== null} className="min-h-10 rounded-lg border border-blue-700 px-4 text-sm font-semibold text-blue-800 disabled:opacity-50">{saving === 'room' ? 'Saving…' : 'Create active room'}</button>
+            <button disabled={saving !== null} className="min-h-10 rounded-lg border border-blue-700 px-4 text-sm font-semibold text-blue-800 disabled:opacity-50 btn-tone btn-confirm">{saving === 'room' ? 'Saving…' : 'Create active room'}</button>
           </form>}
           {loadingRooms ? <p className="mt-4 text-sm text-slate-500" role="status">Loading rooms…</p> : rooms.length ? <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{rooms.map((room) => <button key={room.id} type="button" onClick={() => { if (selectedRoomId === room.id) return; setSelectedRoomId(room.id); setBeds([]); setLoadingBeds(Boolean(canReadBeds)); setBedError(''); setNotice(''); }} aria-pressed={selectedRoomId === room.id} className={`rounded-xl border p-3 text-left ${selectedRoomId === room.id ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:border-slate-300'}`}><span className="block font-semibold text-slate-900">Room {room.roomNumber}</span><span className="mt-2 block"><Status active={room.active} /></span></button>)}</div> : <p className="mt-4 text-sm text-slate-500">No rooms are recorded for this ward.</p>}
         </>}
@@ -275,14 +275,14 @@ export function HospitalLocationsManagement({ token }: { token: string }) {
       {selectedRoom && selectedWard && <section className={sectionClass} aria-labelledby="bed-section-title">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 id="bed-section-title" className="text-lg font-semibold text-slate-950">3. Beds</h2><p className="mt-1 text-sm text-slate-500">{selectedWard.name} · Room {selectedRoom.roomNumber}</p></div>
-          {canCreateBeds && canReadBeds && <button type="button" onClick={() => { setBedFormOpen((open) => !open); setBedError(''); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800">{bedFormOpen ? 'Cancel' : 'Add bed'}</button>}
+          {canCreateBeds && canReadBeds && <button type="button" onClick={() => { setBedFormOpen((open) => !open); setBedError(''); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">{bedFormOpen ? 'Cancel' : 'Add bed'}</button>}
         </div>
         {!canReadBeds ? <p className="mt-4 text-sm text-amber-900">Bed read access is required to view this room.</p> : <>
           {bedError && <p className="mt-3 text-sm text-rose-700" role="alert">{bedError}</p>}
           {bedFormOpen && canCreateBeds && <form onSubmit={createBed} className="mt-4 flex flex-col gap-3 rounded-xl bg-slate-50 p-4 sm:flex-row sm:items-end">
             <label className="flex-1 text-xs font-semibold text-slate-700">Bed number<input required maxLength={100} className={`${inputClass} mt-1`} value={bedNumber} onChange={(event) => setBedNumber(event.target.value)} /></label>
             <p className="text-xs text-slate-600">New beds are created active and available.</p>
-            <button disabled={saving !== null} className="min-h-10 rounded-lg border border-blue-700 px-4 text-sm font-semibold text-blue-800 disabled:opacity-50">{saving === 'bed' ? 'Saving…' : 'Create available bed'}</button>
+            <button disabled={saving !== null} className="min-h-10 rounded-lg border border-blue-700 px-4 text-sm font-semibold text-blue-800 disabled:opacity-50 btn-tone btn-confirm">{saving === 'bed' ? 'Saving…' : 'Create available bed'}</button>
           </form>}
           {loadingBeds ? <p className="mt-4 text-sm text-slate-500" role="status">Loading beds…</p> : beds.length ? <div className="mt-4 divide-y divide-slate-100">{beds.map((bed) => <div key={bed.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-semibold text-slate-900">Bed {bed.bedNumber}{bed.bedType ? ` · ${bed.bedType}` : ''}</p><p className="mt-1 text-xs text-slate-500">{bed.id}</p></div><Status active={bed.active} status={bed.operationalStatus} /></div>)}</div> : <p className="mt-4 text-sm text-slate-500">No beds are recorded for this room.</p>}
         </>}

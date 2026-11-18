@@ -156,7 +156,7 @@ export function ReferralsWorkspace() {
         <h1 className="mt-1 text-2xl font-semibold text-slate-950">Referrals</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-600">Track referrals from request to completion. Accept or decline incoming requests, then complete them once the patient has been seen.</p>
       </div>
-      {canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800`}>New referral</button>}
+      {canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>New referral</button>}
     </header>
 
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
@@ -170,7 +170,7 @@ export function ReferralsWorkspace() {
     <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_200px_auto]" onSubmit={(event) => { event.preventDefault(); setAppliedQ(q.trim()); setPage(1); }}>
       <Field label="Search"><input className={inputClass} value={q} onChange={(event) => setQ(event.target.value)} placeholder="Patient, MRN, reason or destination" /></Field>
       <Field label="Priority"><select className={inputClass} value={priority} onChange={(event) => { setPriority(event.target.value); setPage(1); }}><option value="">Any priority</option>{PRIORITIES.map((value) => <option key={value} value={value}>{human(value)}</option>)}</select></Field>
-      <div className="flex items-end"><button type="submit" className={`${buttonClass} w-full border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}>Search</button></div>
+      <div className="flex items-end"><button type="submit" className={`${buttonClass} w-full border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 btn-tone btn-view`}>Search</button></div>
     </form>
 
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -188,7 +188,7 @@ export function ReferralsWorkspace() {
             </li>)}</ul>}
         {meta.totalPages > 1 && <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm">
           <span className="text-slate-500">{meta.total} referrals · page {page} of {meta.totalPages}</span>
-          <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Next</button></span>
+          <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Next</button></span>
         </div>}
       </section>
 
@@ -219,7 +219,7 @@ export function ReferralsWorkspace() {
               {actionError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{actionError}</p>}
               <div className="flex gap-2">
                 <button type="button" disabled={busy} onClick={() => void runAction(selected, pending)} className={`${buttonClass} ${pending === 'decline' || pending === 'cancel' ? 'bg-rose-700 hover:bg-rose-800' : 'bg-blue-700 hover:bg-blue-800'} text-white`}>{busy ? 'Saving…' : `Confirm ${REFERRAL_ACTION_RULES[pending].label.toLowerCase()}`}</button>
-                <button type="button" disabled={busy} onClick={() => { setPending(null); setReason(''); setActionError(''); }} className={`${buttonClass} border border-slate-300 bg-white text-slate-700`}>Back</button>
+                <button type="button" disabled={busy} onClick={() => { setPending(null); setReason(''); setActionError(''); }} className={`${buttonClass} border border-slate-300 bg-white text-slate-700 btn-tone btn-secondary`}>Back</button>
               </div>
             </> : <div className="flex flex-wrap gap-2">
               {availableReferralActions(selected.status).map((action) => <button key={action} type="button" disabled={!canDo(action)}
@@ -313,8 +313,8 @@ function CreateReferralDialog({ api, canReadDepartments, onClose, onCreated }: {
         <Field label="Reason for referral"><textarea required className={`${inputClass} min-h-28 py-2`} maxLength={5000} value={form.reason} onChange={set('reason')} /></Field>
         <Field label="Notes (optional)"><textarea className={`${inputClass} min-h-20 py-2`} maxLength={5000} value={form.notes} onChange={set('notes')} /></Field>
         <div className="flex justify-end gap-2">
-          <button type="button" disabled={saving} onClick={onClose} className={`${buttonClass} border border-slate-300 bg-white text-slate-700`}>Cancel</button>
-          <button type="submit" disabled={saving} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800`}>{saving ? 'Creating…' : 'Create referral'}</button>
+          <button type="button" disabled={saving} onClick={onClose} className={`${buttonClass} border border-slate-300 bg-white text-slate-700 btn-tone btn-danger`}>Cancel</button>
+          <button type="submit" disabled={saving} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>{saving ? 'Creating…' : 'Create referral'}</button>
         </div>
       </form>
     </section>

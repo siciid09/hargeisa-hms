@@ -126,7 +126,7 @@ export function CarePlansWorkspace() {
         <h1 className="mt-1 text-2xl font-semibold text-slate-950">Care Plans</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-600">All care plans across patients. Overdue reviews are listed first. Changes are versioned and audited.</p>
       </div>
-      {canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800`}>New care plan</button>}
+      {canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>New care plan</button>}
     </header>
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
 
@@ -137,7 +137,7 @@ export function CarePlansWorkspace() {
     </div>
     <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_auto]" onSubmit={(event) => { event.preventDefault(); setAppliedQ(q.trim()); setPage(1); }}>
       <Field label="Search"><input className={inputClass} value={q} onChange={(event) => setQ(event.target.value)} placeholder="Patient, MRN or plan title" /></Field>
-      <div className="flex items-end"><button type="submit" className={`${buttonClass} w-full border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}>Search</button></div>
+      <div className="flex items-end"><button type="submit" className={`${buttonClass} w-full border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 btn-tone btn-view`}>Search</button></div>
     </form>
 
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
@@ -154,7 +154,7 @@ export function CarePlansWorkspace() {
             </li>)}</ul>}
         {meta.totalPages > 1 && <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm">
           <span className="text-slate-500">{meta.total} plans · page {page} of {meta.totalPages}</span>
-          <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Next</button></span>
+          <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Next</button></span>
         </div>}
       </section>
       <aside aria-label="Care plan details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
@@ -247,7 +247,7 @@ function PlanDetail({ plan, api, canUpdate, canRevise, canReadGoals, canAddGoal,
       {open && canAddGoal && <form onSubmit={addGoal} className="mt-3 grid gap-2 sm:grid-cols-[1fr_140px_auto]">
         <input className={inputClass} maxLength={2000} value={goalText} onChange={(event) => setGoalText(event.target.value)} placeholder="New goal" aria-label="New goal" />
         <input className={inputClass} type="date" value={goalTarget} onChange={(event) => setGoalTarget(event.target.value)} aria-label="Goal target date" />
-        <button type="submit" disabled={busy || !goalText.trim()} className={`${buttonClass} border border-slate-300 bg-white text-slate-800`}>Add</button>
+        <button type="submit" disabled={busy || !goalText.trim()} className={`${buttonClass} border border-slate-300 bg-white text-slate-800 btn-tone btn-confirm`}>Add</button>
       </form>}
     </div>
     <Link href={`/patients/${encodeURIComponent(plan.patientId)}`} className="inline-block text-sm font-semibold text-blue-700 hover:text-blue-900">Open patient record →</Link>
@@ -257,8 +257,8 @@ function PlanDetail({ plan, api, canUpdate, canRevise, canReadGoals, canAddGoal,
         <Field label={pending === 'activate' ? 'Note (optional)' : 'Reason (required)'}><textarea className={`${inputClass} min-h-20 py-2`} maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
         {actionError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{actionError}</p>}
         <div className="flex gap-2">
-          <button type="button" disabled={busy} onClick={() => void act(pending)} className={`${buttonClass} ${pending === 'discontinue' ? 'bg-rose-700 hover:bg-rose-800' : 'bg-blue-700 hover:bg-blue-800'} text-white`}>{busy ? 'Saving…' : 'Confirm'}</button>
-          <button type="button" disabled={busy} onClick={() => { setPending(null); setReason(''); setActionError(''); }} className={`${buttonClass} border border-slate-300 bg-white text-slate-700`}>Back</button>
+          <button type="button" disabled={busy} onClick={() => void act(pending)} className={`${buttonClass} ${pending === 'discontinue' ? 'bg-rose-700 hover:bg-rose-800' : 'bg-blue-700 hover:bg-blue-800'} text-white btn-tone btn-confirm`}>{busy ? 'Saving…' : 'Confirm'}</button>
+          <button type="button" disabled={busy} onClick={() => { setPending(null); setReason(''); setActionError(''); }} className={`${buttonClass} border border-slate-300 bg-white text-slate-700 btn-tone btn-secondary`}>Back</button>
         </div>
       </> : <>
         {actionError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{actionError}</p>}
@@ -315,7 +315,7 @@ function CreatePlanDialog({ api, onClose, onCreated }: { api: Api; onClose: () =
         <Field label="Title"><input className={inputClass} maxLength={255} value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} /></Field>
         <Field label="Description"><textarea className={`${inputClass} min-h-24 py-2`} maxLength={2000} value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} /></Field>
         <Field label="Start as"><select className={inputClass} value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}><option value="draft">Draft</option><option value="active">Active</option></select></Field>
-        <div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={onClose} className={`${buttonClass} border border-slate-300 bg-white text-slate-700`}>Cancel</button><button type="submit" disabled={saving} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800`}>{saving ? 'Creating…' : 'Create care plan'}</button></div>
+        <div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={onClose} className={`${buttonClass} border border-slate-300 bg-white text-slate-700 btn-tone btn-danger`}>Cancel</button><button type="submit" disabled={saving} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>{saving ? 'Creating…' : 'Create care plan'}</button></div>
       </form>
     </section>
   </div>;

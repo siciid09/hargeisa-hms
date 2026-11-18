@@ -67,11 +67,11 @@ export function BloodTraceLookup({ token, facilityId, canTraceDonors }: { token:
     </div>
     {kind === 'patients' ? <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
       <PatientSearchField token={token} name="" value={patient} onChange={(p) => { setPatient(p); setData(null); }} />
-      <button type="button" disabled={!patient || busy} onClick={() => void trace()} className="min-h-10 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Searching…' : 'Show history'}</button>
+      <button type="button" disabled={!patient || busy} onClick={() => void trace()} className="min-h-10 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50 btn-tone btn-view">{busy ? 'Searching…' : 'Show history'}</button>
     </div> : <div className="space-y-2">
       <form onSubmit={(e) => void findDonors(e)} className="flex flex-wrap gap-2">
         <input aria-label="Donor name or number" value={donorQuery} onChange={(e) => setDonorQuery(e.target.value)} placeholder="Donor name or donor number" className="min-h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-sm" />
-        <button className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold">Find donor</button>
+        <button className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold btn-tone btn-view">Find donor</button>
       </form>
       {donors && (donors.length === 0 ? <p className="text-sm text-slate-500">No donors match.</p> : <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">{donors.map((d) => <li key={d.id}>
         <button type="button" onClick={() => { setDonor(d); setData(null); }} className={`w-full px-3 py-2 text-left text-sm hover:bg-blue-50 ${donor?.id === d.id ? 'bg-blue-50' : ''}`}><strong>{d.name}</strong> <span className="text-slate-500">{d.detail}</span></button></li>)}</ul>)}

@@ -68,7 +68,7 @@ export function LaboratoryOverview({ token, permissions, onOpen }: LabOverviewPr
   }, [permissions, revision, token]);
 
   return <div className="lab-overview">
-    <SectionHeading title="Operational overview" description="Live work queue totals from the Laboratory services." action={<button type="button" className="lab-button lab-button-secondary" onClick={reload} disabled={loading}>Refresh</button>}/>
+    <SectionHeading title="Operational overview" description="Live work queue totals from the Laboratory services." action={<button type="button" className="lab-button lab-button-secondary btn-tone btn-secondary" onClick={reload} disabled={loading}>Refresh</button>}/>
     {error && <LabNotice kind="error" onDismiss={() => setError('')}>{error}</LabNotice>}
     {loading && metrics.length === 0 ? <div className="lab-overview-loading"><LabLoading label="Loading Laboratory work queues"/></div>
       : metrics.length === 0 ? <LabEmpty title="No Laboratory queues available" detail="Your account does not have read access to a Laboratory work queue."/>
@@ -77,7 +77,7 @@ export function LaboratoryOverview({ token, permissions, onOpen }: LabOverviewPr
         </button>)}</div>}
 
     {permissions.has('lab_results.read') && <section className="lab-recent-section" aria-labelledby="lab-recent-title">
-      <div className="lab-recent-heading"><div><h2 id="lab-recent-title">Recent results</h2><p>Latest results returned by the Laboratory service.</p></div><button type="button" className="lab-text-button" onClick={() => onOpen('results')}>Open results</button></div>
+      <div className="lab-recent-heading"><div><h2 id="lab-recent-title">Recent results</h2><p>Latest results returned by the Laboratory service.</p></div><button type="button" className="lab-text-button btn-tone btn-view" onClick={() => onOpen('results')}>Open results</button></div>
       {loading && recent.length === 0 ? <LabLoading label="Loading recent results"/>
         : recent.length === 0 ? <p className="lab-muted">No results are available yet.</p>
           : <div className="lab-table-scroll"><table className="lab-table"><caption className="lab-visually-hidden">Recent laboratory results</caption><thead><tr><th>Patient</th><th>Test</th><th>Status</th><th>Reported</th><th>Critical</th></tr></thead><tbody>{recent.map((row) => <tr key={String(row.id)}>

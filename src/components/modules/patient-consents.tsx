@@ -66,7 +66,7 @@ export function PatientConsents({ patientId, token, permissions }: { patientId: 
   return <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="patient-consents-title">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 id="patient-consents-title" className="text-lg font-semibold text-slate-950">Consents</h2><p className="text-sm text-slate-600">Signed by the patient or a guardian, with a staff witness. Consents are withdrawn, never edited.</p></div>
-      {canCreate && <button type="button" onClick={() => setAdding((value) => !value)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800`}>{adding ? 'Close form' : 'Record consent'}</button>}
+      {canCreate && <button type="button" onClick={() => setAdding((value) => !value)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>{adding ? 'Close form' : 'Record consent'}</button>}
     </div>
     {notice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900">{notice}</p>}
     {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
@@ -76,7 +76,7 @@ export function PatientConsents({ patientId, token, permissions }: { patientId: 
       : <ul className="mt-4 divide-y divide-slate-100">{consents.map((consent) => <li key={consent.id} className="py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-medium text-slate-900">{human(consent.consentType)} <span className={`ml-2 rounded-full border px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[consent.status]}`}>{human(consent.status)}</span></p>
-            {canWithdraw && consent.status !== 'withdrawn' && withdrawing !== consent.id && <button type="button" onClick={() => { setWithdrawing(consent.id); setReason(''); }} className={`${buttonClass} border border-rose-300 bg-white text-rose-800`}>Withdraw</button>}
+            {canWithdraw && consent.status !== 'withdrawn' && withdrawing !== consent.id && <button type="button" onClick={() => { setWithdrawing(consent.id); setReason(''); }} className={`${buttonClass} border border-rose-300 bg-white text-rose-800 btn-tone btn-danger`}>Withdraw</button>}
           </div>
           <p className="mt-1 text-sm text-slate-700">Signed by {consent.signedByName || '—'} ({consent.signedByPatient ? 'patient' : human(consent.signerRelationship)}) on {when(consent.grantedAt)} · witness {consent.witnessName || '—'}{consent.expiresAt ? ` · expires ${when(consent.expiresAt)}` : ''}</p>
           {consent.signerCapacityNote && <p className="text-xs text-slate-500">Why a representative signed: {consent.signerCapacityNote}</p>}
@@ -84,8 +84,8 @@ export function PatientConsents({ patientId, token, permissions }: { patientId: 
           {consent.status === 'withdrawn' && <p className="text-xs text-rose-800">Withdrawn {when(consent.withdrawnAt)}{consent.withdrawalReason ? ` — ${consent.withdrawalReason}` : ''}</p>}
           {withdrawing === consent.id && <div className="mt-2 flex flex-wrap gap-2">
             <input className={`${inputClass} max-w-sm`} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason for withdrawal (required)" aria-label="Reason for withdrawal" />
-            <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => void withdraw(consent.id)} className={`${buttonClass} bg-rose-700 text-white`}>{busy ? 'Saving…' : 'Confirm withdrawal'}</button>
-            <button type="button" onClick={() => setWithdrawing(null)} className={`${buttonClass} border border-slate-300 bg-white`}>Back</button>
+            <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => void withdraw(consent.id)} className={`${buttonClass} bg-rose-700 text-white btn-tone btn-confirm`}>{busy ? 'Saving…' : 'Confirm withdrawal'}</button>
+            <button type="button" onClick={() => setWithdrawing(null)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Back</button>
           </div>}
         </li>)}</ul>}
   </section>;
@@ -129,6 +129,6 @@ function ConsentForm({ api, patientId, onSaved }: { api: Api; patientId: string;
       <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Expires (optional)</span><input type="date" className={inputClass} value={form.expiresAt} onChange={set('expiresAt')} /></label>
     </div>
     <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Notes (optional)</span><textarea className={`${inputClass} min-h-16 py-2`} maxLength={2000} value={form.notes} onChange={set('notes')} /></label>
-    <button type="submit" disabled={saving} className={`${buttonClass} bg-blue-700 text-white`}>{saving ? 'Saving…' : 'Record consent'}</button>
+    <button type="submit" disabled={saving} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>{saving ? 'Saving…' : 'Record consent'}</button>
   </form>;
 }

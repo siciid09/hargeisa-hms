@@ -81,7 +81,7 @@ export function MaternityWorkspace() {
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div><p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Maternity</p><h1 className="mt-1 text-2xl font-semibold text-slate-950">Maternity</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-600">Antenatal → labour → delivery → postnatal. Danger signs (hypertension, abnormal fetal heart rate, haemorrhage, low Apgar) are flagged automatically.</p></div>
-      {permissions.has('antenatal.create') && <button type="button" onClick={() => setRegistering(true)} className={`${buttonClass} bg-blue-700 px-4 text-white`}>Register pregnancy</button>}
+      {permissions.has('antenatal.create') && <button type="button" onClick={() => setRegistering(true)} className={`${buttonClass} bg-blue-700 px-4 text-white btn-tone btn-confirm`}>Register pregnancy</button>}
     </header>
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
     <div className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Maternity view">
@@ -163,7 +163,7 @@ function RegisterDialog({ api, onClose, onDone }: { api: Api; onClose: () => voi
     </div>
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.highRisk} onChange={(e) => setF({ ...f, highRisk: e.target.checked })} />High-risk pregnancy</label>
     {f.highRisk && <Field label="High-risk reasons"><input className={inputClass} value={f.highRiskReasons} onChange={(e) => setF({ ...f, highRiskReasons: e.target.value })} /></Field>}
-    <button type="submit" disabled={busy} className={`${buttonClass} bg-blue-700 text-white`}>{busy ? 'Saving…' : 'Register'}</button>
+    <button type="submit" disabled={busy} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>{busy ? 'Saving…' : 'Register'}</button>
   </form></Modal>;
 }
 
@@ -221,8 +221,8 @@ function ActionDialog({ api, pregnancy, action, onClose, onDone }: { api: Api; p
       {(['birthWeightG', 'apgar1', 'apgar5'] as const).map((k) => <Field key={k} label={k === 'birthWeightG' ? 'Weight (g)' : k === 'apgar1' ? 'Apgar 1 min' : 'Apgar 5 min'}><input type="number" className={inputClass} value={b[k]} onChange={(e) => setBabies(babies.map((x, j) => j === i ? { ...x, [k]: e.target.value } : x))} /></Field>)}
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={b.resuscitationRequired} onChange={(e) => setBabies(babies.map((x, j) => j === i ? { ...x, resuscitationRequired: e.target.checked } : x))} />Resuscitation</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={b.vitaminKGiven} onChange={(e) => setBabies(babies.map((x, j) => j === i ? { ...x, vitaminKGiven: e.target.checked } : x))} />Vitamin K given</label>
-    </div>)}<button type="button" onClick={() => setBabies([...babies, { sexAtBirth: 'female', birthWeightG: '', apgar1: '', apgar5: '', resuscitationRequired: false, vitaminKGiven: true }])} className={`${buttonClass} border border-slate-300 bg-white`}>Add another baby</button></div>}
+    </div>)}<button type="button" onClick={() => setBabies([...babies, { sexAtBirth: 'female', birthWeightG: '', apgar1: '', apgar5: '', resuscitationRequired: false, vitaminKGiven: true }])} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-confirm`}>Add another baby</button></div>}
     {action !== 'discharge' && action !== 'close' && <Field label="Notes"><textarea className={`${inputClass} min-h-16 py-2`} value={v.notes ?? ''} onChange={set('notes')} /></Field>}
-    <button type="submit" disabled={busy} className={`${buttonClass} bg-blue-700 text-white`}>{busy ? 'Saving…' : 'Save'}</button>
+    <button type="submit" disabled={busy} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>{busy ? 'Saving…' : 'Save'}</button>
   </form></Modal>;
 }

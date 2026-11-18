@@ -122,7 +122,7 @@ export function ClinicalHandoversWorkspace() {
         <h1 className="mt-1 text-2xl font-semibold text-slate-950">Clinical Handovers</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-600">Handovers addressed to you that still need acknowledging come first. Only the named recipient can acknowledge, and every acknowledgement is audited.</p>
       </div>
-      {canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800`}>Send handover</button>}
+      {canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>Send handover</button>}
     </header>
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
     <div className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Handover box">
@@ -131,7 +131,7 @@ export function ClinicalHandoversWorkspace() {
     </div>
     <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_auto]" onSubmit={(event) => { event.preventDefault(); setAppliedQ(q.trim()); setPage(1); }}>
       <Field label="Search"><input className={inputClass} value={q} onChange={(event) => setQ(event.target.value)} placeholder="Patient, MRN, type or situation" /></Field>
-      <div className="flex items-end"><button type="submit" className={`${buttonClass} w-full border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}>Search</button></div>
+      <div className="flex items-end"><button type="submit" className={`${buttonClass} w-full border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 btn-tone btn-view`}>Search</button></div>
     </form>
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
       <section aria-label="Handover list" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -147,7 +147,7 @@ export function ClinicalHandoversWorkspace() {
             </li>)}</ul>}
         {meta.totalPages > 1 && <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm">
           <span className="text-slate-500">{meta.total} handovers · page {page} of {meta.totalPages}</span>
-          <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Next</button></span>
+          <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Next</button></span>
         </div>}
       </section>
       <aside aria-label="Handover details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
@@ -164,7 +164,7 @@ export function ClinicalHandoversWorkspace() {
             .map(([label, value]) => <div key={label}><h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</h3><p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">{value || '—'}</p></div>)}
           <Link href={`/patients/${encodeURIComponent(selected.patientId)}`} className="inline-block text-sm font-semibold text-blue-700 hover:text-blue-900">Open patient record →</Link>
           {actionError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{actionError}</p>}
-          {!selected.acknowledgedAt && selected.isForMe && canAcknowledge && <button type="button" disabled={busy} onClick={() => void acknowledge(selected)} className={`${buttonClass} w-full bg-blue-700 text-white hover:bg-blue-800`}>{busy ? 'Saving…' : 'Acknowledge — I have received this handover'}</button>}
+          {!selected.acknowledgedAt && selected.isForMe && canAcknowledge && <button type="button" disabled={busy} onClick={() => void acknowledge(selected)} className={`${buttonClass} w-full bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>{busy ? 'Saving…' : 'Acknowledge — I have received this handover'}</button>}
           {!selected.acknowledgedAt && !selected.isForMe && <p className="text-xs text-slate-500">Only {selected.toStaffName || 'the named recipient'} can acknowledge this handover.</p>}
         </div>}
       </aside>
@@ -239,7 +239,7 @@ function SendHandoverDialog({ api, onClose, onSent }: { api: Api; onClose: () =>
         <Field label="Assessment"><textarea className={`${inputClass} min-h-16 py-2`} maxLength={4000} value={form.assessment} onChange={set('assessment')} /></Field>
         <Field label="Recommendation"><textarea className={`${inputClass} min-h-16 py-2`} maxLength={4000} value={form.recommendation} onChange={set('recommendation')} /></Field>
         <Field label="Pending items"><textarea className={`${inputClass} min-h-16 py-2`} maxLength={4000} value={form.pendingItems} onChange={set('pendingItems')} /></Field>
-        <div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={onClose} className={`${buttonClass} border border-slate-300 bg-white text-slate-700`}>Cancel</button><button type="submit" disabled={saving} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800`}>{saving ? 'Sending…' : 'Send handover'}</button></div>
+        <div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={onClose} className={`${buttonClass} border border-slate-300 bg-white text-slate-700 btn-tone btn-danger`}>Cancel</button><button type="submit" disabled={saving} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>{saving ? 'Sending…' : 'Send handover'}</button></div>
       </form>
     </section>
   </div>;

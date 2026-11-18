@@ -99,7 +99,7 @@ export function ClinicalPatientSearch() {
       <form className="flex flex-col gap-3 sm:flex-row" onSubmit={(event) => void search(event)}>
         <label className="sr-only" htmlFor="clinical-patient-search">Search by patient name or MRN</label>
         <div className="relative flex-1"><Icon name="search" size={18} /><input id="clinical-patient-search" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Patient name or medical record number" autoComplete="off" className="min-h-12 w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100" /></div>
-        <button disabled={loading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">{loading ? 'Searching…' : 'Search patients'}</button>
+        <button disabled={loading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 btn-tone btn-view">{loading ? 'Searching…' : 'Search patients'}</button>
       </form>
       {error && <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900" role="alert">{error}</p>}
     </section>

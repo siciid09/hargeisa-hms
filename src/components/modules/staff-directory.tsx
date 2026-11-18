@@ -39,7 +39,7 @@ export function StaffDirectory() {
       <label className="min-w-64 flex-1 text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Search</span>
         <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} placeholder="Name, title or department" className="min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" /></label>
       <label className="flex min-h-10 items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={onDutyOnly} onChange={(e) => setOnDutyOnly(e.target.checked)} />On duty now</label>
-      <button type="submit" className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white">Search</button>
+      <button type="submit" className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white btn-tone btn-view">Search</button>
     </form>
     {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
     {loading && !entries ? <p className="text-sm text-slate-500">Loading directory…</p>

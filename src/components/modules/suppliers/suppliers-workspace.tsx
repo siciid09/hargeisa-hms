@@ -190,7 +190,7 @@ export function SuppliersWorkspace() {
   return <main className="mx-auto max-w-[1500px] space-y-5 p-4 sm:p-6">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">Operations / Directory</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">Suppliers</h1><p className="mt-1 max-w-2xl text-sm text-slate-600">Manage organization-scoped supplier details while retaining references in financial and inventory history.</p></div>
-      {canCreate && <button type="button" onClick={() => { setActionError(''); setFormMode('create'); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800">Add supplier</button>}
+      {canCreate && <button type="button" onClick={() => { setActionError(''); setFormMode('create'); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">Add supplier</button>}
     </header>
 
     {summary && <section aria-label="Supplier summary" className="grid gap-3 sm:grid-cols-3">
@@ -207,7 +207,7 @@ export function SuppliersWorkspace() {
           <input id="supplier-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search code, name, contact, phone, email or tax number" className="min-h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" />
           <label className="sr-only" htmlFor="supplier-status">Filter by status</label>
           <select id="supplier-status" value={status} onChange={(event) => { setStatus(event.target.value); setOffset(0); }} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
-          <button type="submit" className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Search</button>
+          <button type="submit" className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 btn-tone btn-view">Search</button>
         </form>
         {error && <p role="alert" className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
         {state === 'loading' ? <div className="py-12 text-center text-sm text-slate-500">Loading suppliers…</div> : list.items.length === 0 ? <div className="rounded-lg border border-dashed border-slate-300 px-4 py-10 text-center"><p className="text-sm font-semibold text-slate-800">No suppliers found</p><p className="mt-1 text-sm text-slate-500">Create a supplier or adjust the search and status filters.</p></div> : <div className="overflow-x-auto">
@@ -222,7 +222,7 @@ export function SuppliersWorkspace() {
         </div>}
         <footer className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
           <span>{list.total === 0 ? '0 results' : `Showing ${offset + 1}–${Math.min(offset + list.items.length, list.total)} of ${list.total}`}</span>
-          <div className="flex gap-2"><button type="button" disabled={offset === 0 || state === 'loading'} onClick={() => setOffset((current) => Math.max(0, current - 25))} className="min-h-8 rounded-md border border-slate-300 px-3 font-semibold text-slate-700 disabled:opacity-40">Previous</button><button type="button" disabled={offset + list.items.length >= list.total || state === 'loading'} onClick={() => setOffset((current) => current + 25)} className="min-h-8 rounded-md border border-slate-300 px-3 font-semibold text-slate-700 disabled:opacity-40">Next</button></div>
+          <div className="flex gap-2"><button type="button" disabled={offset === 0 || state === 'loading'} onClick={() => setOffset((current) => Math.max(0, current - 25))} className="min-h-8 rounded-md border border-slate-300 px-3 font-semibold text-slate-700 disabled:opacity-40 btn-tone btn-secondary">Previous</button><button type="button" disabled={offset + list.items.length >= list.total || state === 'loading'} onClick={() => setOffset((current) => current + 25)} className="min-h-8 rounded-md border border-slate-300 px-3 font-semibold text-slate-700 disabled:opacity-40 btn-tone btn-secondary">Next</button></div>
         </footer>
       </Panel>
 
@@ -244,9 +244,9 @@ export function SuppliersWorkspace() {
             {([['Expenses', 'expenses'], ['Inventory batches', 'inventory_batches'], ['Purchase orders', 'purchase_orders'], ['Goods receipts', 'goods_receipts']] as const).map(([label, key]) => <div key={key} className="flex justify-between gap-2"><dt>{label}</dt><dd className="font-semibold tabular-nums">{value(detail.references, key, '0')}</dd></div>)}
           </dl></div>
           {(canUpdate || (value(detail.supplier, 'status') === 'active' ? canDeactivate : canActivate)) && <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-            {canUpdate && <button type="button" onClick={() => { setActionError(''); setFormMode('edit'); }} className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Edit details</button>}
-            {value(detail.supplier, 'status') === 'active' && canDeactivate && <button type="button" disabled={busy} onClick={() => void changeStatus('deactivate')} className="min-h-9 rounded-lg border border-amber-200 bg-amber-50 px-3 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50">Deactivate</button>}
-            {value(detail.supplier, 'status') === 'inactive' && canActivate && <button type="button" disabled={busy} onClick={() => void changeStatus('activate')} className="min-h-9 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50">Activate</button>}
+            {canUpdate && <button type="button" onClick={() => { setActionError(''); setFormMode('edit'); }} className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 btn-tone btn-view">Edit details</button>}
+            {value(detail.supplier, 'status') === 'active' && canDeactivate && <button type="button" disabled={busy} onClick={() => void changeStatus('deactivate')} className="min-h-9 rounded-lg border border-amber-200 bg-amber-50 px-3 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50 btn-tone btn-danger">Deactivate</button>}
+            {value(detail.supplier, 'status') === 'inactive' && canActivate && <button type="button" disabled={busy} onClick={() => void changeStatus('activate')} className="min-h-9 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50 btn-tone btn-confirm">Activate</button>}
           </div>}
           <div><h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Recent activity</h4>{detail.history.length === 0 ? <p className="mt-2 text-xs text-slate-500">No activity has been recorded.</p> : <ol className="mt-2 space-y-2">{detail.history.map((entry, index) => <li key={`${value(entry, 'action')}-${index}`} className="border-l-2 border-slate-200 pl-3 text-xs"><p className="font-semibold text-slate-800">{value(entry, 'action').replaceAll('.', ' ')}</p><p className="mt-0.5 text-slate-500">{date(entry.occurred_at)}{entry.actor_name ? ` · ${String(entry.actor_name)}` : ''}</p></li>)}</ol>}</div>
         </div>}

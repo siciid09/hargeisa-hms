@@ -9,6 +9,7 @@ import {
   useDebouncedValue,
   useLabPage,
 } from './laboratory-api';
+import { toneClassFor } from '@/lib/button-tone';
 
 export type PatientChoice = { id: string; label: string; mrn: string };
 export type TestChoice = {
@@ -105,7 +106,7 @@ export function PatientPicker({ token, value, onChange, disabled = false, label 
         onFocus={() => setOpen(true)}
         onBlur={() => window.setTimeout(() => setOpen(false), 120)}
         onChange={(event) => { setSearch(event.target.value); onChange(null); setOpen(true); }}/>
-      {value && <button type="button" className="lab-text-button" onClick={() => { onChange(null); setSearch(''); setOpen(true); }} disabled={disabled}>Clear</button>}
+      {value && <button type="button" className="lab-text-button btn-tone btn-secondary" onClick={() => { onChange(null); setSearch(''); setOpen(true); }} disabled={disabled}>Clear</button>}
     </div>
     {open && search.trim().length >= 2 && <div className="lab-picker-results" id={listId} role="listbox" aria-label={`${label} search results`}>
       {results.loading ? <p className="lab-picker-message" role="status">Searching patients…</p>
@@ -219,7 +220,7 @@ export function SelectField({ label, value, onChange, options, disabled = false,
 export function ActionButton({ children, onClick, disabled = false, variant = 'secondary', type = 'button' }: {
   children: React.ReactNode; onClick?: () => void; disabled?: boolean; variant?: 'primary' | 'secondary' | 'danger'; type?: 'button' | 'submit';
 }) {
-  return <button type={type} className={`lab-button lab-button-${variant}`} onClick={onClick} disabled={disabled}>{children}</button>;
+  return <button type={type} className={`lab-button lab-button-${variant} ${toneClassFor(children, variant)}`} onClick={onClick} disabled={disabled}>{children}</button>;
 }
 
 export function staffLabel(value: Record<string, unknown>): string {

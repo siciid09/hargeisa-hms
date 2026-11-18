@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { toneClassFor } from '@/lib/button-tone';
 
 type Row = Record<string, unknown>;
 type Envelope<T> = { success?: boolean; data?: T; error?: { message?: string } };
@@ -21,8 +22,8 @@ async function request<T>(token:string,path:string,init?:RequestInit):Promise<T>
 function Panel({title,right,children}:{title:string;right?:ReactNode;children:ReactNode}){return <section className="overflow-hidden rounded-xl border border-slate-200 bg-white"><header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3"><h2 className="text-sm font-semibold text-slate-900">{title}</h2>{right}</header><div className="p-4">{children}</div></section>}
 function Field({label,name,required,type='text',defaultValue,children}:{label:string;name:string;required?:boolean;type?:string;defaultValue?:string;children?:ReactNode}){return <label className="grid gap-1 text-xs font-medium text-slate-700"><span>{label}{required&&<span className="text-rose-700"> *</span>}</span>{children||<input className="min-h-10 rounded-md border border-slate-300 px-3 text-sm font-normal text-slate-900" name={name} type={type} required={required} defaultValue={defaultValue}/>}</label>}
 function Area({label,name,required,defaultValue,rows=3}:{label:string;name:string;required?:boolean;defaultValue?:string;rows?:number}){return <label className="grid gap-1 text-xs font-medium text-slate-700"><span>{label}{required&&<span className="text-rose-700"> *</span>}</span><textarea className="rounded-md border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" name={name} rows={rows} required={required} defaultValue={defaultValue}/></label>}
-function Button({children,onClick,disabled=false}:{children:ReactNode;onClick:()=>void;disabled?:boolean}){return <button type="button" disabled={disabled} onClick={onClick} className="min-h-9 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{children}</button>}
-function Submit({busy,children}:{busy:boolean;children:ReactNode}){return <button type="submit" disabled={busy} className="min-h-10 rounded-md bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60">{busy?'Saving...':children}</button>}
+function Button({children,onClick,disabled=false}:{children:ReactNode;onClick:()=>void;disabled?:boolean}){return <button type="button" disabled={disabled} onClick={onClick} className={`min-h-9 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 ${toneClassFor(children, 'secondary')}`}>{children}</button>}
+function Submit({busy,children}:{busy:boolean;children:ReactNode}){return <button type="submit" disabled={busy} className={`min-h-10 rounded-md bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60 ${toneClassFor(children)}`}>{busy?'Saving...':children}</button>}
 function Badge({children,tone='slate'}:{children:ReactNode;tone?:'slate'|'green'|'amber'|'red'}){const colors={slate:'bg-slate-100 text-slate-700',green:'bg-emerald-50 text-emerald-800',amber:'bg-amber-50 text-amber-900',red:'bg-rose-50 text-rose-800'};return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${colors[tone]}`}>{children}</span>}
 
 export function DietaryWorkspace(){

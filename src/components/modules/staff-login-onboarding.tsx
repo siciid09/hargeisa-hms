@@ -68,14 +68,14 @@ export function StaffLoginOnboarding({ staffId, defaultEmail, token, onCreated }
     <button type="button" onClick={() => { setPassword(''); onCreated(); }} className="mt-3 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">Done</button>
   </div>;
 
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white">Create login</button>;
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white btn-tone btn-confirm">Create login</button>;
 
   return <form onSubmit={submit} aria-label="Create login" className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
     <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Login email</span>
       <input type="email" autoComplete="off" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
     <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Temporary password</span>
       <span className="flex gap-2"><input type="text" autoComplete="new-password" spellCheck={false} className={`${inputClass} font-mono`} value={password} onChange={(e) => setPassword(e.target.value)} required aria-describedby="temp-password-hint" />
-        <button type="button" onClick={() => setPassword(generateTemporaryPassword())} className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800">Generate</button></span>
+        <button type="button" onClick={() => setPassword(generateTemporaryPassword())} className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 btn-tone btn-confirm">Generate</button></span>
       <span id="temp-password-hint" className={`mt-1 block text-xs ${hint ? 'text-amber-800' : 'text-slate-500'}`}>{hint || 'They must change it the first time they sign in.'}</span></label>
     <fieldset className="text-sm"><legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Roles</legend>
       {roles === null ? <p className="text-slate-500">Loading roles…</p> : <div className="grid gap-1 sm:grid-cols-2">{roles.map((r) => <label key={r.id} className="flex items-center gap-2">
@@ -83,8 +83,8 @@ export function StaffLoginOnboarding({ staffId, defaultEmail, token, onCreated }
     </fieldset>
     {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
     <div className="flex gap-2">
-      <button type="submit" disabled={busy} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Creating…' : 'Create login and assign roles'}</button>
-      <button type="button" onClick={() => { setOpen(false); setError(''); }} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm">Cancel</button>
+      <button type="submit" disabled={busy} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 btn-tone btn-confirm">{busy ? 'Creating…' : 'Create login and assign roles'}</button>
+      <button type="button" onClick={() => { setOpen(false); setError(''); }} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm btn-tone btn-danger">Cancel</button>
     </div>
   </form>;
 }

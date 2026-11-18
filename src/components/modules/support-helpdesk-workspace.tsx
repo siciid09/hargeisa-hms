@@ -186,7 +186,7 @@ export function SupportHelpdeskWorkspace() {
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Support / Helpdesk</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Report application, account, and internal IT support needs for {shell?.context.organizationName || 'your hospital'}.</p>
       </div>
-      {createAllowed && <button type="button" className={primary} onClick={() => setShowForm((value) => !value)}>{showForm ? 'Hide request form' : 'Create support ticket'}</button>}
+      {createAllowed && <button type="button" className={`${primary} btn-tone btn-confirm`} onClick={() => setShowForm((value) => !value)}>{showForm ? 'Hide request form' : 'Create support ticket'}</button>}
     </header>
     {error && <div role="alert" className="flex justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"><span>{error}</span><button type="button" onClick={() => setError('')} className="font-semibold">Dismiss</button></div>}
 
@@ -200,7 +200,7 @@ export function SupportHelpdeskWorkspace() {
         <label className="grid gap-1 text-sm font-medium">Department · optional<select className={input} disabled={!form.facilityId} value={form.departmentId} onChange={(e) => setForm((v) => ({ ...v, departmentId: e.target.value }))}><option value="">No department scope</option>{createDepartments.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
         <label className="grid gap-1 text-sm font-medium md:col-span-2">Title<input required minLength={3} maxLength={180} className={input} value={form.title} onChange={(e) => setForm((v) => ({ ...v, title: e.target.value }))} placeholder="Briefly describe the issue" /></label>
         <label className="grid gap-1 text-sm font-medium md:col-span-2">Description<textarea required minLength={3} maxLength={4000} rows={4} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={form.description} onChange={(e) => setForm((v) => ({ ...v, description: e.target.value }))} placeholder="Include the page or system, what happened, and steps to reproduce." /></label>
-        <div className="flex justify-end gap-2 md:col-span-2"><button type="button" className={secondary} onClick={() => setShowForm(false)}>Cancel</button><button className={primary} disabled={busy}>{busy ? 'Submitting…' : 'Submit request'}</button></div>
+        <div className="flex justify-end gap-2 md:col-span-2"><button type="button" className={`${secondary} btn-tone btn-danger`} onClick={() => setShowForm(false)}>Cancel</button><button className={`${primary} btn-tone btn-confirm`} disabled={busy}>{busy ? 'Submitting…' : 'Submit request'}</button></div>
       </form>
     </section>}
 
@@ -218,7 +218,7 @@ export function SupportHelpdeskWorkspace() {
           </div>
         </section>
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Support ticket list">
-          <header className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><div><h2 className="font-semibold">Tickets</h2><p className="text-xs text-slate-500">{page?.total ?? 0} matching requests</p></div><button className={secondary} type="button" onClick={() => setRefresh((v) => v + 1)}>Refresh</button></header>
+          <header className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><div><h2 className="font-semibold">Tickets</h2><p className="text-xs text-slate-500">{page?.total ?? 0} matching requests</p></div><button className={`${secondary} btn-tone btn-secondary`} type="button" onClick={() => setRefresh((v) => v + 1)}>Refresh</button></header>
           {loading ? <p className="p-6 text-sm text-slate-500">Loading support tickets…</p> : !page?.items.length
             ? <div className="p-8 text-center"><p className="font-medium">No support tickets found</p><p className="mt-1 text-sm text-slate-500">Change the filters or create a new request.</p></div>
             : <ul className="divide-y divide-slate-100">{page.items.map((row) => <li key={row.id}><button type="button" onClick={() => setSelectedId(row.id)} className={'w-full px-4 py-4 text-left transition hover:bg-slate-50 ' + (selectedId === row.id ? 'bg-blue-50' : '')}>
@@ -241,16 +241,16 @@ export function SupportHelpdeskWorkspace() {
             </dl>
             {ticket.resolutionSummary && <div className="rounded-lg bg-emerald-50 p-3"><p className="text-xs font-semibold uppercase text-emerald-800">Resolution</p><p className="mt-1 whitespace-pre-wrap text-sm">{ticket.resolutionSummary}</p></div>}
             <div className="space-y-3 border-t border-slate-100 pt-4">
-              {(can('assign') || can('reassign')) && <div className="flex gap-2"><select className={input} value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} aria-label="Choose Support assignee"><option value="">Choose authorized Support staff</option>{assignees.map((v) => <option key={v.id} value={v.id}>{v.displayName}</option>)}</select>{can('assign') && <button className={primary} disabled={busy || !assigneeId} onClick={() => void act('assign', { staffId: assigneeId })}>Assign</button>}{can('reassign') && <button className={secondary} disabled={busy || !assigneeId} onClick={() => void act('reassign', { staffId: assigneeId })}>Reassign</button>}</div>}
+              {(can('assign') || can('reassign')) && <div className="flex gap-2"><select className={input} value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} aria-label="Choose Support assignee"><option value="">Choose authorized Support staff</option>{assignees.map((v) => <option key={v.id} value={v.id}>{v.displayName}</option>)}</select>{can('assign') && <button className={`${primary} btn-tone btn-confirm`} disabled={busy || !assigneeId} onClick={() => void act('assign', { staffId: assigneeId })}>Assign</button>}{can('reassign') && <button className={secondary} disabled={busy || !assigneeId} onClick={() => void act('reassign', { staffId: assigneeId })}>Reassign</button>}</div>}
               {(can('wait') || can('cancel') || can('resume')) && <label className="grid gap-1 text-xs font-medium text-slate-600">Action reason<input className={input} value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} placeholder="Required for waiting or cancellation" /></label>}
               {can('resolve') && <label className="grid gap-1 text-xs font-medium text-slate-600">Resolution summary<textarea className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" rows={3} maxLength={2000} value={resolution} onChange={(e) => setResolution(e.target.value)} placeholder="Describe the resolution" /></label>}
               <div className="flex flex-wrap gap-2">
                 {can('triage') && <button className={primary} disabled={busy} onClick={() => void act('triage')}>Triage</button>}
-                {can('start') && <button className={primary} disabled={busy} onClick={() => void act('start')}>Start work</button>}
+                {can('start') && <button className={`${primary} btn-tone btn-confirm`} disabled={busy} onClick={() => void act('start')}>Start work</button>}
                 {can('wait') && <button className={secondary} disabled={busy || reason.trim().length < 2} onClick={() => void act('wait', { reason: reason.trim() })}>Move to waiting</button>}
                 {can('resume') && <button className={primary} disabled={busy} onClick={() => void act('resume', reason.trim() ? { reason: reason.trim() } : {})}>Resume work</button>}
-                {can('resolve') && <button className={primary} disabled={busy || resolution.trim().length < 2} onClick={() => void act('resolve', { resolutionSummary: resolution.trim() })}>Resolve</button>}
-                {can('close') && <button className={primary} disabled={busy} onClick={() => void act('close')}>Close ticket</button>}
+                {can('resolve') && <button className={`${primary} btn-tone btn-confirm`} disabled={busy || resolution.trim().length < 2} onClick={() => void act('resolve', { resolutionSummary: resolution.trim() })}>Resolve</button>}
+                {can('close') && <button className={`${primary} btn-tone btn-secondary`} disabled={busy} onClick={() => void act('close')}>Close ticket</button>}
                 {can('cancel') && <button className={secondary + ' text-rose-700'} disabled={busy || reason.trim().length < 2} onClick={() => void act('cancel', { reason: reason.trim() })}>Cancel ticket</button>}
               </div>
             </div>

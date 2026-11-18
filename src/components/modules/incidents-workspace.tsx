@@ -109,7 +109,7 @@ export function IncidentsWorkspace() {
         <h1 className="mt-1 text-2xl font-semibold text-slate-950">Incidents</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-600">Report anything that harmed or could have harmed a patient, visitor or colleague. Reports are reviewed by the department head and the quality officer before closing.</p>
       </div>
-      {canReport && <button type="button" onClick={() => setReporting(true)} className={`${buttonClass} bg-rose-700 text-white hover:bg-rose-800`}>Report an incident</button>}
+      {canReport && <button type="button" onClick={() => setReporting(true)} className={`${buttonClass} bg-rose-700 text-white hover:bg-rose-800 btn-tone btn-confirm`}>Report an incident</button>}
     </header>
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
     {!canReadAll && <p className="text-sm text-slate-600">You can see the incidents you reported. Reviewers see all incidents.</p>}
@@ -131,7 +131,7 @@ export function IncidentsWorkspace() {
             </li>)}</ul>}
         {meta.totalPages > 1 && <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm">
           <span className="text-slate-500">{meta.total} incidents · page {page} of {meta.totalPages}</span>
-          <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Next</button></span>
+          <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Next</button></span>
         </div>}
       </section>
       <aside aria-label="Incident details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
@@ -190,7 +190,7 @@ function IncidentDetail({ incident, api, permissions, onChanged }: { incident: I
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
       {pending ? <div className="flex gap-2">
         <button type="button" disabled={busy} onClick={() => void run(pending)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800`}>{busy ? 'Saving…' : `Confirm: ${INCIDENT_RULES[pending].label.toLowerCase()}`}</button>
-        <button type="button" disabled={busy} onClick={() => { setPending(null); setError(''); }} className={`${buttonClass} border border-slate-300 bg-white text-slate-700`}>Back</button>
+        <button type="button" disabled={busy} onClick={() => { setPending(null); setError(''); }} className={`${buttonClass} border border-slate-300 bg-white text-slate-700 btn-tone btn-secondary`}>Back</button>
       </div> : <div className="flex flex-wrap gap-2">{actions.map((action) => <button key={action} type="button"
         onClick={() => { if (action === 'assign' || action === 'close') void run(action); else setPending(action); }}
         className={`${buttonClass} ${action === 'return' ? 'border border-slate-300 bg-white text-slate-800' : 'bg-blue-700 text-white hover:bg-blue-800'}`}>{action === 'assign' ? 'Take on investigation' : INCIDENT_RULES[action].label}</button>)}</div>}
@@ -242,7 +242,7 @@ function ReportDialog({ api, onClose, onReported }: { api: Api; onClose: () => v
         </div>
         <Field label="What happened?"><textarea className={`${inputClass} min-h-28 py-2`} maxLength={5000} value={form.description} onChange={set('description')} /></Field>
         <Field label="Immediate action taken (optional)"><textarea className={`${inputClass} min-h-16 py-2`} maxLength={2000} value={form.immediateAction} onChange={set('immediateAction')} /></Field>
-        <div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={onClose} className={`${buttonClass} border border-slate-300 bg-white text-slate-700`}>Cancel</button><button type="submit" disabled={saving || !facilityId} className={`${buttonClass} bg-rose-700 text-white hover:bg-rose-800`}>{saving ? 'Submitting…' : 'Submit report'}</button></div>
+        <div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={onClose} className={`${buttonClass} border border-slate-300 bg-white text-slate-700 btn-tone btn-danger`}>Cancel</button><button type="submit" disabled={saving || !facilityId} className={`${buttonClass} bg-rose-700 text-white hover:bg-rose-800 btn-tone btn-confirm`}>{saving ? 'Submitting…' : 'Submit report'}</button></div>
       </form>
     </section>
   </div>;

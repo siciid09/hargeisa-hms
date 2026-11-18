@@ -89,18 +89,18 @@ export function PatientDocuments({ patientId, token, permissions }: { patientId:
       <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Type</span><select className={inputClass} value={form.documentType} onChange={(e) => setForm({ ...form, documentType: e.target.value })}>{DOCUMENT_TYPES.map((t) => <option key={t} value={t}>{human(t)}</option>)}</select></label>
       <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Title</span><input className={inputClass} maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
       <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">File</span><input ref={fileInput} type="file" accept={ACCEPT} className="text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-      <button type="submit" disabled={busy || !file} className={`${buttonClass} bg-blue-700 text-white`}>{busy ? 'Uploading…' : 'Attach'}</button>
+      <button type="submit" disabled={busy || !file} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>{busy ? 'Uploading…' : 'Attach'}</button>
     </form>}
     {docs === null ? <p className="mt-4 text-sm text-slate-500">{error ? '' : 'Loading documents…'}</p> : docs.length === 0 ? <p className="mt-4 text-sm text-slate-500">No documents attached.</p>
       : <ul className="mt-4 divide-y divide-slate-100">{docs.map((d) => <li key={d.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className={d.status !== 'active' ? 'opacity-60' : ''}><p className="font-medium text-slate-900">{d.title} <span className="text-xs text-slate-500">{human(d.documentType)} · {d.mimeType === 'application/pdf' ? 'PDF' : 'Image'} · {size(d.fileSize)}</span></p>
             <p className="text-xs text-slate-500">Added {when(d.uploadedAt)}{d.uploaderName ? ` by ${d.uploaderName}` : ''}{d.status !== 'active' ? ` · entered in error: ${d.retractionReason ?? ''}` : ''}</p></div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => void open(d)} className={`${buttonClass} border border-slate-300 bg-white text-slate-800`}>Open</button>
+            <button type="button" onClick={() => void open(d)} className={`${buttonClass} border border-slate-300 bg-white text-slate-800 btn-tone btn-view`}>Open</button>
             {canRetract && d.status === 'active' && (retracting === d.id ? <>
               <input className={`${inputClass} w-56`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (required)" aria-label="Reason" />
-              <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => void retract(d.id)} className={`${buttonClass} bg-rose-700 text-white`}>Confirm</button>
-              <button type="button" onClick={() => setRetracting(null)} className={`${buttonClass} border border-slate-300 bg-white`}>Back</button>
+              <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => void retract(d.id)} className={`${buttonClass} bg-rose-700 text-white btn-tone btn-confirm`}>Confirm</button>
+              <button type="button" onClick={() => setRetracting(null)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Back</button>
             </> : <button type="button" onClick={() => { setRetracting(d.id); setReason(''); }} className={`${buttonClass} border border-rose-300 bg-white text-rose-800`}>Entered in error</button>)}
           </div>
         </li>)}</ul>}

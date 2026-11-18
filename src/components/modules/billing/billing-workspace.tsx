@@ -6,6 +6,7 @@ import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { humanizeLabel } from '@/lib/labels';
 import { RevealMarker } from '@/components/ui/use-reveal';
 import { useOpenFromUrl } from '@/components/ui/record-link';
+import { toneClassFor } from '@/lib/button-tone';
 
 type Row = Record<string, unknown>;
 type Envelope<T> = { success?: boolean; data?: T; error?: { message?: string } };
@@ -40,7 +41,7 @@ function Field({ label, children, ...props }: { label: string; children?: ReactN
 }
 function Button({ children, disabled, onClick, tone = 'primary', type = 'button' }: { children: ReactNode; disabled?: boolean; onClick?: () => void; tone?: 'primary'|'quiet'|'danger'; type?: 'button'|'submit' }) {
   const color = tone==='primary'?'bg-blue-700 text-white hover:bg-blue-800':tone==='danger'?'border border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100':'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50';
-  return <button type={type} disabled={disabled} onClick={onClick} className={`min-h-9 rounded-md px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${color}`}>{children}</button>;
+  return <button type={type} disabled={disabled} onClick={onClick} className={`min-h-9 rounded-md px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${color} ${toneClassFor(children, tone)}`}>{children}</button>;
 }
 function Empty({ children = 'No Billing records found.' }: { children?: ReactNode }) { return <div className="rounded-lg border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">{children}</div>; }
 function Status({ value }: { value: string }) { return <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold capitalize text-slate-700">{value.replaceAll('_',' ')}</span>; }

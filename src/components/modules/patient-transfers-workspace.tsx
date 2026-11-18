@@ -122,7 +122,7 @@ export function PatientTransfersWorkspace() {
     </div>
     <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_auto]" onSubmit={(event) => { event.preventDefault(); setAppliedQ(q.trim()); setPage(1); }}>
       <label className="block min-w-0"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Search</span><input className={inputClass} value={q} onChange={(event) => setQ(event.target.value)} placeholder="Patient, MRN, transfer number or reason" /></label>
-      <div className="flex items-end"><button type="submit" className={`${buttonClass} w-full border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}>Search</button></div>
+      <div className="flex items-end"><button type="submit" className={`${buttonClass} w-full border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 btn-tone btn-view`}>Search</button></div>
     </form>
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
       <section aria-label="Transfer list" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -138,7 +138,7 @@ export function PatientTransfersWorkspace() {
             </li>)}</ul>}
         {meta.totalPages > 1 && <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm">
           <span className="text-slate-500">{meta.total} transfers · page {page} of {meta.totalPages}</span>
-          <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Next</button></span>
+          <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Next</button></span>
         </div>}
       </section>
       <aside aria-label="Transfer details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
@@ -189,7 +189,7 @@ function TransferDetail({ transfer, api, permissions, onChanged }: { transfer: T
       {cancelling ? <>
         <label className="block"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Reason for cancellation (required)</span><textarea className={`${inputClass} min-h-20 py-2`} maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
         {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
-        <div className="flex gap-2"><button type="button" disabled={busy} onClick={() => void advance('cancelled')} className={`${buttonClass} bg-rose-700 text-white hover:bg-rose-800`}>{busy ? 'Saving…' : 'Confirm cancel'}</button><button type="button" disabled={busy} onClick={() => { setCancelling(false); setError(''); }} className={`${buttonClass} border border-slate-300 bg-white text-slate-700`}>Back</button></div>
+        <div className="flex gap-2"><button type="button" disabled={busy} onClick={() => void advance('cancelled')} className={`${buttonClass} bg-rose-700 text-white hover:bg-rose-800 btn-tone btn-confirm`}>{busy ? 'Saving…' : 'Confirm cancel'}</button><button type="button" disabled={busy} onClick={() => { setCancelling(false); setError(''); }} className={`${buttonClass} border border-slate-300 bg-white text-slate-700 btn-tone btn-secondary`}>Back</button></div>
       </> : <>
         {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
         <div className="flex flex-wrap gap-2">{steps.map((step) => {

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { toneClassFor } from '@/lib/button-tone';
 
 type Row = Record<string, unknown>;
 type Envelope<T> = { success?: boolean; data?: T; error?: { message?: string } };
@@ -51,7 +52,7 @@ async function api<T>(token: string, url: string, init?: RequestInit): Promise<T
 
 function Button({children,onClick,type='button',disabled=false,tone='primary'}:{children:ReactNode;onClick?:()=>void;type?:'button'|'submit';disabled?:boolean;tone?:'primary'|'quiet'|'danger'}) {
   const style=tone==='primary'?'bg-blue-700 text-white hover:bg-blue-800':tone==='danger'?'border border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100':'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50';
-  return <button type={type} disabled={disabled} onClick={onClick} className={`min-h-9 rounded-md px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${style}`}>{children}</button>;
+  return <button type={type} disabled={disabled} onClick={onClick} className={`min-h-9 rounded-md px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${style} ${toneClassFor(children, tone)}`}>{children}</button>;
 }
 
 function Panel({title,action,children}:{title:string;action?:ReactNode;children:ReactNode}) {
