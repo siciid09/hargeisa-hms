@@ -13,7 +13,7 @@ export class PatientService {
       throw new PatientValidationError('Review the patient information and correct the highlighted fields.', parseResult.error.format());
     }
 
-    const { contacts, address, emergency_contact: emergencyContact, ...patientFields } = parseResult.data;
+    const { contacts, address, emergency_contact: emergencyContact, clan, ...patientFields } = parseResult.data;
 
     try {
       return await transaction(async (client) => {
@@ -42,7 +42,7 @@ export class PatientService {
           photo_storage_path: null,
           status: 'active',
           merged_into_patient_id: null,
-          metadata: {},
+          metadata: clan ? { clan } : {},
         };
 
         const newPatient = await patientRepository.createPatient(dataToInsert, client);

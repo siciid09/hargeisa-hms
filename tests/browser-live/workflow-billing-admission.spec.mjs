@@ -60,7 +60,7 @@ test('doctor: admits a patient from an open visit', async ({ page }) => {
   const encounter = dialog.getByLabel('Existing encounter');
   await expect(encounter.locator('option')).not.toHaveCount(1);
   await encounter.selectOption({ index: 1 });
-  await dialog.getByLabel('Admission type').fill('elective');
+  await dialog.getByLabel('Admission type').selectOption('elective');
   await dialog.getByLabel('Admission source').fill('outpatient');
   await dialog.getByLabel('Admission reason').fill('TEST- browser walkthrough admission');
   await dialog.getByRole('button', { name: 'Create admission' }).click();

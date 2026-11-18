@@ -3,6 +3,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/ui/icon';
+import { PatientRegistrationFields, type PatientFormValues, type RegistrationExtrasValues } from './patient-registration-fields';
+import { formatSomalilandPhone, isValidLocalPhone } from '@/lib/somaliland';
 
 type Patient = {
   id: string;
@@ -12,6 +14,7 @@ type Patient = {
   last_name: string | null;
   preferred_name: string | null;
   sex_at_birth: string | null;
+  clan?: string | null;
   gender_identity: string | null;
   date_of_birth: string | null;
   date_of_birth_estimated: boolean;
@@ -31,35 +34,15 @@ type Contact = { id: string; contact_type: string; contact_value: string; label:
 type Address = { id: string; address_type: string | null; line1: string | null; line2: string | null; district: string | null; city: string | null; region: string | null; country_code: string | null; postal_code: string | null; is_primary: boolean };
 type Relative = { id: string; relationship_type: string; full_name: string; phone: string | null; email: string | null; is_emergency_contact: boolean; is_guardian: boolean; is_next_of_kin: boolean; active: boolean };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string; details?: unknown }; meta?: { total: number; page: number; limit: number; totalPages: number } };
-type PatientForm = {
-  first_name: string; middle_name: string; last_name: string; preferred_name: string;
-  sex_at_birth: string; gender_identity: string; date_of_birth: string; date_of_birth_estimated: boolean;
-  marital_status: string; nationality: string; occupation: string; preferred_language: string; blood_group: string; rhesus_factor: string;
-};
-type RegistrationExtras = { phone: string; email: string; addressLine1: string; city: string; region: string; countryCode: string; emergencyName: string; emergencyRelationship: string; emergencyPhone: string; emergencyEmail: string };
+type PatientForm = PatientFormValues;
+type RegistrationExtras = RegistrationExtrasValues;
 
 const emptyForm: PatientForm = {
-  first_name: '', middle_name: '', last_name: '', preferred_name: '', sex_at_birth: '', gender_identity: '',
+  first_name: '', middle_name: '', last_name: '', preferred_name: '', clan: '', sex_at_birth: '',
   date_of_birth: '', date_of_birth_estimated: false, marital_status: '', nationality: '', occupation: '',
   preferred_language: '', blood_group: '', rhesus_factor: '',
 };
-const emptyExtras: RegistrationExtras = { phone: '', email: '', addressLine1: '', city: '', region: '', countryCode: '', emergencyName: '', emergencyRelationship: '', emergencyPhone: '', emergencyEmail: '' };
-
-const editableFields: { key: keyof Omit<PatientForm, 'date_of_birth_estimated'>; label: string; type?: 'date' }[] = [
-  { key: 'first_name', label: 'First name' },
-  { key: 'middle_name', label: 'Middle name' },
-  { key: 'last_name', label: 'Last name' },
-  { key: 'preferred_name', label: 'Preferred name' },
-  { key: 'sex_at_birth', label: 'Sex at birth' },
-  { key: 'gender_identity', label: 'Gender identity' },
-  { key: 'date_of_birth', label: 'Date of birth', type: 'date' },
-  { key: 'marital_status', label: 'Marital status' },
-  { key: 'nationality', label: 'Nationality' },
-  { key: 'occupation', label: 'Occupation' },
-  { key: 'preferred_language', label: 'Preferred language' },
-  { key: 'blood_group', label: 'Blood group' },
-  { key: 'rhesus_factor', label: 'Rhesus factor' },
-];
+const emptyExtras: RegistrationExtras = { phone: '', email: '', region: '', district: '', city: '', addressLine1: '', emergencyName: '', emergencyRelationship: '', emergencyPhone: '' };
 
 function formFromPatient(patient: Patient): PatientForm {
   return {
@@ -67,8 +50,8 @@ function formFromPatient(patient: Patient): PatientForm {
     middle_name: patient.middle_name ?? '',
     last_name: patient.last_name ?? '',
     preferred_name: patient.preferred_name ?? '',
+    clan: patient.clan ?? '',
     sex_at_birth: patient.sex_at_birth ?? '',
-    gender_identity: patient.gender_identity ?? '',
     date_of_birth: patient.date_of_birth ?? '',
     date_of_birth_estimated: patient.date_of_birth_estimated,
     marital_status: patient.marital_status ?? '',
@@ -288,20 +271,30 @@ export function PatientManagement({ token }: { token: string }) {
     if (!dialog || saving) return;
     setSaving(true); setSaveError(''); setFieldErrors({});
     const payload: Record<string, unknown> = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, typeof value === 'string' ? value.trim() || null : value]));
+    const localErrors: Record<string, string> = {};
+    if (!form.first_name.trim()) localErrors.first_name = 'First name is required.';
+    if (!form.sex_at_birth) localErrors.sex_at_birth = 'Choose the patient\'s sex.';
+    if (dialog === 'create') {
+      if (extras.phone && !isValidLocalPhone(extras.phone)) localErrors.phone = 'Enter 7–9 digits after +252, e.g. 63 412 3456.';
+      if (extras.emergencyPhone && !isValidLocalPhone(extras.emergencyPhone)) localErrors.emergencyPhone = 'Enter 7–9 digits after +252.';
+      const anyEmergency = extras.emergencyName.trim() || extras.emergencyRelationship || extras.emergencyPhone;
+      if (anyEmergency && !extras.emergencyName.trim()) localErrors.emergencyName = 'Enter the contact\'s name.';
+      if (anyEmergency && !extras.emergencyRelationship) localErrors.emergencyRelationship = 'Choose the relationship.';
+    }
+    if (Object.keys(localErrors).length) { setFieldErrors(localErrors); setSaveError('Check the highlighted fields.'); setSaving(false); return; }
     if (dialog === 'create') {
       const contacts = [
-        ...(extras.phone.trim() ? [{ contact_type: 'phone', contact_value: extras.phone.trim(), label: 'Phone' }] : []),
+        ...(extras.phone ? [{ contact_type: 'phone', contact_value: formatSomalilandPhone(extras.phone), label: 'Mobile' }] : []),
         ...(extras.email.trim() ? [{ contact_type: 'email', contact_value: extras.email.trim(), label: 'Email' }] : []),
       ];
       if (contacts.length) payload.contacts = contacts;
-      const address = { line1: extras.addressLine1, city: extras.city, region: extras.region, country_code: extras.countryCode };
-      if (Object.values(address).some((value) => value.trim())) payload.address = address;
-      if (extras.emergencyName.trim() || extras.emergencyRelationship.trim() || extras.emergencyPhone.trim() || extras.emergencyEmail.trim()) {
+      const address = { line1: extras.addressLine1.trim(), city: extras.city.trim(), district: extras.district.trim(), region: extras.region };
+      if (Object.values(address).some(Boolean)) payload.address = Object.fromEntries(Object.entries(address).map(([key, value]) => [key, value || null]));
+      if (extras.emergencyName.trim()) {
         payload.emergency_contact = {
-          full_name: extras.emergencyName,
+          full_name: extras.emergencyName.trim(),
           relationship_type: extras.emergencyRelationship,
-          phone: extras.emergencyPhone,
-          email: extras.emergencyEmail,
+          phone: extras.emergencyPhone ? formatSomalilandPhone(extras.emergencyPhone) : null,
         };
       }
     }
@@ -322,7 +315,8 @@ export function PatientManagement({ token }: { token: string }) {
         }
         setSuccess('Patient details saved.');
       } else {
-        if (canRead) setSelected(result.data!);
+        // Load the full record so the phone, address and emergency contact just saved show at once.
+        if (canRead) void openPatient(result.data!.id);
         setPage(1); setSearch(''); setSearchDraft(''); setSuccess(`Patient ${result.data!.medical_record_number} registered.`);
       }
       setDialog(null); setReload((value) => value + 1);
@@ -354,15 +348,11 @@ export function PatientManagement({ token }: { token: string }) {
     </div>}
 
     {(detailLoading || selected || detailError) && <div className="patient-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !detailLoading) { setSelected(null); setDetailError(''); } }}><section className="patient-dialog patient-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="patient-detail-title"><header><div><div className="eyebrow"><span className="live-dot"/> PATIENT RECORD</div><h2 id="patient-detail-title">{selected ? displayName(selected) : 'Patient details'}</h2></div><button className="patient-close" onClick={() => { setSelected(null); setDetailError(''); }} aria-label="Close patient details">×</button></header>{detailLoading ? <div className="module-skeleton" aria-label="Loading patient details"><div className="module-skeleton-row"><i/><i/><i/></div><div className="module-skeleton-row"><i/><i/><i/></div></div> : detailError ? <div className="module-message module-error"><div><strong>Patient details could not be loaded</strong><span>{detailError}</span></div></div> : selected && <><div className="patient-detail-meta"><span>MRN <strong>{selected.medical_record_number}</strong></span><span className={`status-pill ${selected.status.toLowerCase() === 'active' ? 'status-good' : 'status-neutral'}`}>{selected.status.replaceAll('_', ' ')}</span>{canUpdate && <button className="patient-secondary-button" onClick={startEdit}>Edit patient</button>}</div>{relatedError && <div className="patient-form-error patient-related-error" role="alert">{relatedError}</div>}<div className="patient-detail-grid">{[
-      ['First name', selected.first_name], ['Middle name', selected.middle_name], ['Last name', selected.last_name], ['Preferred name', selected.preferred_name],
-      ['Sex at birth', selected.sex_at_birth], ['Gender identity', selected.gender_identity], ['Date of birth', selected.date_of_birth ? `${displayDate(selected.date_of_birth)}${selected.date_of_birth_estimated ? ' (estimated)' : ''}` : null],
+      ['First name', selected.first_name], ["Father's name", selected.middle_name], ["Grandfather's name", selected.last_name], ['Clan', selected.clan ?? null], ['Preferred name', selected.preferred_name],
+      ['Sex', selected.sex_at_birth], ['Gender identity', selected.gender_identity], ['Date of birth', selected.date_of_birth ? `${displayDate(selected.date_of_birth)}${selected.date_of_birth_estimated ? ' (estimated)' : ''}` : null],
       ['Marital status', selected.marital_status], ['Nationality', selected.nationality], ['Occupation', selected.occupation], ['Preferred language', selected.preferred_language], ['Blood group', [selected.blood_group, selected.rhesus_factor].filter(Boolean).join(' ') || null],
     ].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value || 'Not recorded'}</strong></div>)}<div><span>Registered</span><strong>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(selected.created_at))}</strong></div></div><div className="patient-related-grid"><section><h3>Contact details</h3>{contacts.length ? contacts.filter((item) => item.active).map((item) => <p key={item.id}><span>{item.label || item.contact_type}</span><strong>{item.contact_value}</strong></p>) : <p className="patient-muted">No contact details recorded.</p>}</section><section><h3>Addresses</h3>{addresses.length ? addresses.map((item) => <p key={item.id}><span>{item.address_type || (item.is_primary ? 'Primary' : 'Address')}</span><strong>{[item.line1, item.line2, item.district, item.city, item.region, item.country_code, item.postal_code].filter(Boolean).join(', ') || 'Address details not recorded'}</strong></p>) : <p className="patient-muted">No address recorded.</p>}</section><section><h3>Related people</h3>{relatives.length ? relatives.filter((item) => item.active).map((item) => <p key={item.id}><span>{[item.relationship_type, item.is_emergency_contact ? 'Emergency contact' : null, item.is_guardian ? 'Guardian' : null, item.is_next_of_kin ? 'Next of kin' : null].filter(Boolean).join(' · ')}</span><strong>{item.full_name}{item.phone ? ` · ${item.phone}` : ''}</strong></p>) : <p className="patient-muted">No related people recorded.</p>}</section></div></>}</section></div>}
 
-    {dialog && <div className="patient-dialog-backdrop" role="presentation"><section className="patient-dialog" role="dialog" aria-modal="true" aria-labelledby="patient-form-title"><header><div><div className="eyebrow"><span className="live-dot"/> PATIENT MANAGEMENT</div><h2 id="patient-form-title">{dialog === 'create' ? 'Register patient' : 'Edit patient details'}</h2><p>{dialog === 'create' ? 'Enter the patient information supported by the hospital record.' : `Updating ${selected ? displayName(selected) : 'patient record'}.`}</p></div><button className="patient-close" onClick={closeDialog} disabled={saving} aria-label="Close form">×</button></header><form onSubmit={submitPatient} noValidate><div className="patient-form-grid">{editableFields.map((field) => <label className="patient-form-field" key={field.key}><span>{field.label}{field.key === 'first_name' && <i>Required</i>}</span><input type={field.type || 'text'} maxLength={160} required={field.key === 'first_name'} value={form[field.key]} onChange={(event) => setField(field.key, event.target.value)} aria-invalid={Boolean(fieldErrors[field.key])} aria-describedby={fieldErrors[field.key] ? `patient-error-${field.key}` : undefined}/>{fieldErrors[field.key] && <small id={`patient-error-${field.key}`} className="patient-field-error">{fieldErrors[field.key]}</small>}</label>)}<label className="patient-estimated-check"><input type="checkbox" checked={form.date_of_birth_estimated} onChange={(event) => setField('date_of_birth_estimated', event.target.checked)}/> Date of birth is estimated</label></div>{dialog === 'create' && <><div className="patient-form-section-title">Contact and address <span>Optional</span></div><div className="patient-form-grid patient-extras-grid">{[
-      ['phone', 'Phone', 'tel'], ['email', 'Email', 'email'], ['addressLine1', 'Address line 1', 'text'], ['city', 'City', 'text'], ['region', 'Region', 'text'], ['countryCode', 'Country code', 'text'],
-    ].map(([key, label, type]) => <label className="patient-form-field" key={key}><span>{label}</span><input type={type} maxLength={key === 'countryCode' ? 2 : 254} value={extras[key as keyof RegistrationExtras]} onChange={(event) => setExtras((current) => ({ ...current, [key]: event.target.value }))}/></label>)}</div><div className="patient-form-section-title">Emergency contact <span>Optional</span></div><div className="patient-form-grid patient-extras-grid">{[
-      ['emergencyName', 'Full name', 'text'], ['emergencyRelationship', 'Relationship', 'text'], ['emergencyPhone', 'Phone', 'tel'], ['emergencyEmail', 'Email', 'email'],
-    ].map(([key, label, type]) => <label className="patient-form-field" key={key}><span>{label}</span><input type={type} maxLength={254} value={extras[key as keyof RegistrationExtras]} onChange={(event) => setExtras((current) => ({ ...current, [key]: event.target.value }))}/></label>)}</div></>}{saveError && <div className="patient-form-error" role="alert">{saveError}</div>}<footer><span>MRN, patient ID, status, and organization are assigned or controlled by the server.</span><div><button type="button" className="patient-secondary-button" onClick={closeDialog} disabled={saving}>Cancel</button><button type="submit" className="patient-primary-button" disabled={saving}>{saving ? 'Saving…' : dialog === 'create' ? 'Register patient' : 'Save changes'}</button></div></footer></form></section></div>}
+    {dialog && <div className="patient-dialog-backdrop" role="presentation"><section className="patient-dialog" role="dialog" aria-modal="true" aria-labelledby="patient-form-title"><header><div><div className="eyebrow"><span className="live-dot"/> PATIENT MANAGEMENT</div><h2 id="patient-form-title">{dialog === 'create' ? 'Register patient' : 'Edit patient details'}</h2><p>{dialog === 'create' ? 'Fields marked Required must be filled in. Everything else can be added later.' : `Updating ${selected ? displayName(selected) : 'patient record'}.`}</p></div><button className="patient-close" onClick={closeDialog} disabled={saving} aria-label="Close form">×</button></header><form onSubmit={submitPatient} noValidate><PatientRegistrationFields mode={dialog === 'create' ? 'create' : 'edit'} form={form} setField={setField} extras={extras} setExtras={setExtras} errors={fieldErrors} />{saveError && <div className="patient-form-error" role="alert">{saveError}</div>}<footer><span>MRN, patient ID, status, and organization are assigned or controlled by the server.</span><div><button type="button" className="patient-secondary-button" onClick={closeDialog} disabled={saving}>Cancel</button><button type="submit" className="patient-primary-button" disabled={saving}>{saving ? 'Saving…' : dialog === 'create' ? 'Register patient' : 'Save changes'}</button></div></footer></form></section></div>}
   </section>;
 }

@@ -1,0 +1,109 @@
+'use client';
+
+// Patient registration / edit form (B7, owner decisions 2026-11-18):
+// - names: First / Father / Grandfather (stored in first/middle/last name) + optional clan;
+// - sex: Male / Female (Unknown is only for unidentified emergency patients, registered in ER);
+// - gender identity is no longer asked (existing data is kept);
+// - Somaliland region -> district, +252 phone, dropdowns instead of free typing.
+import { useState } from 'react';
+import { ChoiceSelect } from '@/components/ui/choice-select';
+import { LANGUAGES, MARITAL_STATUSES, NATIONALITIES, SEX_AT_BIRTH, SEX_AT_BIRTH_EMERGENCY, type Choice } from '@/lib/form-options';
+import { PHONE_PREFIX, REGION_NAMES, RELATIONSHIPS, dateOfBirthFromAge, districtsFor, localPhoneDigits } from '@/lib/somaliland';
+
+export type PatientFormValues = {
+  first_name: string; middle_name: string; last_name: string; preferred_name: string; clan: string;
+  sex_at_birth: string; date_of_birth: string; date_of_birth_estimated: boolean;
+  marital_status: string; nationality: string; occupation: string; preferred_language: string; blood_group: string; rhesus_factor: string;
+};
+export type RegistrationExtrasValues = {
+  phone: string; email: string; region: string; district: string; city: string; addressLine1: string;
+  emergencyName: string; emergencyRelationship: string; emergencyPhone: string;
+};
+
+const asChoices = (values: string[]): Choice[] => values.map((value) => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1).replaceAll('_', ' ') }));
+const ABO: Choice[] = ['A', 'B', 'AB', 'O'].map((value) => ({ value, label: value }));
+const RHESUS: Choice[] = [{ value: 'positive', label: 'Positive (+)' }, { value: 'negative', label: 'Negative (−)' }];
+
+function Field({ label, required, error, hint, children, wide }: { label: string; required?: boolean; error?: string; hint?: string; children: React.ReactNode; wide?: boolean }) {
+  return <label className={`patient-form-field${wide ? ' patient-form-wide' : ''}`}>
+    <span>{label}{required && <i>Required</i>}</span>
+    {children}
+    {hint && !error && <small className="patient-field-hint">{hint}</small>}
+    {error && <small className="patient-field-error" role="alert">{error}</small>}
+  </label>;
+}
+
+export function PhoneInput({ value, onChange, id, invalid }: { value: string; onChange: (digits: string) => void; id?: string; invalid?: boolean }) {
+  return <span className="patient-phone">
+    <span aria-hidden="true">{PHONE_PREFIX}</span>
+    <input id={id} type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="63 412 3456" aria-label={`Phone number after ${PHONE_PREFIX}`} aria-invalid={invalid}
+      value={value} onChange={(event) => onChange(localPhoneDigits(event.target.value))} />
+  </span>;
+}
+
+export function PatientRegistrationFields({ mode, form, setField, extras, setExtras, errors }: {
+  mode: 'create' | 'edit';
+  form: PatientFormValues; setField: <K extends keyof PatientFormValues>(key: K, value: PatientFormValues[K]) => void;
+  extras: RegistrationExtrasValues; setExtras: (update: (current: RegistrationExtrasValues) => RegistrationExtrasValues) => void;
+  errors: Record<string, string>;
+}) {
+  const [age, setAge] = useState('');
+  const setExtra = <K extends keyof RegistrationExtrasValues>(key: K, value: string) => setExtras((current) => ({ ...current, [key]: value }));
+  const text = (key: keyof PatientFormValues, max = 160) => ({ value: String(form[key] ?? ''), maxLength: max, 'aria-invalid': Boolean(errors[key]), onChange: (event: React.ChangeEvent<HTMLInputElement>) => setField(key, event.target.value as never) });
+  const districts = districtsFor(extras.region);
+
+  return <>
+    <div className="patient-form-section-title">1 · Name</div>
+    <div className="patient-form-grid">
+      <Field label="First name" required error={errors.first_name}><input required autoComplete="off" {...text('first_name')} /></Field>
+      <Field label="Father's name" error={errors.middle_name}><input autoComplete="off" {...text('middle_name')} /></Field>
+      <Field label="Grandfather's name" error={errors.last_name}><input autoComplete="off" {...text('last_name')} /></Field>
+      <Field label="Clan" hint="Optional" error={errors.clan}><input autoComplete="off" {...text('clan', 120)} /></Field>
+      <Field label="Preferred name" hint="Optional: the name the patient is called by" error={errors.preferred_name}><input autoComplete="off" {...text('preferred_name')} /></Field>
+    </div>
+
+    <div className="patient-form-section-title">2 · Personal details</div>
+    <div className="patient-form-grid">
+      <Field label="Sex" required error={errors.sex_at_birth}>
+        <ChoiceSelect required options={form.sex_at_birth === 'unknown' ? SEX_AT_BIRTH_EMERGENCY : SEX_AT_BIRTH} value={form.sex_at_birth} onChange={(value) => setField('sex_at_birth', value)} aria-label="Sex" />
+      </Field>
+      <Field label="Date of birth" error={errors.date_of_birth} hint={form.date_of_birth_estimated ? 'Estimated' : undefined}>
+        <input type="date" max={new Date().toISOString().slice(0, 10)} value={form.date_of_birth} onChange={(event) => { setField('date_of_birth', event.target.value); setField('date_of_birth_estimated', false); setAge(''); }} />
+      </Field>
+      <Field label="…or age in years" hint="If the date is not known">
+        <input type="number" inputMode="numeric" min={0} max={120} value={age} onChange={(event) => {
+          setAge(event.target.value);
+          const years = Number(event.target.value);
+          if (event.target.value !== '' && Number.isFinite(years) && years >= 0 && years <= 120) { setField('date_of_birth', dateOfBirthFromAge(years)); setField('date_of_birth_estimated', true); }
+        }} />
+      </Field>
+      <Field label="Marital status"><ChoiceSelect options={MARITAL_STATUSES} value={form.marital_status} onChange={(value) => setField('marital_status', value)} /></Field>
+      <Field label="Nationality"><ChoiceSelect options={NATIONALITIES} value={form.nationality} onChange={(value) => setField('nationality', value)} /></Field>
+      <Field label="Preferred language"><ChoiceSelect options={LANGUAGES} value={form.preferred_language} onChange={(value) => setField('preferred_language', value)} /></Field>
+      <Field label="Occupation" hint="Optional"><input {...text('occupation')} /></Field>
+      <Field label="Blood group"><ChoiceSelect options={ABO} value={form.blood_group} onChange={(value) => setField('blood_group', value)} emptyLabel="Not known" /></Field>
+      <Field label="Rhesus"><ChoiceSelect options={RHESUS} value={form.rhesus_factor} onChange={(value) => setField('rhesus_factor', value)} emptyLabel="Not known" /></Field>
+    </div>
+
+    {mode === 'create' && <>
+      <div className="patient-form-section-title">3 · Contact and address <span>Optional</span></div>
+      <div className="patient-form-grid">
+        <Field label="Phone" error={errors.phone} hint="Somaliland number, e.g. 63 412 3456"><PhoneInput value={extras.phone} invalid={Boolean(errors.phone)} onChange={(digits) => setExtra('phone', digits)} /></Field>
+        <Field label="Email" error={errors.email}><input type="email" maxLength={254} value={extras.email} onChange={(event) => setExtra('email', event.target.value)} /></Field>
+        <Field label="Region"><ChoiceSelect options={asChoices(REGION_NAMES).map((c) => ({ ...c, label: c.value }))} value={extras.region} onChange={(value) => setExtras((current) => ({ ...current, region: value, district: '' }))} /></Field>
+        <Field label="District">{districts.length
+          ? <ChoiceSelect options={districts.map((value) => ({ value, label: value }))} value={extras.district} onChange={(value) => setExtra('district', value)} />
+          : <input maxLength={120} disabled={!extras.region} placeholder={extras.region ? 'District or city' : 'Choose a region first'} value={extras.district} onChange={(event) => setExtra('district', event.target.value)} />}</Field>
+        <Field label="Village / neighbourhood" hint="Optional"><input maxLength={160} value={extras.city} onChange={(event) => setExtra('city', event.target.value)} /></Field>
+        <Field label="Street / landmark" hint="Optional"><input maxLength={254} value={extras.addressLine1} onChange={(event) => setExtra('addressLine1', event.target.value)} /></Field>
+      </div>
+
+      <div className="patient-form-section-title">4 · Emergency contact <span>Optional</span></div>
+      <div className="patient-form-grid">
+        <Field label="Full name" error={errors.emergencyName}><input maxLength={160} value={extras.emergencyName} onChange={(event) => setExtra('emergencyName', event.target.value)} /></Field>
+        <Field label="Relationship" error={errors.emergencyRelationship}><ChoiceSelect options={asChoices(RELATIONSHIPS)} value={extras.emergencyRelationship} onChange={(value) => setExtra('emergencyRelationship', value)} /></Field>
+        <Field label="Phone" error={errors.emergencyPhone}><PhoneInput value={extras.emergencyPhone} invalid={Boolean(errors.emergencyPhone)} onChange={(digits) => setExtra('emergencyPhone', digits)} /></Field>
+      </div>
+    </>}
+  </>;
+}

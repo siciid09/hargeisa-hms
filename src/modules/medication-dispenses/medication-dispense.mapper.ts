@@ -66,7 +66,7 @@ export function mapMedicationDispenseRowToDomain(
       row.lot_number,
     expiryDate:
       row.expiry_date instanceof Date
-        ? `${row.expiry_date.getFullYear()}-${String(row.expiry_date.getMonth() + 1).padStart(2, '0')}-${String(row.expiry_date.getDate()).padStart(2, '0')}`
+        ? `${row.expiry_date.getUTCFullYear()}-${String(row.expiry_date.getUTCMonth() + 1).padStart(2, '0')}-${String(row.expiry_date.getUTCDate()).padStart(2, '0')}`
         : row.expiry_date,
     instructions:
       row.instructions,

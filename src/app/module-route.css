@@ -546,3 +546,23 @@
     flex-direction: column;
   }
 }
+
+/* Patient registration redesign (B7, 2026-11-18): readable sizes, styled selects, +252 phone. */
+.patient-dialog .patient-form-grid{gap:14px 16px}
+.patient-dialog .patient-form-field{font-size:13px;gap:6px}
+.patient-dialog .patient-form-field>span{font-size:13px;color:#334155;font-weight:600}
+.patient-dialog .patient-form-field i{font-size:11px;color:#be123c;font-weight:600}
+.patient-dialog .patient-form-field input,.patient-dialog .patient-form-field select{height:42px;width:100%;padding:0 12px;border:1px solid #cbd5e1;border-radius:10px;outline:0;background:#fff;color:#0f172a;font:inherit;font-size:14px}
+.patient-dialog .patient-form-field input:disabled{background:#f1f5f9;color:#94a3b8}
+.patient-dialog .patient-form-field input:focus,.patient-dialog .patient-form-field select:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgb(37 99 235 / .15)}
+.patient-dialog .patient-form-field input[aria-invalid=true],.patient-dialog .patient-form-field select[aria-invalid=true]{border-color:#e11d48}
+.patient-dialog .patient-field-hint{color:#64748b;font-size:12px}
+.patient-dialog .patient-field-error{font-size:12px}
+.patient-dialog .patient-form-section-title{margin:18px 23px 8px;padding-top:14px;border-top:1px solid #e2e8f0;color:#0f172a;font-size:14px;font-weight:700}
+.patient-dialog .patient-form-section-title:first-of-type{margin-top:4px;border-top:0;padding-top:0}
+.patient-dialog .patient-form-section-title span{font-size:12px;color:#64748b;font-weight:500}
+.patient-phone{display:flex;align-items:stretch;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#fff}
+.patient-phone:focus-within{border-color:#2563eb;box-shadow:0 0 0 3px rgb(37 99 235 / .15)}
+.patient-phone>span{display:grid;place-items:center;padding:0 12px;background:#f1f5f9;color:#334155;font-weight:600;font-size:14px;border-right:1px solid #cbd5e1}
+.patient-dialog .patient-phone input{border:0;border-radius:0;box-shadow:none}
+.patient-dialog .patient-phone input:focus{box-shadow:none}

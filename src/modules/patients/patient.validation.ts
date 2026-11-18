@@ -33,6 +33,8 @@ export const PatientManagementWriteSchema = z.strictObject({
   preferred_language: optionalPatientText,
   blood_group: optionalPatientText,
   rhesus_factor: optionalPatientText,
+  /** Optional clan (owner decision 2026-11-18); stored in patients.metadata.clan. */
+  clan: optionalPatientText,
 });
 
 const PatientRegistrationContactSchema = z.strictObject({
@@ -89,6 +91,7 @@ export const PatientManagementRecordSchema = z.object({
   last_name: z.string().nullable(),
   preferred_name: z.string().nullable(),
   sex_at_birth: z.string().nullable(),
+  clan: z.string().nullable().optional(),
   gender_identity: z.string().nullable(),
   date_of_birth: z.string().nullable(),
   date_of_birth_estimated: z.boolean(),

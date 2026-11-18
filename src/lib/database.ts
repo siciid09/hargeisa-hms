@@ -1,5 +1,12 @@
-import { Pool } from 'pg';
+import { Pool, types } from 'pg';
 import type { PoolClient, QueryResultRow } from 'pg';
+
+// DATE columns (OID 1082) have no time zone. node-pg parses them as *local* midnight, so on a
+// server east of UTC (Hargeisa is UTC+3) `toISOString().slice(0, 10)` returned the previous day
+// (a date of birth of 1992-01-01 showed as 31 Dec 1991). Parse them as UTC midnight instead, so
+// every mapper that formats a date with toISOString() gets the stored calendar date back.
+export const parseDateOnly = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
+types.setTypeParser(types.builtins.DATE, parseDateOnly);
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 

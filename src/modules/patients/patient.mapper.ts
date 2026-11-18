@@ -18,6 +18,8 @@ export interface PatientRow {
   last_name: string | null;
   preferred_name: string | null;
   sex_at_birth: string | null;
+  /** From metadata.clan (management queries only). */
+  clan?: string | null;
   gender_identity: string | null;
   date_of_birth: Date | null;
   date_of_birth_estimated: boolean;
@@ -130,6 +132,7 @@ export function mapToPatientDTO(row: PatientRow): Patient {
     last_name: row.last_name,
     preferred_name: row.preferred_name,
     sex_at_birth: row.sex_at_birth,
+    clan: row.clan ?? null,
     gender_identity: row.gender_identity,
     date_of_birth: row.date_of_birth ? row.date_of_birth.toISOString().split('T')[0] : null,
     date_of_birth_estimated: row.date_of_birth_estimated,

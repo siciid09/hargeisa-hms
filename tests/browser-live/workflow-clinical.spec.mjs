@@ -72,7 +72,7 @@ test('pharmacist: dispenses a prescription', async ({ page }) => {
   await page.getByRole('button', { name: 'Record dispense' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Quantity dispensed').fill('15');
-  await dialog.getByLabel('Unit').fill('tab');
+  await dialog.getByLabel('Unit').selectOption('tablet');
   await dialog.getByRole('button', { name: 'Record dispense' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Medication dispense recorded.' })).toBeVisible();
   await noProblems(page, problems);

@@ -16,9 +16,10 @@ const patientManagementColumns = [
   'preferred_name', 'sex_at_birth', 'gender_identity', 'date_of_birth',
   'date_of_birth_estimated', 'marital_status', 'nationality', 'occupation',
   'preferred_language', 'blood_group', 'rhesus_factor', 'status', 'created_at', 'updated_at',
+  `metadata->>'clan' AS clan`,
 ].join(', ');
 
-const editablePatientColumns: Record<keyof UpdatePatientManagementDTO, string> = {
+const editablePatientColumns: Record<Exclude<keyof UpdatePatientManagementDTO, 'clan'>, string> = {
   first_name: 'first_name', middle_name: 'middle_name', last_name: 'last_name',
   preferred_name: 'preferred_name', sex_at_birth: 'sex_at_birth', gender_identity: 'gender_identity',
   date_of_birth: 'date_of_birth', date_of_birth_estimated: 'date_of_birth_estimated',
@@ -93,7 +94,9 @@ export class PatientRepository {
     for (const [key, value] of Object.entries(data) as [keyof UpdatePatientManagementDTO, unknown][]) {
       if (value === undefined) continue;
       values.push(value);
-      fields.push(`${editablePatientColumns[key]} = $${values.length}`);
+      // Clan lives in metadata: set it, or drop the key when cleared.
+      if (key === 'clan') fields.push(`metadata = CASE WHEN $${values.length}::text IS NULL THEN metadata #- '{clan}' ELSE metadata || jsonb_build_object('clan', $${values.length}::text) END`);
+      else fields.push(`${editablePatientColumns[key]} = $${values.length}`);
     }
     if (fields.length === 0) return this.findPatientById(patientId, organizationId, client);
     values.push(patientId, organizationId);
