@@ -45,7 +45,8 @@
     "test:notifications": "node --experimental-loader ./tests/helpers/dietary-ts-loader.mjs --test tests/notifications-rules.test.mjs tests/notifications-validation.test.mjs",
     "test:notifications-db": "node --experimental-loader ./tests/helpers/dietary-ts-loader.mjs --test tests/notifications-database.integration.test.mjs",
     "test:radiology": "node --experimental-loader ./tests/helpers/dietary-ts-loader.mjs --test tests/radiology-critical-findings.test.mjs tests/radiology-workflow.test.mjs tests/radiology-service-request.integration.test.mjs",
-    "test:radiology-route": "node --test tests/radiology-route-registration.integration.test.mjs"
+    "test:radiology-route": "node --test tests/radiology-route-registration.integration.test.mjs",
+    "test:roles-ui": "playwright test -c playwright.roles.config.mjs"
   },
   "dependencies": {
     "html2canvas": "^1.4.1",

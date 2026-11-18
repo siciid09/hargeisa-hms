@@ -1,0 +1,69 @@
+// Billing officer bills a visit and a doctor admits a patient, in the browser. TEST- data only.
+import { test, expect } from '@playwright/test';
+import { hasCredentials, login, settle, testPatientWithVisit, visibleErrors, watch } from './roles-lib.mjs';
+
+async function noProblems(page, problems) {
+  expect(problems, problems.join('\n')).toEqual([]);
+  expect(await visibleErrors(page)).toEqual([]);
+}
+
+async function pickPatient(scope, name) {
+  await scope.getByPlaceholder('Name, MRN or phone').fill(name);
+  await scope.getByRole('option', { name: new RegExp(name) }).first().click();
+}
+
+test('billing officer: finds the patient, charges the visit, invoices it and issues the invoice', async ({ page }) => {
+  test.skip(!['BILLING', 'RECEPTION'].every(hasCredentials), 'TEST- logins not configured');
+  const { name, encounter } = await testPatientWithVisit('TEST-PW-BILL');
+  const problems = watch(page);
+  await login(page, 'BILLING');
+  await page.goto('/billing'); await settle(page);
+
+  await page.getByRole('button', { name: 'Charges', exact: true }).first().click(); await settle(page);
+  const chargeForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Record charge' }) });
+  await expect(chargeForm.getByText(/Patient ID|Encounter ID|source ID/)).toHaveCount(0);
+  await pickPatient(chargeForm, name);
+  const visit = chargeForm.getByLabel('Visit (optional)');
+  await expect(visit.locator(`option[value="${encounter.id}"]`)).toHaveCount(1);
+  await visit.selectOption(encounter.id);
+  const service = chargeForm.locator('select[name="serviceId"]');
+  await service.selectOption(await service.locator('option:not([value=""])').first().getAttribute('value'));
+  await chargeForm.getByRole('button', { name: 'Record charge' }).click();
+  await expect(page.getByText('Billing record saved.')).toBeVisible();
+  expect(await visibleErrors(page)).toEqual([]);
+  await settle(page);
+
+  await page.getByRole('button', { name: 'Invoices', exact: true }).first().click(); await settle(page);
+  const invoiceForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Create draft' }) });
+  await pickPatient(invoiceForm, name);
+  await invoiceForm.getByRole('button', { name: 'Create draft' }).click();
+  await expect(page.getByText(/Invoice INV-/)).toBeVisible();
+  await settle(page);
+  await page.getByRole('button', { name: /^Add .+ · / }).first().click();
+  await settle(page);
+  await page.getByRole('button', { name: 'Issue invoice' }).click();
+  await settle(page);
+  await expect(page.getByText(/issued/i).first()).toBeVisible();
+  await noProblems(page, problems);
+});
+
+test('doctor: admits a patient from an open visit', async ({ page }) => {
+  test.skip(!['DOCTOR', 'RECEPTION'].every(hasCredentials), 'TEST- logins not configured');
+  const { name } = await testPatientWithVisit('TEST-PW-ADM', 'unknown', 'inpatient');
+  const problems = watch(page);
+  await login(page, 'DOCTOR');
+  await page.goto('/admissions'); await settle(page);
+  await page.getByRole('button', { name: 'New admission' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Find patient by name or medical record number').fill(name);
+  await dialog.getByRole('button', { name: new RegExp(name) }).first().click();
+  const encounter = dialog.getByLabel('Existing encounter');
+  await expect(encounter.locator('option')).not.toHaveCount(1);
+  await encounter.selectOption({ index: 1 });
+  await dialog.getByLabel('Admission type').fill('elective');
+  await dialog.getByLabel('Admission source').fill('outpatient');
+  await dialog.getByLabel('Admission reason').fill('TEST- browser walkthrough admission');
+  await dialog.getByRole('button', { name: 'Create admission' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Admission created successfully.' })).toBeVisible();
+  await noProblems(page, problems);
+});
