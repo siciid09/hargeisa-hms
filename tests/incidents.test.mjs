@@ -29,7 +29,7 @@ const client = {
     if (/FROM hms\.departments WHERE id/.test(text)) return { rowCount: 1, rows: [{}] };
     if (/FROM hms\.app_users u/.test(text)) return { rows: [{ id: APP_USER, name: 'TEST Me' }] };
     if (/pg_advisory_xact_lock/.test(text)) return { rows: [] };
-    if (/count\(\*\) \+ 1 AS n FROM hms\.incidents/.test(text)) return { rows: [{ n: '3' }] };
+    if (/MAX\(substring\(i\.incident_number[\s\S]*\+ 1 AS n[\s\S]*f\.organization_id = \$1/.test(text)) { state.numberArgs = values; return { rows: [{ n: '3' }] }; }
     if (/INSERT INTO hms\.incidents/.test(text)) return { rows: [incidentRow({ incident_number: values[4], incident_type: values[5], severity: values[6], metadata: JSON.parse(values[11]) })] };
     if (/FOR UPDATE OF i/.test(text)) return { rows: state.row && values[1] === ORG ? [state.row] : [] };
     if (/UPDATE hms\.incidents i SET/.test(text)) {
@@ -88,11 +88,14 @@ test('findings need summary and corrective action; returning clears sign-offs an
   assert.deepEqual([back.to, back.reviews], ['under_review', {}]);
 });
 
-test('report numbers the incident per facility under a lock and audits it', async () => {
+// Browser walkthrough 2026-11-18: numbering per facility gave two incidents INC-2026-00001 in
+// one hospital (two facilities share one incident list).
+test('report numbers the incident per organization under a lock and audits it', async () => {
   reset();
   const incident = await incidents.reportIncident(auth, { facilityId: FACILITY, departmentId: DEPT, incidentType: 'fall', severity: 'major', description: 'TEST- patient slipped in corridor' }, NOW);
   assert.deepEqual([incident.incidentNumber, incident.status, incident.severity, incident.isMine], ['INC-2026-00003', 'reported', 'major', true]);
   assert.ok(state.sql.some((s) => /pg_advisory_xact_lock/.test(s)));
+  assert.equal(state.numberArgs[0], auth.organizationId, 'numbered across the whole organization');
   assert.equal(state.audits[0].action, 'incident.report');
 });
 

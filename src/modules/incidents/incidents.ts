@@ -109,9 +109,13 @@ export async function reportIncident(auth: Auth, body: unknown, now = new Date()
     }
     const reporter = await appUserFor(auth.organizationId, auth.userId, client);
     if (!reporter) throw new ForbiddenError('Your account must be linked to organization staff to report an incident.');
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`hms-incident-number:${data.facilityId}`]);
+    // One sequence per organization: incidents from all facilities share one list, so numbers must
+    // not repeat across facilities (they did: each facility started its own INC-<year>-00001).
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`hms-incident-number:${auth.organizationId}`]);
     const year = now.getUTCFullYear();
-    const next = await client.query<{ n: string }>(`SELECT count(*) + 1 AS n FROM hms.incidents WHERE facility_id = $1 AND incident_number LIKE $2`, [data.facilityId, `INC-${year}-%`]);
+    const next = await client.query<{ n: string }>(`SELECT COALESCE(MAX(substring(i.incident_number FROM '^INC-[0-9]{4}-([0-9]+)$')::int), 0) + 1 AS n
+      FROM hms.incidents i JOIN hms.facilities f ON f.id = i.facility_id
+      WHERE f.organization_id = $1 AND i.incident_number LIKE $2`, [auth.organizationId, `INC-${year}-%`]);
     const number = formatIncidentNumber(year, Number(next.rows[0].n));
     const metadata = { immediateAction: data.immediateAction ?? null, reviews: {}, history: [{ action: 'report', at: now.toISOString(), byAuthUserId: auth.userId }] };
     const inserted = await client.query<Row>(`

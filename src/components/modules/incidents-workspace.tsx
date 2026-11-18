@@ -225,7 +225,7 @@ function ReportDialog({ api, onClose, onReported }: { api: Api; onClose: () => v
       <form onSubmit={submit} className="mt-5 space-y-4">
         {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800">{error}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Facility"><select className={inputClass} value={facilityId} onChange={set('facilityId')}>{facilities.map((facility) => <option key={facility.id} value={facility.id}>{facility.name}</option>)}</select></Field>
+          <Field label="Facility"><select className={inputClass} value={facilityId} onChange={set('facilityId')} disabled={!facilities.length}>{!facilities.length && <option value="">Loading facilities…</option>}{facilities.map((facility) => <option key={facility.id} value={facility.id}>{facility.name}</option>)}</select></Field>
           <Field label="Department (optional)"><select className={inputClass} value={form.departmentId} onChange={set('departmentId')}><option value="">Not specific</option>{departments.filter((d) => !facilityId || d.facilityId === facilityId).map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></Field>
           <Field label="Type"><select className={inputClass} value={form.incidentType} onChange={set('incidentType')}>{INCIDENT_TYPES.map((type) => <option key={type} value={type}>{human(type)}</option>)}</select></Field>
           <Field label="Severity"><select className={inputClass} value={form.severity} onChange={set('severity')}>{INCIDENT_SEVERITIES.map((severity) => <option key={severity} value={severity}>{human(severity)}</option>)}</select></Field>
@@ -233,7 +233,7 @@ function ReportDialog({ api, onClose, onReported }: { api: Api; onClose: () => v
         </div>
         <Field label="What happened?"><textarea className={`${inputClass} min-h-28 py-2`} maxLength={5000} value={form.description} onChange={set('description')} /></Field>
         <Field label="Immediate action taken (optional)"><textarea className={`${inputClass} min-h-16 py-2`} maxLength={2000} value={form.immediateAction} onChange={set('immediateAction')} /></Field>
-        <div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={onClose} className={`${buttonClass} border border-slate-300 bg-white text-slate-700`}>Cancel</button><button type="submit" disabled={saving} className={`${buttonClass} bg-rose-700 text-white hover:bg-rose-800`}>{saving ? 'Submitting…' : 'Submit report'}</button></div>
+        <div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={onClose} className={`${buttonClass} border border-slate-300 bg-white text-slate-700`}>Cancel</button><button type="submit" disabled={saving || !facilityId} className={`${buttonClass} bg-rose-700 text-white hover:bg-rose-800`}>{saving ? 'Submitting…' : 'Submit report'}</button></div>
       </form>
     </section>
   </div>;
