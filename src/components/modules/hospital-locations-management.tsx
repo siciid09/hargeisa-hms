@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { RevealMarker } from '@/components/ui/use-reveal';
+import { BedBoard } from './bed-board';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
@@ -228,6 +229,8 @@ export function HospitalLocationsManagement({ token }: { token: string }) {
     {notice && <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</p>}
     {pageError && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">{pageError}</p>}
     {!canReadFacilities && <section className={sectionClass}><p className="text-sm text-amber-900">Facility read access is required to manage this location hierarchy.</p></section>}
+
+    {canReadBeds && <BedBoard token={token} facilityId={selectedFacilityId || undefined} />}
 
     {canReadFacilities && <>
       <section className={sectionClass}>
