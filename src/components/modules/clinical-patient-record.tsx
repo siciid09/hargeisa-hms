@@ -6,6 +6,7 @@ import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { Icon } from '@/components/ui/icon';
 import { normalizeEncounterCreatePayload } from '@/modules/encounters/encounter-form-payload';
 import { ClinicalFormDialog, type ClinicalField, type ClinicalOption } from './clinical-form-dialog';
+import { humanizeLabel } from '@/lib/labels';
 
 type Row = Record<string, unknown>;
 type CollectionKey = 'encounters' | 'notes' | 'allergies' | 'conditions' | 'medicationRequests' | 'administrations' | 'dispenses' | 'catalog' | 'procedures' | 'handovers' | 'observations' | 'appointments';
@@ -78,7 +79,7 @@ function records(value: unknown): Row[] {
 }
 
 function human(value: string) {
-  return value.replaceAll('_', ' ').replaceAll('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return humanizeLabel(value, '');
 }
 
 function dateTime(value: unknown) {

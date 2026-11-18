@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { canPerformPatientTransferTransition } from '@/modules/patient-transfers/patient-transfer-action-permission';
+import { humanizeLabel } from '@/lib/labels';
 
 type Transfer = {
   id: string; transferNumber: string; transferType: string; priority: string | null; status: string; reason: string;
@@ -39,7 +40,7 @@ async function read<T>(response: Response, fallback: string): Promise<Envelope<T
   }
   return result;
 }
-function human(value: string | null | undefined) { return value ? value.replaceAll('_', ' ').replace(/\b\w/g, (part) => part.toUpperCase()) : 'Not recorded'; }
+function human(value: string | null | undefined) { return value ? humanizeLabel(value, '') : 'Not recorded'; }
 function when(value: string | null | undefined) {
   if (!value) return '—';
   const parsed = new Date(value);

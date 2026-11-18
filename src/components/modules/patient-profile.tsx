@@ -7,6 +7,7 @@ import { PatientRadiologyHistory } from '@/components/modules/radiology/patient-
 import { PatientConsents } from '@/components/modules/patient-consents';
 import { PatientDocuments } from '@/components/modules/patient-documents';
 import { patientVisitLabResultStatus, patientVisitPanelState, patientVisitProfileHref } from '@/modules/patient-visit-continuity/profile-links.mjs';
+import { humanizeLabel } from '@/lib/labels';
 
 type Patient = {
   id: string; medical_record_number: string; first_name: string; middle_name: string | null; last_name: string | null;
@@ -36,7 +37,7 @@ async function read<T>(response: Response, fallback: string): Promise<T> {
 }
 
 function patientName(p: Patient) { return [p.preferred_name || p.first_name, p.middle_name, p.last_name].filter(Boolean).join(' '); }
-function nice(value: string | null | undefined) { return value ? value.replaceAll('_', ' ').replace(/\b\w/g, (s) => s.toUpperCase()) : 'Not recorded'; }
+function nice(value: string | null | undefined) { return value ? humanizeLabel(value, '') : 'Not recorded'; }
 function date(value: string | null | undefined, withTime = false, timeZone = 'UTC') {
   if (!value) return 'Not recorded';
   const parsed = new Date(value);

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import styles from './housekeeping-workspace.module.css';
+import { humanizeLabel } from '@/lib/labels';
 
 type Row = Record<string, unknown>;
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
@@ -13,7 +14,7 @@ const taskLabels: Record<string, string> = { routine_cleaning: 'Routine cleaning
 const statusLabels: Record<string, string> = { requested: 'Requested', scheduled: 'Scheduled', assigned: 'Assigned', in_progress: 'In progress', completed: 'Completed', verified: 'Verified', returned_for_rework: 'Rework requested', cancelled: 'Cancelled' };
 const value = (row: Row | undefined, key: string, fallback = '') => { const result = row?.[key]; return typeof result === 'string' || typeof result === 'number' ? String(result) : fallback; };
 const rows = (input: unknown): Row[] => Array.isArray(input) ? input as Row[] : [];
-const titleCase = (input: string) => input.replaceAll('_', ' ').replace(/\b\w/g, (part) => part.toUpperCase());
+const titleCase = (input: string) => humanizeLabel(input, '');
 const readableDate = (input: unknown) => { if (typeof input !== 'string' || !input) return '—'; const date = new Date(input); return Number.isNaN(date.valueOf()) ? '—' : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); };
 const newKey = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}-housekeeping`;
 const taskCaps = (task: Row | undefined) => {

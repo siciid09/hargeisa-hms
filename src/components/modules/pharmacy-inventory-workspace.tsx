@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { ClinicalFormDialog, type ClinicalField, type ClinicalOption } from '@/components/modules/clinical-form-dialog';
+import { humanizeLabel } from '@/lib/labels';
 
 type Row = Record<string, unknown>;
 type Tab = 'items' | 'locations' | 'batches' | 'balances' | 'requisitions' | 'transactions';
@@ -35,7 +36,7 @@ function number(row: Row | null | undefined, ...keys: string[]) {
   return Number.isFinite(value) ? value : 0;
 }
 function label(input: string) {
-  return input.replace(/([a-z])([A-Z])/g, '$1 $2').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return humanizeLabel(input, '');
 }
 function date(input: unknown) {
   if (typeof input !== 'string' && !(input instanceof Date)) return '—';

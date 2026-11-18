@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DOCUMENT_TYPES } from '@/modules/documents/document-options';
+import { humanizeLabel } from '@/lib/labels';
 
 type Doc = { id: string; documentType: string; title: string; mimeType: string | null; fileSize: number | null; status: string; uploadedAt: string | null;
   uploaderName: string | null; originalFileName: string | null; retractionReason: string | null };
@@ -10,7 +11,7 @@ const MAX_BYTES = 20 * 1024 * 1024;
 const ACCEPT = 'application/pdf,image/jpeg,image/png';
 const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
 const buttonClass = 'inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50';
-const human = (v: string | null | undefined) => (v ? v.replaceAll('_', ' ').replace(/\b\w/g, (p) => p.toUpperCase()) : '—');
+const human = (v: string | null | undefined) => (v ? humanizeLabel(v, '') : '—');
 const size = (bytes: number | null) => (bytes == null ? '' : bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 const when = (v: string | null) => (v ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v)) : '—');
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Icon } from '@/components/ui/icon';
 import Link from 'next/link';
+import { humanizeLabel } from '@/lib/labels';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string; details?: unknown }; meta?: { total: number; page: number; limit: number; totalPages: number } };
@@ -100,7 +101,7 @@ function initials(value: string) {
 }
 
 function statusLabel(value: string) {
-  return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return humanizeLabel(value, '');
 }
 
 function auditActionLabel(action: string) {

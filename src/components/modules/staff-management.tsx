@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/ui/icon';
+import { humanizeLabel } from '@/lib/labels';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null; email?: string | null; displayName?: string | null; account?: { username?: string | null; displayName?: string | null } | null };
 type Context = { user: { username: string | null; email: string | null; displayName: string | null } | null; role: { code: string; name: string }; organizationId: string; organizationName: string; permissions: string[] };
@@ -24,7 +25,7 @@ function initials(staff: Staff) {
   return name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || '—';
 }
 function displayName(staff: Staff) { return staff.displayName?.trim() || [staff.firstName, staff.middleName, staff.lastName].filter(Boolean).join(' ') || 'Unnamed staff member'; }
-function titleCase(value: string) { return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()); }
+function titleCase(value: string) { return humanizeLabel(value, ''); }
 function dateLabel(value: string | null) {
   if (!value) return 'Not provided';
   const date = new Date(`${value.slice(0, 10)}T00:00:00`);

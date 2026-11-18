@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { humanizeLabel } from '@/lib/labels';
 
 type Admission = {
   id: string; admissionNumber: string; patientId: string; patientName: string | null; medicalRecordNumber: string | null;
@@ -26,7 +27,7 @@ async function read<T>(response: Response, fallback: string): Promise<Envelope<T
 }
 
 function displayName(patient: Patient) { return patient.preferred_name?.trim() || [patient.first_name, patient.middle_name, patient.last_name].filter(Boolean).join(' '); }
-function human(value: string | null | undefined) { return value ? value.replaceAll('_', ' ').replace(/\b\w/g, (part) => part.toUpperCase()) : 'Not recorded'; }
+function human(value: string | null | undefined) { return value ? humanizeLabel(value, '') : 'Not recorded'; }
 function date(value: string | null | undefined, withTime = false) {
   if (!value) return 'Not recorded';
   const parsed = new Date(value);

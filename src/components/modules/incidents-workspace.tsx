@@ -9,6 +9,7 @@ import {
   type IncidentAction,
   type IncidentReviews,
 } from '@/modules/incidents/incident.workflow';
+import { humanizeLabel } from '@/lib/labels';
 
 type Incident = {
   id: string; incidentNumber: string; incidentType: string; severity: string | null; status: string; description: string;
@@ -42,7 +43,7 @@ async function read<T>(response: Response, fallback: string): Promise<Envelope<T
   if (!response.ok || !result.success || result.data === undefined) throw new Error(response.status === 401 ? 'Your session has expired. Sign in again.' : result.error?.message || fallback);
   return result;
 }
-function human(value: string | null | undefined) { return value ? value.replaceAll('_', ' ').replace(/\b\w/g, (part) => part.toUpperCase()) : '—'; }
+function human(value: string | null | undefined) { return value ? humanizeLabel(value, '') : '—'; }
 function when(value: string | null | undefined) { if (!value) return '—'; const d = new Date(value); return Number.isNaN(d.valueOf()) ? '—' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(d); }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block min-w-0"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</span>{children}</label>;

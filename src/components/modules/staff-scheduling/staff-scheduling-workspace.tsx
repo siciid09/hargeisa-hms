@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { humanizeLabel } from '@/lib/labels';
 
 type Row = Record<string, unknown>;
 type Mode = 'schedule' | 'attendance' | 'leave';
@@ -11,7 +12,7 @@ const button = 'rounded-lg bg-sky-800 px-3 py-2 text-sm font-semibold text-white
 const quiet = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50';
 function list<T extends Row>(value: unknown): T[] { if (Array.isArray(value)) return value as T[]; if (value && typeof value === 'object') { const item=value as {items?:T[];data?:T[]}; return item.items??item.data??[]; } return []; }
 function show(row: Row, key: string, fallback='—') { const value=row[key];return typeof value==='string'||typeof value==='number'?String(value):fallback; }
-function titleState(value: string) { return value.replaceAll('_',' ').replace(/\b\w/g,(part)=>part.toUpperCase()); }
+function titleState(value: string) { return humanizeLabel(value, ''); }
 function timingOffset(value: unknown) { if(value===null||value===undefined)return '—';const milliseconds=Number(value);if(!Number.isFinite(milliseconds))return '—';const minutes=Math.round(Math.abs(milliseconds)/60000);return `${milliseconds>0?'+':milliseconds<0?'−':''}${minutes} min`; }
 function dateAtTimezone(timezone:string){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const part=(type:string)=>parts.find((item)=>item.type===type)?.value??'';return `${part('year')}-${part('month')}-${part('day')}`;}
 function addCalendarDays(value:string,days:number){if(!value)return '';const date=new Date(`${value}T00:00:00Z`);if(!Number.isFinite(date.getTime()))return '';date.setUTCDate(date.getUTCDate()+days);return date.toISOString().slice(0,10);}

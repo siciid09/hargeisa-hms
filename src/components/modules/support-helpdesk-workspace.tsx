@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { humanizeLabel } from '@/lib/labels';
 
 type Ticket = {
   id: string; title: string; description: string; category: string; priority: string; status: string;
@@ -26,7 +27,7 @@ const primary = 'inline-flex min-h-9 items-center justify-center rounded-lg bg-b
 const secondary = 'inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50';
 const input = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
 
-function label(value: unknown) { return String(value ?? '').replaceAll('_', ' ').replace(/\b\w/g, (x) => x.toUpperCase()); }
+function label(value: unknown) { return humanizeLabel(String(value ?? ''), ''); }
 function when(value: unknown) {
   const date = value ? new Date(String(value)) : null;
   return date && !Number.isNaN(date.valueOf()) ? date.toLocaleString() : '—';

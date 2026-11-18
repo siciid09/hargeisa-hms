@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { eligibleImagingServiceRequests } from '@/modules/imaging-workflow/workflow-rules';
 import { RadiologyApiError, readRadiologyApiResponse } from './radiology-api-response';
+import { humanizeLabel } from '@/lib/labels';
 
 type Page<T> = { items: T[]; total: number; limit: number; offset: number };
 type Order = { id: string; serviceRequestId: string; patientId: string; patientName: string | null; medicalRecordNumber: string | null; requestNumber: string | null; serviceName: string | null; encounterId: string | null; modality: string | null; bodySite: string | null; status: string; scheduledAt: string | null; performedAt: string | null };
@@ -19,7 +20,7 @@ type History = { versions: { id: string; version: number; status: string; findin
 const tabs = ['Overview', 'Orders', 'Studies', 'Reports'] as const;
 type Tab = typeof tabs[number];
 const labels: Record<string, string> = { legacy_unclassified: 'Legacy · review required', in_progress: 'In progress', preliminary: 'Preliminary', verified: 'Verified', in_reporting: 'In reporting' };
-const human = (value: string | null | undefined) => value ? labels[value] || value.replaceAll('_', ' ').replace(/\b\w/g, (part) => part.toUpperCase()) : '—';
+const human = (value: string | null | undefined) => value ? labels[value] || humanizeLabel(value, '') : '—';
 const date = (value: string | null | undefined, time = false) => value ? new Intl.DateTimeFormat(undefined, time ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }).format(new Date(value)) : '—';
 
 const firstFieldErrors = (errors: Record<string, string[]>) => Object.fromEntries(Object.entries(errors).map(([key, values]) => [key, values[0] || 'Check this value.']));

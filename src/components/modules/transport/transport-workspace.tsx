@@ -10,6 +10,7 @@ import {
   TransportApiError, updateAmbulance, type Ambulance, type CrewMember, type Dispatch, type Handover, type Page, type PatientOption,
   type StaffOption, type TransportFacility, type TransportRequest, type Trip,
 } from './transport-api';
+import { humanizeLabel } from '@/lib/labels';
 
 type Resource<T> = { data: T[]; total: number; limit: number; page: number; totalPages: number; state: 'loading' | 'ready' | 'error' | 'restricted'; error: string };
 type Tab = 'overview' | 'fleet' | 'requests' | 'active' | 'history';
@@ -37,7 +38,7 @@ function dateTime(value: string | null | undefined) {
   const date = new Date(value);
   return Number.isNaN(date.valueOf()) ? 'Not recorded' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
-function humanize(value: string | null | undefined) { return value ? value.replaceAll('_', ' ').replace(/\b\w/g, (char) => char.toUpperCase()) : 'Not recorded'; }
+function humanize(value: string | null | undefined) { return value ? humanizeLabel(value, '') : 'Not recorded'; }
 function requestPriority(value: string | null) { return value ? humanize(value) : 'Unspecified priority'; }
 function shortId(value: string) { return `${value.slice(0, 8)}…`; }
 

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { humanizeLabel } from '@/lib/labels';
 
 type Handover = {
   id: string; patientId: string; patientName: string | null; patientMrn: string | null; departmentName: string | null;
@@ -31,7 +32,7 @@ async function read<T>(response: Response, fallback: string): Promise<Envelope<T
   }
   return result;
 }
-function human(value: string | null | undefined) { return value ? value.replaceAll('_', ' ').replace(/\b\w/g, (part) => part.toUpperCase()) : 'Not recorded'; }
+function human(value: string | null | undefined) { return value ? humanizeLabel(value, '') : 'Not recorded'; }
 function when(value: string | null | undefined) {
   if (!value) return '—';
   const parsed = new Date(value);

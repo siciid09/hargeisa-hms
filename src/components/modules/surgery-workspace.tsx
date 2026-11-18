@@ -10,6 +10,7 @@ import {
   type ChecklistPhase,
   type SessionAction,
 } from '@/modules/surgery/surgery.workflow';
+import { humanizeLabel } from '@/lib/labels';
 
 type SurgeryRequest = { id: string; requestNumber: string; procedureName: string; urgency: string | null; requestedAt: string | null; reason: string | null;
   patientId: string; patientName: string | null; patientMrn: string | null; facilityId: string; requestedByName: string | null; hasEncounter: boolean };
@@ -32,7 +33,7 @@ const STATUS_STYLE: Record<string, string> = { scheduled: 'bg-slate-100 text-sla
 const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
 const buttonClass = 'inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50';
 
-function human(value: string | null | undefined) { return value ? value.replaceAll('_', ' ').replace(/\b\w/g, (p) => p.toUpperCase()) : '—'; }
+function human(value: string | null | undefined) { return value ? humanizeLabel(value, '') : '—'; }
 function when(value: string | null | undefined, timeOnly = false) {
   if (!value) return '—'; const d = new Date(value);
   return Number.isNaN(d.valueOf()) ? '—' : new Intl.DateTimeFormat(undefined, timeOnly ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }).format(d);

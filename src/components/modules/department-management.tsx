@@ -3,6 +3,7 @@
 import type { FormEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
+import { humanizeLabel } from '@/lib/labels';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null; email?: string | null; displayName?: string | null; account?: { username?: string | null; displayName?: string | null } | null };
 type Context = { user: { username: string | null; email: string | null; displayName: string | null } | null; role: { code: string; name: string }; organizationId: string; organizationName: string; permissions: string[] };
@@ -27,7 +28,7 @@ async function readEnvelope<T>(response: Response, fallback: string): Promise<En
   return body;
 }
 
-function titleCase(value: string) { return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()); }
+function titleCase(value: string) { return humanizeLabel(value, ''); }
 function dateLabel(value: string | null | undefined) { if (!value) return 'Not provided'; const date = new Date(value); return Number.isNaN(date.valueOf()) ? 'Not provided' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date); }
 
 export function DepartmentManagement({ token }: { token: string }) {

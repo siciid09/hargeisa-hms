@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { Icon } from '@/components/ui/icon';
 import type { AuditDetail, AuditListItem, AuditRange } from '@/modules/audit/audit.types';
+import { humanizeLabel } from '@/lib/labels';
 
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
 type AuditPageData = {
@@ -311,7 +312,7 @@ function AuditValue({ value, depth = 0 }: { value: unknown; depth?: number }) {
   if (Array.isArray(value)) return value.length ? <ul className="audit-value-list">{value.map((entry, index) => <li key={index}><AuditValue value={entry} depth={depth + 1}/></li>)}</ul> : <span className="audit-value-muted">No values</span>;
   if (typeof value === 'object' && depth < 5) {
     const entries = Object.entries(value as Record<string, unknown>);
-    return entries.length ? <dl className="audit-value-object">{entries.map(([key, entry]) => <div key={key}><dt>{key}</dt><dd><AuditValue value={entry} depth={depth + 1}/></dd></div>)}</dl> : <span className="audit-value-muted">No values</span>;
+    return entries.length ? <dl className="audit-value-object">{entries.map(([key, entry]) => <div key={key}><dt title={key}>{humanizeLabel(key)}</dt><dd><AuditValue value={entry} depth={depth + 1}/></dd></div>)}</dl> : <span className="audit-value-muted">No values</span>;
   }
   return <span className="audit-value-muted">Structured value</span>;
 }

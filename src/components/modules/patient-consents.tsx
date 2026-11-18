@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { CONSENT_TYPES, SIGNER_RELATIONSHIPS } from '@/modules/consents/consent-options';
+import { humanizeLabel } from '@/lib/labels';
 
 type Consent = {
   id: string; consentType: string; status: 'granted' | 'withdrawn' | 'expired'; signedByName: string | null; signerRelationship: string | null;
@@ -15,7 +16,7 @@ const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white 
 const buttonClass = 'inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50';
 const STATUS_STYLE = { granted: 'bg-emerald-50 text-emerald-900 border-emerald-200', withdrawn: 'bg-rose-50 text-rose-900 border-rose-200', expired: 'bg-slate-100 text-slate-700 border-slate-200' } as const;
 
-function human(value: string | null | undefined) { return value ? value.replaceAll('_', ' ').replace(/\b\w/g, (part) => part.toUpperCase()) : '—'; }
+function human(value: string | null | undefined) { return value ? humanizeLabel(value, '') : '—'; }
 function when(value: string | null) { if (!value) return '—'; const d = new Date(value); return Number.isNaN(d.valueOf()) ? '—' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(d); }
 function staffLabel(staff: Staff) { return staff.displayName?.trim() || [staff.firstName, staff.lastName].filter(Boolean).join(' ') || 'Staff member'; }
 

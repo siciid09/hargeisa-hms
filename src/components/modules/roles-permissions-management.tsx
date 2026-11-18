@@ -3,6 +3,7 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { humanizeLabel } from '@/lib/labels';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Meta = { total: number; page: number; limit: number; totalPages: number };
@@ -45,7 +46,7 @@ function permissionGroup(permission: Permission) {
 }
 
 function groupLabel(value: string) {
-  return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return humanizeLabel(value, '');
 }
 
 function roleScope(role: Role) {

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { DELIVERY_MODES, MATERNITY_RULES, type MaternityAction } from '@/modules/maternity/maternity.workflow';
+import { humanizeLabel } from '@/lib/labels';
 
 type Pregnancy = {
   id: string; antenatalNumber: string; stage: string; patientId: string; patientName: string | null; patientMrn: string | null; gravida: number | null; para: number | null;
@@ -21,7 +22,7 @@ const VIEWS = [{ value: 'antenatal', label: 'Antenatal' }, { value: 'in_labour',
 const STAGE_STYLE: Record<string, string> = { antenatal: 'bg-sky-100 text-sky-900', in_labour: 'bg-rose-600 text-white', postnatal: 'bg-violet-100 text-violet-900', closed: 'bg-slate-200 text-slate-700' };
 const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
 const buttonClass = 'inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50';
-const human = (v: string | null | undefined) => (v ? v.replaceAll('_', ' ').replace(/\b\w/g, (p) => p.toUpperCase()) : '—');
+const human = (v: string | null | undefined) => (v ? humanizeLabel(v, '') : '—');
 const when = (v: string | null | undefined) => { if (!v) return '—'; const d = new Date(v); return Number.isNaN(d.valueOf()) ? '—' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(d); };
 const ga = (g: Pregnancy['gestationalAge']) => (g ? `${g.weeks}+${g.days} wk` : '—');
 const patientLabel = (p: Patient) => p.preferred_name?.trim() || [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(' ');

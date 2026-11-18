@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { humanizeLabel } from '@/lib/labels';
 
 type Workspace = { label: string; href: string } | null;
 type Summary = { requestType: string; open: number; overdue: number; closedToday: number; owningWorkspace: Workspace };
@@ -17,7 +18,7 @@ const STATES = [{ value: 'open', label: 'Open' }, { value: 'overdue', label: 'Ov
 const inputClass = 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
 const buttonClass = 'inline-flex min-h-10 items-center justify-center rounded-xl px-4 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50';
 
-function human(value: string | null | undefined) { return value ? value.replaceAll('_', ' ').replace(/\b\w/g, (part) => part.toUpperCase()) : '—'; }
+function human(value: string | null | undefined) { return value ? humanizeLabel(value, '') : '—'; }
 function age(hours: number | null) { if (hours === null) return '—'; if (hours < 1) return '< 1 h'; if (hours < 48) return `${hours} h`; return `${Math.floor(hours / 24)} d`; }
 
 export function ServiceRequestsOverview() {

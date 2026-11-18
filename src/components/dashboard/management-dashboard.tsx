@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/ui/icon';
 import { MetricCard } from './dashboard-widgets';
+import { humanizeLabel } from '@/lib/labels';
 
 type Session = {
   accessToken?: string | null;
@@ -84,7 +85,7 @@ function formatDate(value: string | Date, timeZone: string, options: Intl.DateTi
 }
 
 function nice(value: string) {
-  return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return humanizeLabel(value, '');
 }
 
 function greeting(now: Date, timeZone: string) {
@@ -106,7 +107,7 @@ function initials(value: string) {
 
 function roleLabel(code: string, roles: Context['roles']) {
   return roles.find((role) => role.code === code)?.name
-    || code.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+    || humanizeLabel(code, '');
 }
 
 export function ManagementDashboard() {

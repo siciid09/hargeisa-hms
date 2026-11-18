@@ -5,13 +5,14 @@
 // department names; invoice or payment number) and writes the chosen ID into a hidden input
 // with the given `name`, so FormData-based forms keep working unchanged.
 import { useEffect, useId, useMemo, useState } from 'react';
+import { humanizeLabel } from '@/lib/labels';
 
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
 export type PickedPatient = { id: string; name: string; mrn: string | null; detail: string };
 
 const inputClass = 'min-h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
 const labelClass = 'grid gap-1 text-xs font-medium text-slate-700';
-const human = (v: unknown) => String(v ?? '').replaceAll('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+const human = (v: unknown) => humanizeLabel(String(v ?? ''), '');
 const day = (v: unknown) => { if (!v) return ''; const d = new Date(String(v)); return Number.isNaN(d.valueOf()) ? '' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(d); };
 const str = (row: Record<string, unknown>, ...keys: string[]) => { for (const k of keys) { const v = row[k]; if (v !== null && v !== undefined && v !== '') return String(v); } return ''; };
 const asList = (data: unknown): Array<Record<string, unknown>> => Array.isArray(data) ? data as Array<Record<string, unknown>> : (data && typeof data === 'object' && Array.isArray((data as { items?: unknown }).items)) ? (data as { items: Array<Record<string, unknown>> }).items : [];

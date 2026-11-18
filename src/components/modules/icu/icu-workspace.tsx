@@ -5,6 +5,7 @@ import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { StaffPickerField } from '@/components/ui/record-pickers';
 import { Icon } from '@/components/ui/icon';
 import { acknowledgeIcuHandover, createIcuAssessment, createIcuClinicalEvent, createIcuDischargeSummary, createIcuFluidRecord, createIcuHandover, createIcuMonitoringRecord, createIcuRound, createIcuVentilatorEvent, createIcuVentilatorSetting, finalizeIcuAssessment, getIcuBeds, getIcuStay, getIcuStayAssessments, getIcuStayClinicalEvents, getIcuStayDischargeSummaries, getIcuStayFluidRecords, getIcuStayHandovers, getIcuStayMonitoringRecords, getIcuStayRounds, getIcuStayVentilatorAssignments, getIcuStays, getIcuUnits, getIcuVentilatorEvents, getIcuVentilatorSettings, getIcuVentilators, IcuApiError, updateIcuAssessmentDraft, updateIcuStay, type IcuAssessment, type IcuBed, type IcuClinicalEvent, type IcuDischargeSummary, type IcuFluidRecord, type IcuHandover, type IcuMonitoringRecord, type IcuRoundRecord, type IcuStay, type IcuStayAction, type IcuStayDetail, type IcuUnit, type IcuVentilator, type IcuVentilatorAssignment, type IcuVentilatorEvent, type IcuVentilatorSetting } from './icu-api';
+import { humanizeLabel } from '@/lib/labels';
 
 type Resource<T> = {
   data: T[];
@@ -87,7 +88,7 @@ function applyResourceLoad<T>(previous: Resource<T>, result: ResourceLoadResult<
 
 function humanize(value: string | null | undefined): string {
   if (!value) return 'Not reported';
-  return value.replaceAll('_', ' ').replace(/\b\w/g, (character) => character.toUpperCase());
+  return humanizeLabel(value, '');
 }
 
 function dateTime(value: string | null): string {

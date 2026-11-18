@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import styles from './notifications-workspace.module.css';
+import { humanizeLabel } from '@/lib/labels';
 
 type NotificationItem = {
   id: string;
@@ -41,7 +42,7 @@ function formatDate(value: string) {
 }
 
 function humanize(value: string) {
-  return value.replace(/[._-]+/g, ' ').replace(/\b\w/g, (character) => character.toUpperCase());
+  return humanizeLabel(value, '');
 }
 
 export function NotificationsWorkspace() {

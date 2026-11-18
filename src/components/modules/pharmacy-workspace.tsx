@@ -6,6 +6,7 @@ import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { ClinicalFormDialog, type ClinicalField } from '@/components/modules/clinical-form-dialog';
 import { Icon } from '@/components/ui/icon';
 import { isMedicationRequestEligibleForDispense } from '@/modules/medication-dispenses/medication-dispense.rules';
+import { humanizeLabel } from '@/lib/labels';
 
 type PharmacyTab = 'catalog' | 'orders' | 'dispenses' | 'administrations';
 type Row = Record<string, unknown>;
@@ -41,7 +42,7 @@ function text(row: Row | null | undefined, ...keys: string[]): string {
 }
 
 function formatLabel(input: string) {
-  return input.replace(/([a-z])([A-Z])/g, '$1 $2').replaceAll('_', ' ').replaceAll('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return humanizeLabel(input, '');
 }
 
 function formatDate(input: unknown) {

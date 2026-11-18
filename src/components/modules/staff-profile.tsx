@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { StaffLoginOnboarding } from '@/components/modules/staff-login-onboarding';
+import { humanizeLabel } from '@/lib/labels';
 
 type Staff = {
   id: string; userId: string | null; employeeNumber: string | null; firstName: string; middleName: string | null; lastName: string | null; displayName: string | null;
@@ -21,7 +22,7 @@ type LoadError = Error & { status?: number };
 
 function nameOf(s: Staff) { return s.displayName?.trim() || [s.firstName, s.middleName, s.lastName].filter(Boolean).join(' ') || 'Unnamed staff member'; }
 function initials(s: Staff) { return nameOf(s).split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') || '?'; }
-function title(value: string) { return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()); }
+function title(value: string) { return humanizeLabel(value, ''); }
 function dateLabel(value: string | null | undefined) { if (!value) return 'Not provided'; const date = new Date(`${value.slice(0, 10)}T00:00:00`); return Number.isNaN(date.valueOf()) ? 'Not provided' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date); }
 function Info({ label, value }: { label: string; value: string | null | undefined }) { return <div className="min-w-0"><dt className="text-xs font-medium text-slate-500">{label}</dt><dd className="mt-1 break-words text-sm font-semibold text-slate-800">{value?.trim() || 'Not provided'}</dd></div>; }
 

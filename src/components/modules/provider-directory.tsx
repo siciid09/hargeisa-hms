@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
 import styles from './provider-directory.module.css';
+import { humanizeLabel } from '@/lib/labels';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Context = { permissions: string[]; organizationName: string };
@@ -48,7 +49,7 @@ function initials(name: string) {
 }
 
 function prettyStatus(status: string) {
-  return status.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return humanizeLabel(status, '');
 }
 
 function dateLabel(value: string | null) {
