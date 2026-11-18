@@ -9,6 +9,7 @@ import { isMedicationRequestEligibleForDispense } from '@/modules/medication-dis
 import { humanizeLabel } from '@/lib/labels';
 import { RevealMarker } from '@/components/ui/use-reveal';
 import { useOpenFromUrl } from '@/components/ui/record-link';
+import { ROUTES, DISPENSE_UNITS, optionsFor } from '@/lib/form-options';
 
 type PharmacyTab = 'catalog' | 'orders' | 'dispenses' | 'administrations';
 type Row = Record<string, unknown>;
@@ -344,7 +345,7 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     { name: 'brandName', label: 'Brand name' },
     { name: 'dosageForm', label: 'Dosage form' },
     { name: 'strength', label: 'Strength' },
-    { name: 'route', label: 'Route' },
+    { name: 'route', label: 'Route', type: 'select', options: optionsFor(ROUTES, 'route') },
     { name: 'manufacturer', label: 'Manufacturer' },
     { name: 'controlledClass', label: 'Controlled class' },
     { name: 'active', label: 'Active in this organization', type: 'checkbox' },
@@ -352,7 +353,7 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
 
   const dispensingFields: ClinicalField[] = dispenseDialog?.options ? [
     { name: 'quantity', label: 'Quantity dispensed', type: 'number', required: true, min: '0.000001', step: 'any' },
-    { name: 'unit', label: 'Unit', help: 'For linked inventory, this must match the inventory item unit.' },
+    { name: 'unit', label: 'Unit', type: 'select', options: optionsFor(DISPENSE_UNITS, 'unit'), help: 'For linked inventory, this must match the inventory item unit.' },
     { name: 'daysSupply', label: 'Days supply', type: 'number', min: '1', step: '1' },
     ...(dispenseDialog.options.hasLinkedItem ? [
       { name: 'inventoryItemId', label: 'Inventory item', type: 'select' as const, required: true, options: dispenseDialog.options.items.map((item) => ({ value: text(item, 'id'), label: `${text(item, 'name')} · ${text(item, 'unitOfMeasure')}` })) },

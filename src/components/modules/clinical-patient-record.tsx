@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/icon';
 import { normalizeEncounterCreatePayload } from '@/modules/encounters/encounter-form-payload';
 import { ClinicalFormDialog, type ClinicalField, type ClinicalOption } from './clinical-form-dialog';
 import { humanizeLabel } from '@/lib/labels';
+import { ENCOUNTER_TYPES, SERVICE_TYPES, ENCOUNTER_PRIORITIES, DISCHARGE_DISPOSITIONS_SHORT, NOTE_TYPES, ALLERGY_TYPES, ALLERGY_CLINICAL_STATUSES, CONDITION_CLINICAL_STATUSES, VERIFICATION_STATUSES, CONDITION_CATEGORIES, SEVERITIES, DOSE_UNITS, DISPENSE_UNITS, ROUTES, FREQUENCIES, DISPENSE_STATUSES, HANDOVER_TYPES, PARTICIPANT_ROLES, LOCATION_STATUSES, optionsFor } from '@/lib/form-options';
 
 type Row = Record<string, unknown>;
 type CollectionKey = 'encounters' | 'notes' | 'allergies' | 'conditions' | 'medicationRequests' | 'administrations' | 'dispenses' | 'catalog' | 'procedures' | 'handovers' | 'observations' | 'appointments';
@@ -299,22 +300,22 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
   const mainEncounterFields = useMemo<ClinicalField[]>(() => [
     { name: 'facilityId', label: 'Facility', type: 'select', required: true, options: (values) => rowsToOptions(references.facilities.rows, (row) => text(row, 'name') || text(row, 'code') || 'Facility').filter((option) => !values.appointmentId || option.value === String(findAppointment(data.appointments.rows, String(values.appointmentId))?.facilityId ?? '')) },
     { name: 'appointmentId', label: 'Appointment', type: 'select', options: [{ value: '', label: 'No linked appointment' }, ...rowsToOptions(data.appointments.rows, (row) => `${dateTime(get(row, 'scheduledStart', 'scheduled_start'))} · ${text(row, 'appointmentType', 'appointment_type') || 'Appointment'}`)] },
-    { name: 'encounterType', label: 'Encounter type', type: 'text', required: true },
-    { name: 'serviceType', label: 'Service type', type: 'text' },
+    { name: 'encounterType', label: 'Encounter type', type: 'select', options: optionsFor(ENCOUNTER_TYPES, 'encounterType'), required: true },
+    { name: 'serviceType', label: 'Service type', type: 'select', options: optionsFor(SERVICE_TYPES, 'serviceType') },
     { name: 'departmentId', label: 'Department', type: 'select', options: (values) => rowsToOptions(references.departments.rows, (row) => text(row, 'name') || text(row, 'code') || 'Department').filter((option) => !values.facilityId || String(option.data?.facilityId ?? option.data?.facility_id) === values.facilityId) },
     { name: 'locationId', label: 'Location', type: 'select', options: (values) => rowsToOptions(references.locations.rows, (row) => text(row, 'name') || text(row, 'code') || 'Location').filter((option) => !values.facilityId || String(option.data?.facilityId ?? option.data?.facility_id) === values.facilityId) },
     { name: 'attendingStaffId', label: 'Attending staff', type: 'select', options: rowsToOptions(references.staff.rows, (row) => text(row, 'displayName', 'display_name') || [text(row, 'professionalTitle', 'professional_title'), text(row, 'firstName', 'first_name'), text(row, 'lastName', 'last_name')].filter(Boolean).join(' ') || 'Staff member') },
     { name: 'status', label: 'Status', type: 'select', required: true, options: [{ value: 'planned', label: 'Planned' }, { value: 'in_progress', label: 'In progress' }, { value: 'completed', label: 'Completed' }, { value: 'cancelled', label: 'Cancelled' }] },
-    { name: 'priority', label: 'Priority', type: 'text' },
+    { name: 'priority', label: 'Priority', type: 'select', options: optionsFor(ENCOUNTER_PRIORITIES, 'priority') },
     { name: 'reasonForVisit', label: 'Reason for visit', type: 'textarea' },
     { name: 'startedAt', label: 'Started at', type: 'datetime-local' },
     { name: 'endedAt', label: 'Ended at', type: 'datetime-local' },
-    { name: 'dischargeDisposition', label: 'Discharge disposition', type: 'text' },
+    { name: 'dischargeDisposition', label: 'Discharge disposition', type: 'select', options: optionsFor(DISCHARGE_DISPOSITIONS_SHORT, 'dischargeDisposition') },
   ], [data.appointments.rows, references]);
 
   const noteFields = useMemo<ClinicalField[]>(() => [
     { name: 'encounterId', label: 'Encounter', type: 'select', options: rowsToOptions(encounters, (row) => `${text(row, 'encounterNumber', 'encounter_number') || 'Encounter'} · ${dateTime(get(row, 'startedAt', 'started_at', 'createdAt', 'created_at'))}`) },
-    { name: 'noteType', label: 'Note type', type: 'text', required: true },
+    { name: 'noteType', label: 'Note type', type: 'select', options: optionsFor(NOTE_TYPES, 'noteType'), required: true },
     { name: 'title', label: 'Title', type: 'text' },
     { name: 'body', label: 'Clinical note', type: 'textarea', required: true },
     { name: 'status', label: 'Status', type: 'select', required: true, options: [{ value: 'draft', label: 'Draft' }, { value: 'preliminary', label: 'Preliminary' }, { value: 'final', label: 'Final and sign' }] },
@@ -325,9 +326,9 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
     { name: 'encounterId', label: 'Encounter', type: 'select', options: rowsToOptions(encounters, (row) => `${text(row, 'encounterNumber', 'encounter_number') || 'Encounter'} · ${dateTime(get(row, 'startedAt', 'started_at', 'createdAt', 'created_at'))}`) },
     { name: 'substanceName', label: 'Substance name', type: 'text', required: true },
     { name: 'substanceCode', label: 'Substance code', type: 'text' },
-    { name: 'allergyType', label: 'Allergy type', type: 'text' },
-    { name: 'clinicalStatus', label: 'Clinical status', type: 'text' },
-    { name: 'verificationStatus', label: 'Verification status', type: 'text' },
+    { name: 'allergyType', label: 'Allergy type', type: 'select', options: optionsFor(ALLERGY_TYPES, 'allergyType') },
+    { name: 'clinicalStatus', label: 'Clinical status', type: 'select', options: optionsFor(ALLERGY_CLINICAL_STATUSES, 'clinicalStatus') },
+    { name: 'verificationStatus', label: 'Verification status', type: 'select', options: optionsFor(VERIFICATION_STATUSES, 'verificationStatus') },
     { name: 'criticality', label: 'Criticality', type: 'text' },
     { name: 'reactionSummary', label: 'Reaction summary', type: 'textarea' },
     { name: 'onsetAt', label: 'Onset', type: 'datetime-local' },
@@ -339,10 +340,10 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
     { name: 'name', label: 'Condition', type: 'text', required: true },
     { name: 'codeSystem', label: 'Code system', type: 'text' },
     { name: 'code', label: 'Code', type: 'text' },
-    { name: 'category', label: 'Category', type: 'text' },
-    { name: 'clinicalStatus', label: 'Clinical status', type: 'text' },
-    { name: 'verificationStatus', label: 'Verification status', type: 'text' },
-    { name: 'severity', label: 'Severity', type: 'text' },
+    { name: 'category', label: 'Category', type: 'select', options: optionsFor(CONDITION_CATEGORIES, 'category') },
+    { name: 'clinicalStatus', label: 'Clinical status', type: 'select', options: optionsFor(CONDITION_CLINICAL_STATUSES, 'clinicalStatus') },
+    { name: 'verificationStatus', label: 'Verification status', type: 'select', options: optionsFor(VERIFICATION_STATUSES, 'verificationStatus') },
+    { name: 'severity', label: 'Severity', type: 'select', options: optionsFor(SEVERITIES, 'severity') },
     { name: 'onsetAt', label: 'Onset', type: 'datetime-local' },
     { name: 'abatementAt', label: 'Abatement', type: 'datetime-local' },
     { name: 'note', label: 'Clinical note', type: 'textarea' },
@@ -356,9 +357,9 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
     { name: 'priority', label: 'Priority', type: 'select', options: [{ value: 'routine', label: 'Routine' }, { value: 'urgent', label: 'Urgent' }, { value: 'stat', label: 'Stat' }] },
     { name: 'doseText', label: 'Dose', type: 'text' },
     { name: 'doseQuantity', label: 'Dose quantity', type: 'number', min: '0', step: 'any' },
-    { name: 'doseUnit', label: 'Dose unit', type: 'text' },
-    { name: 'route', label: 'Route', type: 'text' },
-    { name: 'frequencyText', label: 'Frequency', type: 'text' },
+    { name: 'doseUnit', label: 'Dose unit', type: 'select', options: optionsFor(DOSE_UNITS, 'doseUnit') },
+    { name: 'route', label: 'Route', type: 'select', options: optionsFor(ROUTES, 'route') },
+    { name: 'frequencyText', label: 'Frequency', type: 'select', options: optionsFor(FREQUENCIES, 'frequencyText') },
     { name: 'frequencyPerDay', label: 'Doses per day', type: 'number', min: '0', step: 'any' },
     { name: 'durationDays', label: 'Duration in days', type: 'number', min: '1', step: '1' },
     { name: 'quantityPrescribed', label: 'Quantity prescribed', type: 'number', min: '0', step: 'any' },
@@ -386,7 +387,7 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
     { name: 'brandName', label: 'Brand name', type: 'text' },
     { name: 'dosageForm', label: 'Dosage form', type: 'text' },
     { name: 'strength', label: 'Strength', type: 'text' },
-    { name: 'route', label: 'Route', type: 'text' },
+    { name: 'route', label: 'Route', type: 'select', options: optionsFor(ROUTES, 'route') },
     { name: 'manufacturer', label: 'Manufacturer', type: 'text' },
     { name: 'controlledClass', label: 'Controlled class', type: 'text' },
     { name: 'active', label: 'Active in this organization', type: 'checkbox' },
@@ -415,8 +416,8 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
     { name: 'encounterId', label: 'Encounter', type: 'select', required: true, options: rowsToOptions(encounters, (row) => `${text(row, 'encounterNumber', 'encounter_number') || 'Encounter'} · ${human(text(row, 'status'))}`) },
     { name: 'administeredAt', label: 'Administered at', type: 'datetime-local', required: true },
     { name: 'doseQuantity', label: 'Dose quantity', type: 'number', min: '0', step: 'any' },
-    { name: 'doseUnit', label: 'Dose unit', type: 'text' },
-    { name: 'route', label: 'Route', type: 'text' },
+    { name: 'doseUnit', label: 'Dose unit', type: 'select', options: optionsFor(DOSE_UNITS, 'doseUnit') },
+    { name: 'route', label: 'Route', type: 'select', options: optionsFor(ROUTES, 'route') },
     { name: 'site', label: 'Administration site', type: 'text' },
     { name: 'status', label: 'Status', type: 'select', required: true, options: [{ value: 'completed', label: 'Completed' }, { value: 'not_given', label: 'Not given' }, { value: 'held', label: 'Held' }, { value: 'refused', label: 'Refused' }, { value: 'partial', label: 'Partial' }, { value: 'cancelled', label: 'Cancelled' }] },
     { name: 'notGivenReason', label: 'Reason not given', type: 'textarea' },
@@ -428,19 +429,19 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
     { name: 'medicationId', label: 'Medication', type: 'select', required: true, options: rowsToOptions(data.catalog.rows, (row) => [text(row, 'genericName', 'generic_name'), text(row, 'strength'), text(row, 'code')].filter(Boolean).join(' · ')) },
     { name: 'encounterId', label: 'Encounter', type: 'select', options: rowsToOptions(encounters, (row) => `${text(row, 'encounterNumber', 'encounter_number') || 'Encounter'} · ${human(text(row, 'status'))}`) },
     { name: 'quantity', label: 'Quantity dispensed', type: 'number', required: true, min: '0', step: 'any' },
-    { name: 'unit', label: 'Unit', type: 'text' },
+    { name: 'unit', label: 'Unit', type: 'select', options: optionsFor(DISPENSE_UNITS, 'unit') },
     { name: 'daysSupply', label: 'Days supply', type: 'number', min: '1', step: '1' },
     { name: 'lotNumber', label: 'Lot number', type: 'text' },
     { name: 'expiryDate', label: 'Expiry date', type: 'date' },
     { name: 'instructions', label: 'Instructions', type: 'textarea' },
-    { name: 'status', label: 'Status', type: 'text' },
+    { name: 'status', label: 'Status', type: 'select', options: optionsFor(DISPENSE_STATUSES, 'status') },
   ], [data.catalog.rows, data.medicationRequests.rows, encounters]);
 
   const handoverFields = useMemo<ClinicalField[]>(() => [
     { name: 'encounterId', label: 'Encounter', type: 'select', options: rowsToOptions(encounters, (row) => `${text(row, 'encounterNumber', 'encounter_number') || 'Encounter'} · ${human(text(row, 'status'))}`) },
     { name: 'departmentId', label: 'Department', type: 'select', options: rowsToOptions(references.departments.rows, (row) => text(row, 'name') || text(row, 'code') || 'Department') },
     { name: 'toStaffId', label: 'Receiving staff', type: 'select', required: true, options: rowsToOptions(references.staff.rows, (row) => text(row, 'displayName', 'display_name') || [text(row, 'professionalTitle', 'professional_title'), text(row, 'firstName', 'first_name'), text(row, 'lastName', 'last_name')].filter(Boolean).join(' ') || 'Staff member') },
-    { name: 'handoverType', label: 'Handover type', type: 'text', required: true },
+    { name: 'handoverType', label: 'Handover type', type: 'select', options: optionsFor(HANDOVER_TYPES, 'handoverType'), required: true },
     { name: 'handedOverAt', label: 'Handover time', type: 'datetime-local' },
     { name: 'situation', label: 'Situation', type: 'textarea' },
     { name: 'background', label: 'Background', type: 'textarea' },
@@ -451,7 +452,7 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
 
   const participantFields = useMemo<ClinicalField[]>(() => [
     { name: 'staffId', label: 'Staff member', type: 'select', required: true, options: rowsToOptions(references.staff.rows, (row) => text(row, 'displayName', 'display_name') || [text(row, 'professionalTitle', 'professional_title'), text(row, 'firstName', 'first_name'), text(row, 'lastName', 'last_name')].filter(Boolean).join(' ') || 'Staff member') },
-    { name: 'participantRole', label: 'Participant role', type: 'text', required: true },
+    { name: 'participantRole', label: 'Participant role', type: 'select', options: optionsFor(PARTICIPANT_ROLES, 'participantRole'), required: true },
     { name: 'startsAt', label: 'Starts at', type: 'datetime-local' },
     { name: 'endsAt', label: 'Ends at', type: 'datetime-local' },
     { name: 'isPrimary', label: 'Primary participant', type: 'checkbox' },
@@ -459,7 +460,7 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
 
   const locationFields = useMemo<ClinicalField[]>(() => [
     { name: 'locationId', label: 'Location', type: 'select', required: true, options: rowsToOptions(references.locations.rows, (row) => text(row, 'name') || text(row, 'code') || 'Location') },
-    { name: 'status', label: 'Location status', type: 'text' },
+    { name: 'status', label: 'Location status', type: 'select', options: optionsFor(LOCATION_STATUSES, 'status') },
     { name: 'startsAt', label: 'Starts at', type: 'datetime-local' },
     { name: 'endsAt', label: 'Ends at', type: 'datetime-local' },
   ], [references.locations]);

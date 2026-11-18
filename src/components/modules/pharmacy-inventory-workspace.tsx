@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { ClinicalFormDialog, type ClinicalField, type ClinicalOption } from '@/components/modules/clinical-form-dialog';
 import { humanizeLabel } from '@/lib/labels';
+import { INVENTORY_CATEGORIES, UNITS_OF_MEASURE, optionsFor } from '@/lib/form-options';
 
 type Row = Record<string, unknown>;
 type Tab = 'items' | 'locations' | 'batches' | 'balances' | 'requisitions' | 'transactions';
@@ -274,7 +275,7 @@ export function PharmacyInventoryWorkspace() {
     if (dialog?.kind === 'item') return [
       { name: 'code', label: 'Item code', required: true }, { name: 'name', label: 'Item name', required: true },
       { name: 'itemType', label: 'Item type', type: 'select', required: true, options: itemTypes.map((value) => ({ value, label: label(value) })) },
-      { name: 'category', label: 'Category' }, { name: 'unitOfMeasure', label: 'Unit of measure', required: true },
+      { name: 'category', label: 'Category', type: 'select', options: optionsFor(INVENTORY_CATEGORIES, 'category') }, { name: 'unitOfMeasure', label: 'Unit of measure', required: true, type: 'select', options: optionsFor(UNITS_OF_MEASURE, 'unitOfMeasure') },
       { name: 'medicationId', label: 'Linked medication', type: 'select', options: medicationOptions },
       { name: 'reorderLevel', label: 'Reorder level', type: 'number', min: '0', step: 'any' },
       { name: 'minimumLevel', label: 'Minimum level', type: 'number', min: '0', step: 'any' },

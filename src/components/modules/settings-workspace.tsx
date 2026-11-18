@@ -3,6 +3,8 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { ChoiceSelect } from '@/components/ui/choice-select';
+import { CURRENCIES } from '@/lib/form-options';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
@@ -330,7 +332,7 @@ export function SettingsWorkspace({ token, initialSection = 'general' }: { token
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{organization.name}</p><p className="mt-1 text-xs capitalize text-slate-500">{organization.organizationType.replaceAll('_', ' ')}</p></div><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${organization.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}>{organization.active ? 'Active' : 'Inactive'}</span></div>
               {canUpdateOrganization ? <form onSubmit={saveOrganization}>
                 <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-                  {organizationFields.map(({ key, label, type, required, maxLength }) => <label className="block min-w-0 text-sm font-medium text-slate-700" key={key}><span>{label}{required && <span className="text-rose-600"> *</span>}</span><input type={type ?? 'text'} required={required} maxLength={maxLength} minLength={key === 'name' ? 1 : undefined} value={form[key]} onChange={(event) => setForm((value) => ({ ...value, [key]: event.target.value }))} className="mt-1.5 h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" /></label>)}
+                  {organizationFields.map(({ key, label, type, required, maxLength }) => <label className="block min-w-0 text-sm font-medium text-slate-700" key={key}><span>{label}{required && <span className="text-rose-600"> *</span>}</span>{key === 'defaultCurrency' ? <ChoiceSelect required className="mt-1.5 h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" options={CURRENCIES} value={form[key]} onChange={(next) => setForm((value) => ({ ...value, [key]: next }))} /> : <input type={type ?? 'text'} required={required} maxLength={maxLength} minLength={key === 'name' ? 1 : undefined} value={form[key]} onChange={(event) => setForm((value) => ({ ...value, [key]: event.target.value }))} className="mt-1.5 h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" />}</label>)}
                 </div>
                 {saveError && <div className="mt-4"><Notice kind="error" title="Changes were not saved">{saveError}</Notice></div>}
                 {saveSuccess && <div className="mt-4"><Notice kind="success" title="Saved">{saveSuccess}</Notice></div>}

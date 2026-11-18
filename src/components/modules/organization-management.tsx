@@ -3,6 +3,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/icon';
+import { ChoiceSelect } from '@/components/ui/choice-select';
+import { CURRENCIES } from '@/lib/form-options';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Context = { permissions: string[]; organizationName: string };
@@ -325,15 +327,15 @@ export function OrganizationManagement({ token }: { token: string }) {
                       {formFields.map(({ key, label, type }) => (
                         <label key={key} className="block min-w-0 text-sm font-medium text-slate-700">
                           <span>{label}{key === 'name' ? <span className="text-rose-600"> *</span> : null}</span>
-                          <input
-                            required={key === 'name' || key === 'timezone' || key === 'defaultCurrency'}
+                          {key === 'defaultCurrency' ? <ChoiceSelect required className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" options={CURRENCIES} value={form[key]} onChange={(next) => setForm((value) => value ? { ...value, [key]: next } : value)} /> : <input
+                            required={key === 'name' || key === 'timezone'}
                             type={type ?? 'text'}
-                            maxLength={key === 'website' ? 500 : key === 'timezone' ? 100 : key === 'defaultCurrency' ? 3 : 255}
+                            maxLength={key === 'website' ? 500 : key === 'timezone' ? 100 : 255}
                             minLength={key === 'name' ? 1 : undefined}
                             value={form[key]}
                             onChange={(event) => setForm((value) => value ? { ...value, [key]: event.target.value } : value)}
                             className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
-                          />
+                          />}
                         </label>
                       ))}
                     </div>

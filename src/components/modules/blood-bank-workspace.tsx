@@ -42,20 +42,20 @@ const sections: { id: Section; label: string; permission?: string }[] = [
 const configs: Record<string, { title: string; fields: Field[] }> = {
   donorUpdate: { title: 'Update donor profile', fields: [
     { name: 'donorNumber', label: 'Donor number', required: true }, { name: 'fullName', label: 'Full name', required: true },
-    { name: 'sexAtBirth', label: 'Sex at birth' }, { name: 'dateOfBirth', label: 'Date of birth', type: 'date' },
+    { name: 'sexAtBirth', label: 'Sex at birth', type: 'select', options: ['male', 'female'] }, { name: 'dateOfBirth', label: 'Date of birth', type: 'date' },
     { name: 'phone', label: 'Phone' }, { name: 'address', label: 'Address' },
   ] },
   donorCreate: { title: 'Register donor', fields: [
     { name: 'donorNumber', label: 'Donor number', required: true }, { name: 'fullName', label: 'Full name', required: true },
-    { name: 'sexAtBirth', label: 'Sex at birth' }, { name: 'dateOfBirth', label: 'Date of birth', type: 'date' },
-    { name: 'donorType', label: 'Donor type' }, { name: 'phone', label: 'Phone' }, { name: 'address', label: 'Address' },
+    { name: 'sexAtBirth', label: 'Sex at birth', type: 'select', options: ['male', 'female'] }, { name: 'dateOfBirth', label: 'Date of birth', type: 'date' },
+    { name: 'donorType', label: 'Donor type', type: 'select', options: ['voluntary', 'family_replacement', 'autologous', 'directed'] }, { name: 'phone', label: 'Phone' }, { name: 'address', label: 'Address' },
   ] },
   donorEligibility: { title: 'Record donor eligibility decision', fields: [
     { name: 'eligibilityStatus', label: 'Decision', type: 'select', options: ['eligible', 'deferred', 'ineligible'], required: true },
     { name: 'reason', label: 'Reason', type: 'textarea' }, { name: 'effectiveUntil', label: 'Effective until', type: 'datetime-local' },
   ] },
   donationCreate: { title: 'Register donation', fields: [
-    { name: 'donorId', label: 'Donor ID', required: true }, { name: 'donationType', label: 'Donation type' },
+    { name: 'donorId', label: 'Donor ID', required: true }, { name: 'donationType', label: 'Donation type', type: 'select', options: ['whole_blood', 'platelets', 'plasma', 'apheresis'] },
     { name: 'collectedAt', label: 'Collected at', type: 'datetime-local', required: true }, { name: 'volumeMl', label: 'Volume (mL)', type: 'number' }, { name: 'notes', label: 'Notes', type: 'textarea' },
   ] },
   screening: { title: 'Record screening evidence', fields: [
@@ -84,7 +84,7 @@ const configs: Record<string, { title: string; fields: Field[] }> = {
     { name: 'patientId', label: 'Patient ID', required: true }, { name: 'encounterId', label: 'Encounter ID' }, { name: 'admissionId', label: 'Admission ID' },
     { name: 'requestingDepartmentId', label: 'Requesting department ID' }, { name: 'requestingClinicianStaffId', label: 'Requesting clinician staff ID' },
     { name: 'componentType', label: 'Component code', required: true }, { name: 'quantityUnits', label: 'Quantity', type: 'number', required: true },
-    { name: 'priority', label: 'Priority', required: true }, { name: 'reason', label: 'Clinical indication / reason', type: 'textarea', required: true }, { name: 'clinicalInformation', label: 'Additional clinical information', type: 'textarea' },
+    { name: 'priority', label: 'Priority', required: true, type: 'select', options: ['routine', 'urgent', 'emergency'] }, { name: 'reason', label: 'Clinical indication / reason', type: 'textarea', required: true }, { name: 'clinicalInformation', label: 'Additional clinical information', type: 'textarea' },
   ] },
   decision: { title: 'Request decision', fields: [{ name: 'reason', label: 'Reason', type: 'textarea' }] },
   crossmatchCreate: { title: 'Record crossmatch result', fields: [
@@ -104,7 +104,7 @@ const configs: Record<string, { title: string; fields: Field[] }> = {
     { name: 'bloodRequestId', label: 'Request ID', required: true }, { name: 'reason', label: 'Emergency reason', type: 'textarea', required: true }, { name: 'authorizationReference', label: 'Authorization reference', required: true },
   ] },
   receive: { title: 'Record clinical receipt', fields: [
-    { name: 'receivingArea', label: 'Receiving area' }, { name: 'condition', label: 'Condition', required: true }, { name: 'exceptionNote', label: 'Exception note', type: 'textarea' }, { name: 'reason', label: 'Reason' },
+    { name: 'receivingArea', label: 'Receiving area' }, { name: 'condition', label: 'Condition', required: true, type: 'select', options: ['intact', 'damaged', 'leaking', 'haemolysed', 'clotted', 'expired'] }, { name: 'exceptionNote', label: 'Exception note', type: 'textarea' }, { name: 'reason', label: 'Reason' },
   ] },
   return: { title: 'Return issued unit to quarantine', fields: [{ name: 'reason', label: 'Return reason', type: 'textarea', required: true }] },
   transfusionCreate: { title: 'Create transfusion record', fields: [{ name: 'bloodIssueId', label: 'Received issue ID', required: true }, { name: 'clinicalLocation', label: 'Clinical location' }] },
@@ -113,10 +113,10 @@ const configs: Record<string, { title: string; fields: Field[] }> = {
     { name: 'passed', label: 'Check passed', type: 'select', options: ['true','false'], required: true }, { name: 'evidenceReference', label: 'Evidence reference' }, { name: 'notes', label: 'Notes', type: 'textarea' },
   ] },
   observation: { title: 'Record transfusion observation', fields: [
-    { name: 'observedAt', label: 'Observed at', type: 'datetime-local' }, { name: 'observationType', label: 'Observation type', required: true }, { name: 'value', label: 'Value', type: 'number' }, { name: 'valueText', label: 'Text value' }, { name: 'unit', label: 'Unit' }, { name: 'note', label: 'Note', type: 'textarea' },
+    { name: 'observedAt', label: 'Observed at', type: 'datetime-local' }, { name: 'observationType', label: 'Observation type', required: true, type: 'select', options: ['temperature', 'pulse', 'blood_pressure', 'respiratory_rate', 'oxygen_saturation', 'symptom'] }, { name: 'value', label: 'Value', type: 'number' }, { name: 'valueText', label: 'Text value' }, { name: 'unit', label: 'Unit', type: 'select', options: ['°C', 'bpm', 'mmHg', 'breaths/min', '%'] }, { name: 'note', label: 'Note', type: 'textarea' },
   ] },
   reaction: { title: 'Report transfusion reaction', fields: [
-    { name: 'detectedAt', label: 'Detected at', type: 'datetime-local', required: true }, { name: 'classification', label: 'Classification', required: true }, { name: 'severity', label: 'Severity' }, { name: 'signsSymptoms', label: 'Signs and symptoms', type: 'textarea', required: true }, { name: 'actionsTaken', label: 'Actions taken', type: 'textarea' }, { name: 'transfusionState', label: 'Transfusion state' },
+    { name: 'detectedAt', label: 'Detected at', type: 'datetime-local', required: true }, { name: 'classification', label: 'Classification', required: true }, { name: 'severity', label: 'Severity', type: 'select', options: ['mild', 'moderate', 'severe', 'life_threatening'] }, { name: 'signsSymptoms', label: 'Signs and symptoms', type: 'textarea', required: true }, { name: 'actionsTaken', label: 'Actions taken', type: 'textarea' }, { name: 'transfusionState', label: 'Transfusion state' },
   ] },
   closeReaction: { title: 'Close reaction investigation', fields: [{ name: 'outcome', label: 'Investigation outcome', type: 'textarea', required: true }] },
   policy: { title: 'Configure facility policy', fields: [

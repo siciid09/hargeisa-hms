@@ -11,6 +11,8 @@ import {
 import { humanizeLabel } from '@/lib/labels';
 import { RevealMarker } from '@/components/ui/use-reveal';
 import { useOpenFromUrl, RecordLink } from '@/components/ui/record-link';
+import { ChoiceSelect } from '@/components/ui/choice-select';
+import { REFERRAL_TYPES } from '@/lib/form-options';
 
 type Referral = {
   id: string; patientId: string; patientName?: string | null; patientMrn?: string | null;
@@ -306,7 +308,7 @@ function CreateReferralDialog({ api, canReadDepartments, onClose, onCreated }: {
             : <Field label="Receiving facility"><input className={inputClass} maxLength={255} value={form.toOrganizationName} onChange={set('toOrganizationName')} placeholder="Facility name" /></Field>}
           <Field label="Referring department"><select className={inputClass} value={form.fromDepartmentId} onChange={set('fromDepartmentId')}><option value="">Not specified</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></Field>
           <Field label="Priority"><select className={inputClass} value={form.priority} onChange={set('priority')}>{PRIORITIES.map((value) => <option key={value} value={value}>{human(value)}</option>)}</select></Field>
-          <Field label="Referral type"><input className={inputClass} maxLength={255} value={form.referralType} onChange={set('referralType')} placeholder="e.g. Specialist opinion" /></Field>
+          <Field label="Referral type"><ChoiceSelect className={inputClass} options={REFERRAL_TYPES} value={form.referralType} onChange={(value) => setForm((current) => ({ ...current, referralType: value }))} /></Field>
         </div>
         <Field label="Reason for referral"><textarea required className={`${inputClass} min-h-28 py-2`} maxLength={5000} value={form.reason} onChange={set('reason')} /></Field>
         <Field label="Notes (optional)"><textarea className={`${inputClass} min-h-20 py-2`} maxLength={5000} value={form.notes} onChange={set('notes')} /></Field>

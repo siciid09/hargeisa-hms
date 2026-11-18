@@ -10,6 +10,8 @@ import {
   PatientPicker, SectionHeading, SelectField, StatusPill, formErrorText,
 } from './laboratory-shared';
 import type { PatientChoice } from './laboratory-shared';
+import { ChoiceSelect } from '@/components/ui/choice-select';
+import { LAB_UNITS } from '@/lib/form-options';
 
 type Row = Record<string, unknown>;
 type Props = { token: string; permissions: Set<string>; initialStatus?: string; initialCritical?: string; initialResultId?: string; onInitialResultConsumed?: () => void };
@@ -280,7 +282,7 @@ function ItemEditor({ items, onChange, onRemove, disabled }: { items: ResultItem
     { key: 'valueText', label: 'Text value' }, { key: 'unit', label: 'Unit' }, { key: 'referenceLow', label: 'Reference low', type: 'number' },
     { key: 'referenceHigh', label: 'Reference high', type: 'number' }, { key: 'referenceText', label: 'Reference text' }, { key: 'interpretation', label: 'Interpretation' }, { key: 'abnormalFlag', label: 'Abnormal flag' },
   ];
-  return <div className="lab-item-editor">{items.map((item, index) => <fieldset key={`${item.id || 'new'}-${index}`} disabled={disabled}><legend>Analyte {index + 1}</legend><div className="lab-analyte-grid">{fields.map((field) => <label className="lab-field" key={field.key}><span>{field.label}</span><input type={field.type ?? 'text'} step={field.type === 'number' ? 'any' : undefined} value={item[field.key] as string} onChange={(event) => onChange(index, field.key, event.target.value)}/></label>)}</div><button type="button" className="lab-text-button" onClick={() => onRemove(index)} disabled={disabled}>Remove analyte</button></fieldset>)}</div>;
+  return <div className="lab-item-editor">{items.map((item, index) => <fieldset key={`${item.id || 'new'}-${index}`} disabled={disabled}><legend>Analyte {index + 1}</legend><div className="lab-analyte-grid">{fields.map((field) => <label className="lab-field" key={field.key}><span>{field.label}</span>{field.key === 'unit' ? <ChoiceSelect options={LAB_UNITS} value={item[field.key] as string} onChange={(value) => onChange(index, field.key, value)} /> : <input type={field.type ?? 'text'} step={field.type === 'number' ? 'any' : undefined} value={item[field.key] as string} onChange={(event) => onChange(index, field.key, event.target.value)}/>}</label>)}</div><button type="button" className="lab-text-button" onClick={() => onRemove(index)} disabled={disabled}>Remove analyte</button></fieldset>)}</div>;
 }
 
 function CorrectionDialog({ busy, reason, resultText, conclusion, items, setReason, setText, setConclusion, setItems, updateItem, onClose, onSave }: {
