@@ -429,7 +429,15 @@ export async function searchLabOrders(
           lo.status,
           lo.ordered_at,
           lo.specimen_required,
-          lo.instructions
+          lo.instructions,
+          -- Readable context for the list (people never read record IDs).
+          NULLIF(BTRIM(CONCAT_WS(' ', COALESCE(NULLIF(BTRIM(p.preferred_name), ''), p.first_name), p.last_name)), '') AS patient_name,
+          p.medical_record_number,
+          (SELECT string_agg(COALESCE(t.name, li.test_name_snapshot), ', ' ORDER BY COALESCE(t.name, li.test_name_snapshot))
+             FROM hms.lab_order_items li LEFT JOIN hms.lab_test_catalog t ON t.id = li.test_id
+            WHERE li.lab_order_id = lo.id AND li.status <> 'cancelled') AS test_names,
+          (SELECT sr.request_number FROM hms.service_requests sr WHERE sr.id = lo.service_request_id) AS request_number,
+          (SELECT e.encounter_number FROM hms.encounters e WHERE e.id = lo.encounter_id) AS encounter_number
         FROM hms.lab_orders lo
         INNER JOIN hms.patients p
           ON p.id = lo.patient_id

@@ -42,3 +42,14 @@ test('billing forms use the pickers', async () => {
   for (const c of ['ChargeTargetFields', 'InvoiceTargetFields', 'PaymentTargetFields', 'PaymentForInvoiceSelect']) assert.ok(billing.includes(`<${c} `), c);
   assert.doesNotMatch(billing, /name="(patientId|encounterId|admissionId|sourceId|invoiceId)"/);
 });
+
+test('lists and detail panels do not display record IDs (audit log excepted)', async () => {
+  const offenders = [];
+  for (const file of await files('src/components')) {
+    if (file.includes('audit-activity')) continue; // investigation tool: shows IDs on purpose
+    const text = await readFile(file, 'utf8');
+    for (const m of text.matchAll(/<code>\{[^}]{0,80}(?:[Ii]d'|_id'|Id\b)[^}]{0,40}\}<\/code>/g)) offenders.push(`${file}: ${m[0].slice(0, 80)}`);
+    for (const m of text.matchAll(/\|\| v(?:alue)?\(\w+, '(patientId|encounterId|labOrderId|serviceRequestId)'/g)) offenders.push(`${file}: falls back to ${m[1]}`);
+  }
+  assert.deepEqual(offenders, []);
+});

@@ -5,6 +5,8 @@ export interface LabOrder {
   patientName?: string | null;
   mrn?: string | null;
   testNames?: string | null;
+  requestNumber?: string | null;
+  encounterNumber?: string | null;
   encounterId: string | null;
   testId: string | null;
   status: string;

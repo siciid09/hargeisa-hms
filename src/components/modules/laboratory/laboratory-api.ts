@@ -169,7 +169,7 @@ export function displayPatientName(row: Record<string, unknown>): string {
   if (explicit.trim()) return explicit.trim();
   const parts = ['firstName', 'first_name', 'middleName', 'middle_name', 'lastName', 'last_name']
     .map((key) => row[key]).filter((part): part is string => typeof part === 'string' && part.trim().length > 0);
-  return parts.join(' ') || fieldText(row, 'patientId', 'patient_id') || 'Patient name unavailable';
+  return parts.join(' ') || 'Patient name unavailable';
 }
 
 export function queryPath(endpoint: string, params: URLSearchParams): string {

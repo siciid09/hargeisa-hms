@@ -9,6 +9,8 @@ export interface LabOrderRow {
   patient_name?: string | null;
   medical_record_number?: string | null;
   test_names?: string | null;
+  request_number?: string | null;
+  encounter_number?: string | null;
   encounter_id: string | null;
   test_id: string | null;
   status: string;
@@ -45,6 +47,8 @@ export function mapLabOrderRowToDomain(
 
     testNames:
       row.test_names,
+    requestNumber: row.request_number ?? null,
+    encounterNumber: row.encounter_number ?? null,
 
     encounterId:
       row.encounter_id,
