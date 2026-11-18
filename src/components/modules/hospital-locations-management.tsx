@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { RevealMarker } from '@/components/ui/use-reveal';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
@@ -239,7 +240,7 @@ export function HospitalLocationsManagement({ token }: { token: string }) {
         <p className="mt-2 text-xs text-slate-500">The API derives organization scope from your authenticated account; another organization cannot be selected here.</p>
       </section>
 
-      {selectedFacility && <section className={sectionClass} aria-labelledby="ward-section-title">
+      {selectedFacility && <section className={sectionClass} aria-labelledby="ward-section-title"><RevealMarker openKey={selectedFacilityId}/>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 id="ward-section-title" className="text-lg font-semibold text-slate-950">1. Wards</h2><p className="mt-1 text-sm text-slate-500">{selectedFacility.name}</p></div>
           {canCreateWards && canReadWards && <button type="button" onClick={() => { setWardFormOpen((open) => !open); setWardError(''); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800">{wardFormOpen ? 'Cancel' : 'Add ward'}</button>}
@@ -255,7 +256,7 @@ export function HospitalLocationsManagement({ token }: { token: string }) {
         </>}
       </section>}
 
-      {selectedWard && <section className={sectionClass} aria-labelledby="room-section-title">
+      {selectedWard && <section className={sectionClass} aria-labelledby="room-section-title"><RevealMarker openKey={selectedWardId}/>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 id="room-section-title" className="text-lg font-semibold text-slate-950">2. Rooms</h2><p className="mt-1 text-sm text-slate-500">Ward: {selectedWard.name}</p></div>
           {canCreateRooms && canReadRooms && <button type="button" onClick={() => { setRoomFormOpen((open) => !open); setRoomError(''); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800">{roomFormOpen ? 'Cancel' : 'Add room'}</button>}

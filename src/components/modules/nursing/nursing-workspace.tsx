@@ -11,6 +11,7 @@ import {
   type MedicationAdministrationFieldErrors,
 } from './medication-administration-form';
 import { humanizeLabel } from '@/lib/labels';
+import { RevealMarker } from '@/components/ui/use-reveal';
 
 type Row = Record<string, unknown>;
 type Envelope<T> = { success?: boolean; data?: T; error?: { message?: string; details?: unknown } };
@@ -301,7 +302,7 @@ export function NursingWorkspace({ initialPatientId = '' }: { initialPatientId?:
       </div>
     </div>
 
-    {selectedId&&<section className="space-y-3" aria-label="Selected patient Nursing workspace">
+    {selectedId&&<section className="space-y-3" aria-label="Selected patient Nursing workspace"><RevealMarker openKey={selectedId}/>
       {patient&&<header className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4"><span className="grid h-11 w-11 place-items-center rounded-full bg-blue-50 text-sm font-semibold text-blue-900">{initials(patient)}</span><div className="min-w-[200px] flex-1"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Patient Nursing record</p><h2 className="text-lg font-semibold text-slate-950">{displayName(patient)}</h2><p className="text-xs text-slate-600">MRN {value(patient,'medicalRecordNumber','medical_record_number')||'not recorded'}{value(patient,'sexAtBirth','sex_at_birth')?` · ${value(patient,'sexAtBirth','sex_at_birth')}`:''}{value(patient,'dateOfBirth','date_of_birth')?` · DOB ${String(value(patient,'dateOfBirth','date_of_birth')).slice(0,10)}`:''}</p></div><div className="text-right text-xs text-slate-600">{currentAdmission?<><p className="font-semibold text-slate-800">{value(currentAdmission,'admissionNumber')} · admitted</p><p>{[value(currentAdmission,'wardName'),value(currentAdmission,'roomNumber')&&`Room ${value(currentAdmission,'roomNumber')}`,value(currentAdmission,'bedNumber')&&`Bed ${value(currentAdmission,'bedNumber')}`].filter(Boolean).join(' · ')||'No active bed assignment'}</p></>:<p>This patient is not in the current inpatient census.</p>}</div><Link href={`/patients/${encodeURIComponent(selectedId)}`} className="min-h-9 rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Patient chart</Link></header>}
       {summaryState==='loading'?<p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600" role="status">Loading permitted Nursing history…</p>:summaryState==='error'?<div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert">{summaryError}</div>:<>
         <nav className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1" aria-label="Nursing patient sections">{allowedTabs.map((tab)=><button key={tab.name} type="button" onClick={()=>setActiveTab(tab.name)} aria-current={currentTab===tab.name?'page':undefined} className={`min-h-9 shrink-0 rounded-lg px-3 text-xs font-semibold ${currentTab===tab.name?'bg-slate-900 text-white':'text-slate-600 hover:bg-slate-100'}`}>{tab.name}</button>)}</nav>

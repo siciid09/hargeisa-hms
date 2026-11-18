@@ -9,6 +9,7 @@ import {
   type ProcedureAction,
 } from '@/modules/procedures/procedure.workflow';
 import { humanizeLabel } from '@/lib/labels';
+import { RevealMarker } from '@/components/ui/use-reveal';
 
 type Procedure = {
   id: string; patientId: string; patientName: string | null; patientMrn: string | null; encounterId: string | null;
@@ -141,7 +142,7 @@ export function ProceduresWorkspace() {
           <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Next</button></span>
         </div>}
       </section>
-      <aside aria-label="Procedure details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start">
+      <aside aria-label="Procedure details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
         {selected ? <ProcedureDetail key={`${selected.id}:${selected.status}`} procedure={selected} api={api} permissions={permissions} onChanged={refresh} />
           : <p className="text-sm text-slate-500">Select a procedure to see details and actions.</p>}
       </aside>

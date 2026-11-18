@@ -9,6 +9,7 @@ import {
   type ReferralAction,
 } from '@/modules/referrals/referral.workflow';
 import { humanizeLabel } from '@/lib/labels';
+import { RevealMarker } from '@/components/ui/use-reveal';
 
 type Referral = {
   id: string; patientId: string; patientName?: string | null; patientMrn?: string | null;
@@ -182,7 +183,7 @@ export function ReferralsWorkspace() {
         </div>}
       </section>
 
-      <aside aria-label="Referral details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start">
+      <aside aria-label="Referral details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
         {!selected ? <p className="text-sm text-slate-500">Select a referral to see details and actions.</p> : <div className="space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div><h2 className="text-lg font-semibold text-slate-950">{selected.patientName || 'Patient'}</h2><p className="text-xs text-slate-500">MRN {selected.patientMrn || '—'}</p></div>

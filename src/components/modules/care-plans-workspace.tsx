@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { humanizeLabel } from '@/lib/labels';
+import { RevealMarker } from '@/components/ui/use-reveal';
 
 type CarePlan = {
   id: string; patientId: string; patientName: string | null; patientMrn: string | null; encounterId: string | null;
@@ -149,7 +150,7 @@ export function CarePlansWorkspace() {
           <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Next</button></span>
         </div>}
       </section>
-      <aside aria-label="Care plan details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start">
+      <aside aria-label="Care plan details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
         {selected
           ? <PlanDetail key={`${selected.id}:${selected.updatedAt}`} plan={selected} api={api} canUpdate={canUpdate} canRevise={canRevise} canReadGoals={canReadGoals} canAddGoal={canAddGoal} onChanged={refresh} />
           : <p className="text-sm text-slate-500">Select a care plan to see goals and actions.</p>}

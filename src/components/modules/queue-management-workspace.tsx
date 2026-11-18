@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { QueueBoard } from '@/components/modules/queue-board';
+import { RevealMarker } from '@/components/ui/use-reveal';
 
 type Envelope<T> = {
   success: boolean;
@@ -419,7 +420,7 @@ export function QueueManagementWorkspace() {
       </section>
 
       <section className="min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="Queue details">
-        {!selectedQueueId ? <div className="p-6"><h2 className="font-semibold text-slate-900">Queue details</h2><p className="mt-2 text-sm text-slate-600">Select a queue to view its details.</p></div>
+        <RevealMarker openKey={selectedQueueId}/>{!selectedQueueId ? <div className="p-6"><h2 className="font-semibold text-slate-900">Queue details</h2><p className="mt-2 text-sm text-slate-600">Select a queue to view its details.</p></div>
           : detailsLoading ? <div className="p-6" role="status">Loading queue details…</div>
             : detailsError ? <div className="p-6" role="alert"><p className="text-sm text-red-800">{detailsError}</p><button type="button" className="mt-3 text-sm font-semibold text-blue-700" onClick={() => setReloadDetails((value) => value + 1)}>Retry</button></div>
               : queueDetails ? <>

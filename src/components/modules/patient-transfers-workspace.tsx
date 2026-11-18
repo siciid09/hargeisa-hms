@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { canPerformPatientTransferTransition } from '@/modules/patient-transfers/patient-transfer-action-permission';
 import { humanizeLabel } from '@/lib/labels';
+import { RevealMarker } from '@/components/ui/use-reveal';
 
 type Transfer = {
   id: string; transferNumber: string; transferType: string; priority: string | null; status: string; reason: string;
@@ -133,7 +134,7 @@ export function PatientTransfersWorkspace() {
           <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Next</button></span>
         </div>}
       </section>
-      <aside aria-label="Transfer details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start">
+      <aside aria-label="Transfer details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
         {selected ? <TransferDetail key={`${selected.id}:${selected.status}`} transfer={selected} api={api} permissions={permissions}
           onChanged={(message) => { setNotice(message); setReload((value) => value + 1); }} />
           : <p className="text-sm text-slate-500">Select a transfer to see details and the next step.</p>}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { ClinicalFormDialog, type ClinicalField } from '@/components/modules/clinical-form-dialog';
+import { RevealMarker } from '@/components/ui/use-reveal';
 
 type Row = Record<string, unknown>;
 type Envelope<T> = { success?: boolean; data?: T; error?: { message?: string } };
@@ -226,7 +227,7 @@ export function SuppliersWorkspace() {
       </Panel>
 
       <Panel title="Supplier details" action={detail && <Status status={value(detail.supplier, 'status', 'unknown')} />}>
-        {!detail ? <p className="text-sm text-slate-500">Select a supplier to view contact, transaction references and audit history.</p> : <div className="space-y-4">
+        <RevealMarker openKey={detail ? value(detail.supplier, 'id', '') : null}/>{!detail ? <p className="text-sm text-slate-500">Select a supplier to view contact, transaction references and audit history.</p> : <div className="space-y-4">
           <div><h3 className="text-lg font-semibold text-slate-950">{value(detail.supplier, 'name')}</h3><p className="mt-1 text-sm text-slate-500">{value(detail.supplier, 'code', 'No supplier code')}</p></div>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
             <div><dt className="text-xs text-slate-500">Contact person</dt><dd className="mt-0.5 text-slate-800">{value(detail.supplier, 'contact_person')}</dd></div>

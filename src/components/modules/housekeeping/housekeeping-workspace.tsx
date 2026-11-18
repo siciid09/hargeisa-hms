@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import styles from './housekeeping-workspace.module.css';
 import { humanizeLabel } from '@/lib/labels';
+import { RevealMarker } from '@/components/ui/use-reveal';
 
 type Row = Record<string, unknown>;
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
@@ -163,7 +164,7 @@ export function HousekeepingWorkspace() {
         })}</tbody></table></div>}
       </section>
 
-      <aside className={styles.detailPanel} aria-label="Selected task details">
+      <aside className={styles.detailPanel} aria-label="Selected task details"><RevealMarker openKey={selectedId}/>
         {!selectedTask ? <div className={styles.detailEmpty}><span className={styles.emptyGlyph} aria-hidden="true">▤</span><strong>Select a task</strong><span>Task details and the append-only activity history appear here.</span></div> : <>
           <div className={styles.detailHeader}><div><p className={styles.sectionKicker}>Task detail <span>v{value(selectedTask, 'version', '1')}</span></p><h2>{value(selectedTask, 'title')}</h2></div><Status status={status} /></div>
           <div className={styles.readiness}><span className={status === 'completed' || status === 'verified' ? styles.readinessDotReady : styles.readinessDot} /><div><span>Operational area status</span><strong>{operationalReadiness(status)}</strong></div></div>

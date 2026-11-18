@@ -6,6 +6,7 @@ import { StaffPickerField } from '@/components/ui/record-pickers';
 import { Icon } from '@/components/ui/icon';
 import { acknowledgeIcuHandover, createIcuAssessment, createIcuClinicalEvent, createIcuDischargeSummary, createIcuFluidRecord, createIcuHandover, createIcuMonitoringRecord, createIcuRound, createIcuVentilatorEvent, createIcuVentilatorSetting, finalizeIcuAssessment, getIcuBeds, getIcuStay, getIcuStayAssessments, getIcuStayClinicalEvents, getIcuStayDischargeSummaries, getIcuStayFluidRecords, getIcuStayHandovers, getIcuStayMonitoringRecords, getIcuStayRounds, getIcuStayVentilatorAssignments, getIcuStays, getIcuUnits, getIcuVentilatorEvents, getIcuVentilatorSettings, getIcuVentilators, IcuApiError, updateIcuAssessmentDraft, updateIcuStay, type IcuAssessment, type IcuBed, type IcuClinicalEvent, type IcuDischargeSummary, type IcuFluidRecord, type IcuHandover, type IcuMonitoringRecord, type IcuRoundRecord, type IcuStay, type IcuStayAction, type IcuStayDetail, type IcuUnit, type IcuVentilator, type IcuVentilatorAssignment, type IcuVentilatorEvent, type IcuVentilatorSetting } from './icu-api';
 import { humanizeLabel } from '@/lib/labels';
+import { RevealMarker } from '@/components/ui/use-reveal';
 
 type Resource<T> = {
   data: T[];
@@ -1855,7 +1856,7 @@ export function IcuWorkspace() {
       </Panel>}
 
       {canReadStays && <Panel title="Selected ICU stay" description="Patient identity, hospital admission, ICU stay, and current placement" right={selectedStay && <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">{humanize(selectedStay.status)}</span>}>
-        {!selectedStayId && <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-7 text-center text-sm text-slate-600">Select a current ICU stay from the list to review its patient and placement details.</div>}
+        <RevealMarker openKey={selectedStayId}/>{!selectedStayId && <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-7 text-center text-sm text-slate-600">Select a current ICU stay from the list to review its patient and placement details.</div>}
         {selectedStayId && selectedStayLoading && <div className="rounded-lg border border-slate-100 bg-slate-50 px-4 py-6 text-sm text-slate-500" role="status">Loading the selected ICU stay…</div>}
         {selectedStayId && selectedStayError && <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert"><p>{selectedStayError}</p><button className="mt-2 font-semibold underline underline-offset-2" type="button" onClick={() => setDetailRetryKey((value) => value + 1)}>Reload stay details</button></div>}
         {selectedStay && <>

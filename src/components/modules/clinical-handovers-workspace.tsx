@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { humanizeLabel } from '@/lib/labels';
+import { RevealMarker } from '@/components/ui/use-reveal';
 
 type Handover = {
   id: string; patientId: string; patientName: string | null; patientMrn: string | null; departmentName: string | null;
@@ -142,7 +143,7 @@ export function ClinicalHandoversWorkspace() {
           <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Next</button></span>
         </div>}
       </section>
-      <aside aria-label="Handover details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start">
+      <aside aria-label="Handover details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
         {!selected ? <p className="text-sm text-slate-500">Select a handover to read it in SBAR form.</p> : <div className="space-y-4">
           <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-950">{selected.patientName}</h2><p className="text-sm text-slate-600">MRN {selected.patientMrn || '—'} · {human(selected.handoverType)}</p></div><AckBadge handover={selected} /></div>
           <dl className="grid grid-cols-[100px_1fr] gap-x-3 gap-y-2 text-sm">

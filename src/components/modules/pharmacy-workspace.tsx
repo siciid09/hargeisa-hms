@@ -7,6 +7,7 @@ import { ClinicalFormDialog, type ClinicalField } from '@/components/modules/cli
 import { Icon } from '@/components/ui/icon';
 import { isMedicationRequestEligibleForDispense } from '@/modules/medication-dispenses/medication-dispense.rules';
 import { humanizeLabel } from '@/lib/labels';
+import { RevealMarker } from '@/components/ui/use-reveal';
 
 type PharmacyTab = 'catalog' | 'orders' | 'dispenses' | 'administrations';
 type Row = Record<string, unknown>;
@@ -419,7 +420,7 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
         </div>
 
         <aside className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-live="polite">
-          {!selectedId || selectedTab !== activeTab ? <div className="flex min-h-48 flex-col items-start justify-center"><p className="text-sm font-semibold text-slate-800">Select a record</p><p className="mt-1 text-sm text-slate-500">The selected record’s clinical details and available actions will appear here.</p></div>
+          <RevealMarker openKey={selectedId}/>{!selectedId || selectedTab !== activeTab ? <div className="flex min-h-48 flex-col items-start justify-center"><p className="text-sm font-semibold text-slate-800">Select a record</p><p className="mt-1 text-sm text-slate-500">The selected record’s clinical details and available actions will appear here.</p></div>
             : detail.status === 'loading' ? <div className="space-y-3 py-5" aria-label="Loading medication details"><div className="h-5 w-2/3 animate-pulse rounded bg-slate-100"/><div className="h-4 w-full animate-pulse rounded bg-slate-50"/><div className="h-4 w-3/4 animate-pulse rounded bg-slate-50"/></div>
               : detail.status === 'error' ? <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4"><p className="text-sm text-rose-900">{detail.message}</p><button type="button" onClick={() => { setDetail({ status: 'loading', row: null, message: '' }); setDetailRefreshKey((current) => current + 1); }} className="mt-2 text-sm font-semibold text-rose-900 underline">Retry</button></div>
                 : record ? <>

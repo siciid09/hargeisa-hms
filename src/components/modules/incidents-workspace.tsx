@@ -10,6 +10,7 @@ import {
   type IncidentReviews,
 } from '@/modules/incidents/incident.workflow';
 import { humanizeLabel } from '@/lib/labels';
+import { RevealMarker } from '@/components/ui/use-reveal';
 
 type Incident = {
   id: string; incidentNumber: string; incidentType: string; severity: string | null; status: string; description: string;
@@ -126,7 +127,7 @@ export function IncidentsWorkspace() {
           <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white`}>Next</button></span>
         </div>}
       </section>
-      <aside aria-label="Incident details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start">
+      <aside aria-label="Incident details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
         {selected ? <IncidentDetail key={`${selected.id}:${selected.status}:${Object.keys(selected.reviews).join()}`} incident={selected} api={api} permissions={permissions}
           onChanged={(message) => { setNotice(message); setReload((value) => value + 1); }} />
           : <p className="text-sm text-slate-500">Select an incident to see details and next steps.</p>}

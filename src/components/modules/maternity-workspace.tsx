@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { DELIVERY_MODES, MATERNITY_RULES, type MaternityAction } from '@/modules/maternity/maternity.workflow';
 import { humanizeLabel } from '@/lib/labels';
+import { RevealMarker } from '@/components/ui/use-reveal';
 
 type Pregnancy = {
   id: string; antenatalNumber: string; stage: string; patientId: string; patientName: string | null; patientMrn: string | null; gravida: number | null; para: number | null;
@@ -96,7 +97,7 @@ export function MaternityWorkspace() {
             {p.alerts.length > 0 && <span className="text-xs font-semibold text-rose-700">⚠ {p.alerts[p.alerts.length - 1].message}{p.alerts.length > 1 ? ` (+${p.alerts.length - 1})` : ''}</span>}
           </button></li>)}</ul>}
       </section>
-      <aside aria-label="Pregnancy details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start">
+      <aside aria-label="Pregnancy details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selected?.id}/>
         {!selected ? <p className="text-sm text-slate-500">Select a pregnancy to see the record and next steps.</p> : <div className="space-y-4">
           <div><h2 className="text-lg font-semibold text-slate-950">{selected.patientName}</h2><p className="text-sm text-slate-600">{selected.antenatalNumber} · <Link className="text-blue-700" href={`/patients/${encodeURIComponent(selected.patientId)}`}>Patient record</Link></p></div>
           <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-1.5 text-sm">
