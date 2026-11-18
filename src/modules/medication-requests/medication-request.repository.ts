@@ -1,4 +1,6 @@
-import { query } from '@/lib/database';
+import type { PoolClient } from 'pg';
+
+import { query, transaction } from '@/lib/database';
 
 import type {
   MedicationRequestRow,
@@ -218,6 +220,21 @@ export async function findMedicationRequestById(
  * ============================================================
  */
 
+/** RX-<year>-NNNNNN, continuing from the highest generated number this year in the organization. */
+export function formatPrescriptionNumber(year: number, sequence: number) {
+  return `RX-${year}-${String(sequence).padStart(6, '0')}`;
+}
+
+async function nextPrescriptionNumber(client: PoolClient, organizationId: string) {
+  const year = new Date().getUTCFullYear();
+  const r = await client.query<{ last: number | null }>(
+    `SELECT MAX(substring(mr.prescription_number FROM '^RX-[0-9]{4}-([0-9]{6})$')::int) AS last
+       FROM hms.medication_requests mr JOIN hms.patients p ON p.id = mr.patient_id
+      WHERE p.organization_id = $1 AND mr.prescription_number LIKE $2`,
+    [organizationId, `RX-${year}-%`]);
+  return formatPrescriptionNumber(year, (r.rows[0]?.last ?? 0) + 1);
+}
+
 export async function createMedicationRequest(
   organizationId: string,
   data: CreateMedicationRequestInput
@@ -288,8 +305,12 @@ export async function createMedicationRequest(
     RETURNING *;
   `;
 
+  return transaction(async (client) => {
+  // Generated RX numbers are serialized per organization so two requests never share one.
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`${organizationId}:prescription-number`]);
+  const prescriptionNumber = data.prescriptionNumber?.trim() || await nextPrescriptionNumber(client, organizationId);
   const result =
-    await query<MedicationRequestRow>(
+    await client.query<MedicationRequestRow>(
       sql,
       [
         // $1
@@ -305,7 +326,7 @@ export async function createMedicationRequest(
         data.medicationId,
 
         // $5
-        data.prescriptionNumber ?? null,
+        prescriptionNumber,
 
         // $6
         data.status ?? null,
@@ -390,6 +411,7 @@ export async function createMedicationRequest(
   }
 
   return result.rows[0];
+  });
 }
 
 /**
