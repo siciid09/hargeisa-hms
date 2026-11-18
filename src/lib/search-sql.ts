@@ -1,0 +1,30 @@
+// One patient search rule for every search box (owner feedback 2026-11-18, B8):
+// - names: each word typed must appear somewhere in the full name (first, father, grandfather,
+//   preferred) or clan, so "moh" finds Mohamed / Mohumed and "mohamed ahmed" finds the full name;
+// - numbers: digits match anywhere in the MRN or an active phone number, ignoring spaces, "+"
+//   and dashes, so "7847" finds +252 63 907 847 and "36" finds MRN-000036.
+//
+// `param` is the SQL placeholder holding the search text. Callers that already wrap it in % for
+// their other ILIKE columns can pass the same placeholder: surrounding % and spaces are trimmed.
+
+/** SQL boolean that is true when the patient (alias `p`) matches every word of the search. */
+export function patientSearchSql(p: string, param: string): string {
+  const words = `regexp_split_to_table(btrim(${param}::text, '% '), '\\s+')`;
+  const term = `replace(replace(replace(sw.term, '\\', '\\\\'), '%', '\\%'), '_', '\\_')`;
+  const digits = `regexp_replace(sw.term, '\\D', '', 'g')`;
+  return `NOT EXISTS (SELECT 1 FROM ${words} AS sw(term) WHERE sw.term <> '' AND NOT (
+    concat_ws(' ', ${p}.first_name, ${p}.middle_name, ${p}.last_name, ${p}.preferred_name, ${p}.metadata->>'clan') ILIKE '%' || ${term} || '%'
+    OR ${p}.medical_record_number ILIKE '%' || ${term} || '%'
+    OR (${digits} <> '' AND (
+      regexp_replace(coalesce(${p}.medical_record_number, ''), '\\D', '', 'g') LIKE '%' || ${digits} || '%'
+      OR EXISTS (SELECT 1 FROM hms.patient_contacts spc WHERE spc.patient_id = ${p}.id AND spc.active AND spc.contact_type = 'phone'
+        AND regexp_replace(spc.contact_value, '\\D', '', 'g') LIKE '%' || ${digits} || '%')))))`;
+}
+
+/** SQL boolean: every word of the search appears somewhere in `text` (an SQL expression such as
+ *  concat_ws(' ', s.first_name, s.last_name)). Used for staff and other name searches. */
+export function wordsMatchSql(text: string, param: string): string {
+  const term = `replace(replace(replace(sw.term, '\\', '\\\\'), '%', '\\%'), '_', '\\_')`;
+  return `NOT EXISTS (SELECT 1 FROM regexp_split_to_table(btrim(${param}::text, '% '), '\\s+') AS sw(term)
+    WHERE sw.term <> '' AND NOT (${text} ILIKE '%' || ${term} || '%'))`;
+}

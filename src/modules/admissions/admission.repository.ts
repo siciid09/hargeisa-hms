@@ -12,6 +12,7 @@ import type {
 import type {
   AdmissionRow,
 } from './admission.mapper';
+import { patientSearchSql } from '@/lib/search-sql';
 
 export interface AdmissionSearchResult {
   rows: Array<
@@ -385,11 +386,7 @@ export async function searchAdmissions(
         OR a.admission_reason ILIKE $${index}
         OR a.discharge_disposition ILIKE $${index}
         OR a.status ILIKE $${index}
-        OR p.medical_record_number ILIKE $${index}
-        OR p.first_name ILIKE $${index}
-        OR p.middle_name ILIKE $${index}
-        OR p.last_name ILIKE $${index}
-        OR p.preferred_name ILIKE $${index}
+        OR ${patientSearchSql('p', `$${index}`)}
         OR f.name ILIKE $${index}
         OR d.name ILIKE $${index}
         OR current_bed.ward_name ILIKE $${index}

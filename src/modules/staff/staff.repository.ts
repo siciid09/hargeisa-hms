@@ -21,6 +21,7 @@
 
 import { query, transaction } from '@/lib/database';
 import { writeAuditEvent } from '@/modules/audit/audit.writer';
+import { wordsMatchSql } from '@/lib/search-sql';
 
 import {
   CreateStaffDTO,
@@ -294,12 +295,7 @@ export async function searchStaff(
   if (searchParam) {
     const searchClause = `
       AND (
-        first_name ILIKE $${paramIndex}
-        OR middle_name ILIKE $${paramIndex}
-        OR last_name ILIKE $${paramIndex}
-        OR display_name ILIKE $${paramIndex}
-        OR employee_number ILIKE $${paramIndex}
-        OR professional_title ILIKE $${paramIndex}
+        ${wordsMatchSql("concat_ws(' ', first_name, middle_name, last_name, display_name, employee_number, professional_title)", `$${paramIndex}`)}
       )
     `;
 

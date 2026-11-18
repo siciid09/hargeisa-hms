@@ -1,5 +1,6 @@
 import { query } from '@/lib/database';
 import type { PoolClient, QueryResultRow } from 'pg';
+import { patientSearchSql } from '@/lib/search-sql';
 
 import type {
   CreateAppointmentDTO,
@@ -522,11 +523,7 @@ export async function searchAppointments(
         OR a.reason ILIKE '%' || $13 || '%'
         OR a.appointment_type ILIKE '%' || $13 || '%'
         OR a.service_code ILIKE '%' || $13 || '%'
-        OR p.medical_record_number ILIKE '%' || $13 || '%'
-        OR p.first_name ILIKE '%' || $13 || '%'
-        OR p.middle_name ILIKE '%' || $13 || '%'
-        OR p.last_name ILIKE '%' || $13 || '%'
-        OR p.preferred_name ILIKE '%' || $13 || '%'
+        OR ${patientSearchSql('p', '$13')}
         OR s.first_name ILIKE '%' || $13 || '%'
         OR s.last_name ILIKE '%' || $13 || '%'
         OR s.display_name ILIKE '%' || $13 || '%'

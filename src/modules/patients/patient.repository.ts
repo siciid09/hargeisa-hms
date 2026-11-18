@@ -10,6 +10,7 @@ import {
 import {
   CreatePatientDTO, UpdatePatientManagementDTO, CreatePatientContactDTO, UpdatePatientPreferenceDTO, CreatePatientIdentifierDTO, CreatePatientAddressDTO, CreatePatientRelatedPersonDTO, CreatePatientFlagDTO
 } from './patient.types';
+import { patientSearchSql } from '@/lib/search-sql';
 
 const patientManagementColumns = [
   'id', 'medical_record_number', 'first_name', 'middle_name', 'last_name',
@@ -157,11 +158,7 @@ export class PatientRepository {
     const countQuery = `
       SELECT COUNT(*) FROM hms.patients p
       WHERE p.organization_id = $1
-        AND ($2::text IS NULL OR p.medical_record_number ILIKE '%' || $2 || '%'
-          OR p.first_name ILIKE '%' || $2 || '%'
-          OR p.middle_name ILIKE '%' || $2 || '%'
-          OR p.last_name ILIKE '%' || $2 || '%'
-          OR p.preferred_name ILIKE '%' || $2 || '%'
+        AND ($2::text IS NULL OR ${patientSearchSql('p', '$2')}
           OR EXISTS (SELECT 1 FROM hms.patient_contacts pc WHERE pc.patient_id = p.id
             AND pc.active = true AND pc.contact_value ILIKE '%' || $2 || '%'))
     `;
@@ -169,11 +166,7 @@ export class PatientRepository {
       SELECT ${patientManagementColumns}
       FROM hms.patients p
       WHERE p.organization_id = $1
-        AND ($2::text IS NULL OR p.medical_record_number ILIKE '%' || $2 || '%'
-          OR p.first_name ILIKE '%' || $2 || '%'
-          OR p.middle_name ILIKE '%' || $2 || '%'
-          OR p.last_name ILIKE '%' || $2 || '%'
-          OR p.preferred_name ILIKE '%' || $2 || '%'
+        AND ($2::text IS NULL OR ${patientSearchSql('p', '$2')}
           OR EXISTS (SELECT 1 FROM hms.patient_contacts pc WHERE pc.patient_id = p.id
             AND pc.active = true AND pc.contact_value ILIKE '%' || $2 || '%'))
       ORDER BY p.created_at DESC, p.id DESC

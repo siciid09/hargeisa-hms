@@ -14,6 +14,7 @@ import type {
 import type {
   ReferralRow,
 } from './referral.mapper';
+import { patientSearchSql } from '@/lib/search-sql';
 
 export interface ReferralSearchResult {
   rows: ReferralRow[];
@@ -484,8 +485,7 @@ export async function searchReferrals(
         OR r.notes ILIKE $${index}
         OR r.referral_type ILIKE $${index}
         OR r.to_organization_name ILIKE $${index}
-        OR p.medical_record_number ILIKE $${index}
-        OR concat_ws(' ', p.first_name, p.middle_name, p.last_name) ILIKE $${index}
+        OR ${patientSearchSql('p', `$${index}`)}
       )
     `;
 

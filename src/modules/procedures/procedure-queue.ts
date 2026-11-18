@@ -25,6 +25,7 @@ import {
   planProcedureTransition,
   type ProcedureAction,
 } from './procedure.workflow';
+import { patientSearchSql } from '@/lib/search-sql';
 
 export const procedureQueueSchema = z.object({
   status: z.enum(['open', ...PROCEDURE_STATUSES]).optional(),
@@ -57,8 +58,7 @@ export function buildProcedureQueueWhere(organizationId: string, filters: Proced
   if (filters.performerStaffId) add('pr.performer_staff_id = $?', filters.performerStaffId);
   if (filters.patientId) add('pr.patient_id = $?', filters.patientId);
   if (filters.q) {
-    add(`(pr.name ILIKE $? OR pr.code ILIKE $? OR pr.reason ILIKE $? OR p.medical_record_number ILIKE $?
-      OR concat_ws(' ', p.first_name, p.middle_name, p.last_name) ILIKE $?)`, `%${filters.q}%`);
+    add(`(pr.name ILIKE $? OR pr.code ILIKE $? OR pr.reason ILIKE $? OR ${patientSearchSql('p', '$?')})`, `%${filters.q}%`);
   }
   return { where: clauses.join(' AND '), values };
 }

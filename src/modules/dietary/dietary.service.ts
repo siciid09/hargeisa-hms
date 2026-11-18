@@ -29,6 +29,7 @@ import {
   dietaryServiceReviewInput,
   dietaryEligibleWardUpdateInput,
 } from './dietary.validation';
+import { patientSearchSql } from '@/lib/search-sql';
 
 type Actor = { userId: string; staffId: string };
 type Meta = { idempotencyKey: string; requestId?: string };
@@ -284,7 +285,7 @@ export async function listDietaryQueue(organizationId: string, params: { facilit
         AND lower(coalesce(w.ward_type,'')) <> 'icu'
         AND NOT EXISTS (SELECT 1 FROM hms.icu_stays icu WHERE icu.admission_id=a.id AND icu.status='active' AND icu.discharge_datetime IS NULL)
         AND s.id IS NOT NULL
-        AND ($5::text IS NULL OR concat_ws(' ',p.first_name,p.middle_name,p.last_name,p.medical_record_number) ILIKE '%'||$5||'%')
+        AND ($5::text IS NULL OR ${patientSearchSql('p', '$5')})
         AND ($6::uuid IS NULL OR coalesce(w.department_id,e.department_id)=$6)
     ), current_rows AS (
       SELECT *, coalesce(review_result='clarified' AND review_context_snapshot=allergy_context,false) AS review_current,
@@ -413,7 +414,7 @@ export async function listDietaryAdmissionCandidates(organizationId:string,facil
       AND cfg.adult_minimum_years IS NOT NULL AND p.date_of_birth <= (CURRENT_DATE - make_interval(years => cfg.adult_minimum_years))::date
       AND lower(coalesce(w.ward_type,'')) <> 'icu'
       AND NOT EXISTS (SELECT 1 FROM hms.icu_stays icu WHERE icu.admission_id=a.id AND icu.status='active' AND icu.discharge_datetime IS NULL)
-      AND ($3::text IS NULL OR concat_ws(' ',p.first_name,p.middle_name,p.last_name,p.medical_record_number) ILIKE '%'||$3||'%')
+      AND ($3::text IS NULL OR ${patientSearchSql('p', '$3')})
       AND ($4::uuid IS NULL OR coalesce(w.department_id,e.department_id)=$4)
     ORDER BY w.name,p.last_name NULLS LAST,p.first_name,a.id LIMIT $5 OFFSET $6
   `,[organizationId,facilityId,params.search||null,params.departmentId||null,limit,offset]);

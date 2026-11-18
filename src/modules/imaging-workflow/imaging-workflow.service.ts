@@ -43,6 +43,7 @@ import type {
   CriticalFollowUpCompletionInput,
   CriticalFindingResolutionInput,
 } from './imaging-workflow.validation';
+import { patientSearchSql } from '@/lib/search-sql';
 
 interface OrderRow extends QueryResultRow {
   id: string;
@@ -334,7 +335,7 @@ export async function searchImagingOrders(organizationId: string, input: unknown
   if (data.patientId) { params.push(data.patientId); conditions.push(`io.patient_id=$${params.length}`); }
   if (data.q) {
     params.push(`%${data.q}%`); const p = `$${params.length}`;
-    conditions.push(`(p.medical_record_number ILIKE ${p} OR p.first_name ILIKE ${p} OR COALESCE(p.last_name,'') ILIKE ${p} OR sr.request_number ILIKE ${p} OR sr.service_name ILIKE ${p} OR COALESCE(io.modality,'') ILIKE ${p})`);
+    conditions.push(`(${patientSearchSql('p', p)} OR sr.request_number ILIKE ${p} OR sr.service_name ILIKE ${p} OR COALESCE(io.modality,'') ILIKE ${p})`);
   }
   const where = conditions.join(' AND ');
   const count = await query<{ total: number }>(`
@@ -465,7 +466,7 @@ export async function searchImagingStudies(organizationId: string, input: unknow
   if (data.status) { params.push(data.status); conditions.push(`ims.status=$${params.length}`); }
   if (data.patientId) { params.push(data.patientId); conditions.push(`ims.patient_id=$${params.length}`); }
   if (data.imagingOrderId) { params.push(data.imagingOrderId); conditions.push(`ims.imaging_order_id=$${params.length}`); }
-  if (data.q) { params.push(`%${data.q}%`); const p=`$${params.length}`; conditions.push(`(COALESCE(ims.accession_number,'') ILIKE ${p} OR COALESCE(ims.study_instance_uid,'') ILIKE ${p} OR COALESCE(ims.modality,'') ILIKE ${p} OR p.medical_record_number ILIKE ${p} OR p.first_name ILIKE ${p} OR COALESCE(p.last_name,'') ILIKE ${p})`); }
+  if (data.q) { params.push(`%${data.q}%`); const p=`$${params.length}`; conditions.push(`(COALESCE(ims.accession_number,'') ILIKE ${p} OR COALESCE(ims.study_instance_uid,'') ILIKE ${p} OR COALESCE(ims.modality,'') ILIKE ${p} OR ${patientSearchSql('p', p)})`); }
   const where=conditions.join(' AND ');
   const count=await query<{total:number}>(`SELECT count(*)::int total FROM hms.imaging_studies ims JOIN hms.patients p ON p.id=ims.patient_id AND p.organization_id=ims.organization_id WHERE ${where}`,params);
   const rows=await query<StudyRow>(`${studySelect} WHERE ${where} ORDER BY ims.study_date DESC NULLS LAST,ims.id DESC LIMIT $${params.length+1} OFFSET $${params.length+2}`,[...params,data.limit,data.offset]);
@@ -530,7 +531,7 @@ export async function searchImagingReports(organizationId: string, input: unknow
   if(data.patientId){params.push(data.patientId);conditions.push(`ir.patient_id=$${params.length}`);}
   if(data.imagingStudyId){params.push(data.imagingStudyId);conditions.push(`ir.imaging_study_id=$${params.length}`);}
   if(data.imagingOrderId){params.push(data.imagingOrderId);conditions.push(`ir.imaging_order_id=$${params.length}`);}
-  if(data.q){params.push(`%${data.q}%`);const p=`$${params.length}`;conditions.push(`(COALESCE(ims.accession_number,'') ILIKE ${p} OR COALESCE(ims.modality,'') ILIKE ${p} OR p.medical_record_number ILIKE ${p} OR p.first_name ILIKE ${p} OR COALESCE(p.last_name,'') ILIKE ${p})`);}
+  if(data.q){params.push(`%${data.q}%`);const p=`$${params.length}`;conditions.push(`(COALESCE(ims.accession_number,'') ILIKE ${p} OR COALESCE(ims.modality,'') ILIKE ${p} OR ${patientSearchSql('p', p)})`);}
   const where=conditions.join(' AND ');
   const count=await query<{total:number}>(`SELECT count(*)::int total FROM hms.imaging_reports ir JOIN hms.patients p ON p.id=ir.patient_id AND p.organization_id=ir.organization_id JOIN hms.imaging_studies ims ON ims.id=ir.imaging_study_id AND ims.organization_id=ir.organization_id WHERE ${where}`,params);
   const rows=await query<ReportRow>(`${reportSelect} WHERE ${where} ORDER BY ir.issued_at DESC NULLS LAST,ir.id DESC LIMIT $${params.length+1} OFFSET $${params.length+2}`,[...params,data.limit,data.offset]);

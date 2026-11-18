@@ -10,6 +10,7 @@ import { ForbiddenError, ValidationError } from '@/lib/errors';
 import { PERMISSIONS } from '@/lib/permission-codes';
 import { errorResponse, successResponse } from '@/lib/response';
 import { resolveActorStaffId } from '@/modules/audit/audit.writer';
+import { patientSearchSql } from '@/lib/search-sql';
 
 export const HANDOVER_BOXES = ['to_me', 'from_me', 'unacknowledged', 'all'] as const;
 
@@ -37,8 +38,7 @@ export function buildHandoverInboxWhere(organizationId: string, staffId: string 
   if (filters.box === 'unacknowledged' || filters.pending === 'true') clauses.push('ch.acknowledged_at IS NULL');
   if (filters.pending === 'false') clauses.push('ch.acknowledged_at IS NOT NULL');
   if (filters.q) {
-    add(`(ch.handover_type ILIKE $? OR ch.situation ILIKE $? OR ch.pending_items ILIKE $? OR p.medical_record_number ILIKE $?
-      OR concat_ws(' ', p.first_name, p.middle_name, p.last_name) ILIKE $?)`, `%${filters.q}%`);
+    add(`(ch.handover_type ILIKE $? OR ch.situation ILIKE $? OR ch.pending_items ILIKE $? OR ${patientSearchSql('p', '$?')})`, `%${filters.q}%`);
   }
   return { where: clauses.join(' AND '), values };
 }

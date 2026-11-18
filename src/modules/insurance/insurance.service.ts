@@ -11,6 +11,7 @@ import {
   parseIsoDate,
   parsePercent,
 } from './insurance-rules.mjs';
+import { patientSearchSql } from '@/lib/search-sql';
 
 type Input = Record<string, unknown>;
 type Page = ReturnType<typeof pageValues>;
@@ -138,7 +139,7 @@ export async function listPatients(auth: AuthContext, params: URLSearchParams) {
   return run(auth, async (client) => {
     const values: unknown[] = [auth.organizationId];
     let where = 'p.organization_id=$1';
-    if (page.search) { values.push('%' + page.search + '%'); where += ` AND (p.medical_record_number ILIKE $${values.length} OR concat_ws(' ',p.first_name,p.middle_name,p.last_name) ILIKE $${values.length})`; }
+    if (page.search) { values.push('%' + page.search + '%'); where += ` AND (${patientSearchSql('p', `$${values.length}`)})`; }
     const total = await client.query(`SELECT count(*)::int AS total FROM hms.patients p WHERE ${where}`, values);
     values.push(page.limit, page.offset);
     const rows = await client.query(`SELECT p.id AS patient_id,p.medical_record_number,concat_ws(' ',p.first_name,p.middle_name,p.last_name) AS patient_name FROM hms.patients p WHERE ${where} ORDER BY p.last_name NULLS LAST,p.first_name,p.id LIMIT $${values.length-1} OFFSET $${values.length}`, values);
@@ -237,7 +238,7 @@ export async function listPolicies(auth: AuthContext,params: URLSearchParams) {
   return run(auth,async(client)=>{
     const values:unknown[]=[auth.organizationId]; let where='pc.organization_id=$1';
     const patientFilter=params.get('patientId');if(patientFilter){values.push(uuid(patientFilter,'Patient identifier'));where+=` AND pc.patient_id=$${values.length}`;}
-    if(page.search){values.push('%'+page.search+'%');where+=` AND (p.medical_record_number ILIKE $${values.length} OR concat_ws(' ',p.first_name,p.middle_name,p.last_name) ILIKE $${values.length} OR py.name ILIKE $${values.length} OR coalesce(pc.policy_number,'') ILIKE $${values.length} OR coalesce(pc.member_number,'') ILIKE $${values.length})`;}
+    if(page.search){values.push('%'+page.search+'%');where+=` AND (${patientSearchSql('p', `$${values.length}`)} OR py.name ILIKE $${values.length} OR coalesce(pc.policy_number,'') ILIKE $${values.length} OR coalesce(pc.member_number,'') ILIKE $${values.length})`;}
     const status=params.get('status');if(status&&policyStatuses.has(status)){values.push(status);where+=` AND pc.status=$${values.length}`;}
     const total=await client.query(`SELECT count(*)::int AS total FROM hms.patient_coverages pc JOIN hms.patients p ON p.id=pc.patient_id AND p.organization_id=pc.organization_id JOIN hms.payers py ON py.id=pc.payer_id AND py.organization_id=pc.organization_id WHERE ${where}`,values);
     values.push(page.limit,page.offset);
@@ -395,7 +396,7 @@ export async function listClaims(auth: AuthContext,params: URLSearchParams) {
   const page=boundedPage(parsePage(params));
   return run(auth,async(client)=>{
     const values:unknown[]=[auth.organizationId];let where='cl.organization_id=$1';
-    if(page.search){values.push('%'+page.search+'%');where+=` AND (cl.claim_number ILIKE $${values.length} OR p.medical_record_number ILIKE $${values.length} OR i.invoice_number ILIKE $${values.length} OR py.name ILIKE $${values.length})`;}
+    if(page.search){values.push('%'+page.search+'%');where+=` AND (cl.claim_number ILIKE $${values.length} OR ${patientSearchSql('p', `$${values.length}`)} OR i.invoice_number ILIKE $${values.length} OR py.name ILIKE $${values.length})`;}
     const status=params.get('status');if(status){values.push(status);where+=` AND cl.status=$${values.length}`;}
     const total=await client.query(`SELECT count(*)::int AS total FROM hms.claims cl JOIN hms.patients p ON p.id=cl.patient_id AND p.organization_id=cl.organization_id LEFT JOIN hms.invoices i ON i.id=cl.invoice_id AND i.organization_id=cl.organization_id LEFT JOIN hms.patient_coverages pc ON pc.id=cl.coverage_id AND pc.organization_id=cl.organization_id LEFT JOIN hms.payers py ON py.id=pc.payer_id WHERE ${where}`,values);
     values.push(page.limit,page.offset);
@@ -425,7 +426,7 @@ export async function listClaimInvoices(auth:AuthContext,params:URLSearchParams)
   const page=boundedPage(parsePage(params));
   return run(auth,async(client)=>{
     const values:unknown[]=[auth.organizationId];let where="i.organization_id=$1 AND i.status IN ('issued','partially_paid','paid') AND i.total_amount>0";
-    if(page.search){values.push('%'+page.search+'%');where+=` AND (i.invoice_number ILIKE $${values.length} OR p.medical_record_number ILIKE $${values.length} OR concat_ws(' ',p.first_name,p.middle_name,p.last_name) ILIKE $${values.length})`;}
+    if(page.search){values.push('%'+page.search+'%');where+=` AND (i.invoice_number ILIKE $${values.length} OR ${patientSearchSql('p', `$${values.length}`)})`;}
     const total=await client.query(`SELECT count(*)::int AS total FROM hms.invoices i JOIN hms.patients p ON p.id=i.patient_id AND p.organization_id=i.organization_id WHERE ${where}`,values);
     values.push(page.limit,page.offset);
     const rows=await client.query(`SELECT i.id AS invoice_id,i.invoice_number,i.patient_id,p.medical_record_number,concat_ws(' ',p.first_name,p.middle_name,p.last_name) AS patient_name,i.invoice_date,i.currency,i.total_amount::text,i.paid_amount::text,i.balance_amount::text,i.status,(SELECT count(*)::int FROM hms.invoice_items ii WHERE ii.organization_id=i.organization_id AND ii.invoice_id=i.id) AS item_count FROM hms.invoices i JOIN hms.patients p ON p.id=i.patient_id AND p.organization_id=i.organization_id WHERE ${where} ORDER BY i.invoice_date DESC,i.id LIMIT $${values.length-1} OFFSET $${values.length}`,values);

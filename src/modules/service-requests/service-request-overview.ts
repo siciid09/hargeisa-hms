@@ -10,6 +10,7 @@ import { query } from '@/lib/database';
 import { ValidationError } from '@/lib/errors';
 import { PERMISSIONS } from '@/lib/permission-codes';
 import { errorResponse, successResponse } from '@/lib/response';
+import { patientSearchSql } from '@/lib/search-sql';
 
 /** Statuses that mean the request is finished; everything else counts as open. */
 export const CLOSED_SERVICE_REQUEST_STATUSES = ['completed', 'cancelled', 'revoked', 'entered_in_error', 'entered-in-error'] as const;
@@ -48,8 +49,7 @@ export function buildOverviewWhere(organizationId: string, filters: OverviewFilt
   if (filters.requestType) add('lower(sr.request_type) = lower($?)', filters.requestType);
   if (filters.priority) add('lower(sr.priority) = lower($?)', filters.priority);
   if (filters.q) {
-    add(`(sr.request_number ILIKE $? OR sr.service_name ILIKE $? OR sr.service_code ILIKE $? OR p.medical_record_number ILIKE $?
-      OR concat_ws(' ', p.first_name, p.middle_name, p.last_name) ILIKE $?)`, `%${filters.q}%`);
+    add(`(sr.request_number ILIKE $? OR sr.service_name ILIKE $? OR sr.service_code ILIKE $? OR ${patientSearchSql('p', '$?')})`, `%${filters.q}%`);
   }
   return { where: clauses.join(' AND '), values };
 }

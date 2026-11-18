@@ -5,6 +5,7 @@ import { transaction } from '@/lib/database';
 import { writeAuditEvent } from '@/modules/audit/audit.writer';
 import { paymentReceiptNumber, refundWithinAllocatedAmount } from './billing-money.mjs';
 import type { AuthContext } from '@/lib/auth';
+import { patientSearchSql } from '@/lib/search-sql';
 
 type Input = Record<string, unknown>;
 type Page = { limit: number; offset: number; search?: string; status?: string };
@@ -159,7 +160,7 @@ export async function listPatients(auth: AuthContext, query: URLSearchParams) {
   return run(auth, async (client) => {
     const values: unknown[] = [auth.organizationId];
     let where = 'p.organization_id=$1';
-    if (p.search) { values.push(`%${p.search}%`); where += ` AND (p.medical_record_number ILIKE $${values.length} OR concat_ws(' ',p.first_name,p.middle_name,p.last_name) ILIKE $${values.length})`; }
+    if (p.search) { values.push(`%${p.search}%`); where += ` AND (${patientSearchSql('p', `$${values.length}`)})`; }
     const count = await client.query(`SELECT count(*)::int AS total FROM hms.patients p WHERE ${where}`, values);
     values.push(p.limit, p.offset);
     const rows = await client.query(`
@@ -429,7 +430,7 @@ export async function listPayments(auth:AuthContext,query:URLSearchParams) {
       LEFT JOIN hms.patient_accounts pa ON pa.organization_id=p.organization_id AND pa.patient_id=p.patient_id AND pa.currency=p.currency
       LEFT JOIN LATERAL (SELECT sum(x.amount) AS allocated FROM hms.payment_allocations x WHERE x.organization_id=p.organization_id AND x.payment_id=p.id) a ON true
       WHERE p.organization_id=$1 AND ($2::text IS NULL OR p.status=$2)
-        AND ($3::text IS NULL OR p.payment_number ILIKE '%'||$3||'%' OR coalesce(p.provider_reference,'') ILIKE '%'||$3||'%' OR pt.medical_record_number ILIKE '%'||$3||'%' OR concat_ws(' ',pt.first_name,pt.middle_name,pt.last_name) ILIKE '%'||$3||'%')
+        AND ($3::text IS NULL OR p.payment_number ILIKE '%'||$3||'%' OR coalesce(p.provider_reference,'') ILIKE '%'||$3||'%' OR ${patientSearchSql('pt', '$3')})
         AND ($4::text IS NULL OR p.payment_method=$4)
         AND ($5::date IS NULL OR p.paid_at >= $5::date)
         AND ($6::date IS NULL OR p.paid_at < ($6::date + interval '1 day'))

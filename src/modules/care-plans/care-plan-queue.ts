@@ -9,6 +9,7 @@ import { query } from '@/lib/database';
 import { ValidationError } from '@/lib/errors';
 import { PERMISSIONS } from '@/lib/permission-codes';
 import { errorResponse, successResponse } from '@/lib/response';
+import { patientSearchSql } from '@/lib/search-sql';
 
 export const CARE_PLAN_STATUSES = ['draft', 'active', 'completed', 'discontinued'] as const;
 export const OPEN_CARE_PLAN_STATUSES = ['draft', 'active'] as const;
@@ -58,8 +59,7 @@ export function buildCarePlanQueueWhere(organizationId: string, filters: CarePla
   if (filters.ownerStaffId) add('cp.owner_staff_id = $?', filters.ownerStaffId);
   if (filters.patientId) add('cp.patient_id = $?', filters.patientId);
   if (filters.q) {
-    add(`(cp.title ILIKE $? OR cp.description ILIKE $? OR p.medical_record_number ILIKE $?
-      OR concat_ws(' ', p.first_name, p.middle_name, p.last_name) ILIKE $?)`, `%${filters.q}%`);
+    add(`(cp.title ILIKE $? OR cp.description ILIKE $? OR ${patientSearchSql('p', '$?')})`, `%${filters.q}%`);
   }
   return { where: clauses.join(' AND '), values };
 }

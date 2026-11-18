@@ -4,6 +4,7 @@ import { transaction, query } from '@/lib/database';
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 import { writeAuditEvent } from '@/modules/audit/audit.writer';
 import { canTransitionNursingTask, clampNursingPage } from './nursing-workflow.rules.mjs';
+import { patientSearchSql } from '@/lib/search-sql';
 
 export type NursingActor = { appUserId: string; staffId: string };
 export type NursingRequestMeta = { requestId?: string };
@@ -325,7 +326,7 @@ export async function listNursingCensus(
     (allowed.has('observations.read') ? 'LEFT JOIN LATERAL (SELECT o.name,o.value_numeric,o.value_text,o.unit,o.observed_at FROM hms.observations o WHERE o.patient_id=p.id AND o.encounter_id=e.id AND o.category IN (\'vital-sign\',\'vital-signs\') ORDER BY o.observed_at DESC,o.id DESC LIMIT 1) latest ON true ' : '') +
     (allowed.has('care_plans.read') ? 'LEFT JOIN LATERAL (SELECT cp1.id,cp1.title FROM hms.care_plans cp1 WHERE cp1.patient_id=p.id AND cp1.status=\'active\' AND (cp1.encounter_id IS NULL OR cp1.encounter_id=e.id) ORDER BY cp1.starts_at DESC NULLS LAST,cp1.created_at DESC,cp1.id DESC LIMIT 1) cp ON true ' : '') +
     (allowed.has('nursing_tasks.read') ? 'LEFT JOIN LATERAL (SELECT count(*) AS pending_count FROM hms.nursing_tasks nt WHERE nt.patient_id=p.id AND (nt.admission_id=a.id OR nt.admission_id IS NULL) AND nt.status IN (\'pending\',\'in_progress\')) tasks ON true ' : '') +
-    'WHERE a.status=\'admitted\' AND ($2::text IS NULL OR concat_ws(\' \',p.first_name,p.middle_name,p.last_name,p.preferred_name,p.medical_record_number) ILIKE \'%\'||$2||\'%\') AND ($3::uuid IS NULL OR w.id=$3)) ' +
+    'WHERE a.status=\'admitted\' AND ($2::text IS NULL OR ' + patientSearchSql('p', '$2') + ') AND ($3::uuid IS NULL OR w.id=$3)) ' +
     'SELECT scoped.*,count(*) OVER()::int AS total FROM scoped ORDER BY \"wardName\" NULLS LAST,\"roomNumber\" NULLS LAST,\"bedNumber\" NULLS LAST,\"admittedAt\",\"admissionId\" LIMIT $4 OFFSET $5',
     [organizationId,search,wardId,page.limit,page.offset],
   );

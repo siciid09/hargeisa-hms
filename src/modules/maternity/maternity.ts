@@ -32,6 +32,7 @@ import {
   newbornAlerts,
   type MaternityAction,
 } from './maternity.workflow';
+import { patientSearchSql } from '@/lib/search-sql';
 
 type Auth = { userId: string; organizationId: string };
 type Pregnancy = Record<string, unknown> & { id: string; patient_id: string; encounter_id: string | null; status: string; metadata: Record<string, unknown> | null };
@@ -315,7 +316,7 @@ export async function getMaternityBoard(organizationId: string, raw: unknown, no
   if (!['all', 'high_risk'].includes(f.view)) values.push(f.view);
   const result = await query<Record<string, unknown>>(`${PREGNANCY_SELECT}
     WHERE p.organization_id = $1 AND ${where}
-      AND ($2::text IS NULL OR ar.antenatal_number ILIKE $2 OR p.medical_record_number ILIKE $2 OR concat_ws(' ', p.first_name, p.last_name) ILIKE $2)
+      AND ($2::text IS NULL OR ar.antenatal_number ILIKE $2 OR ${patientSearchSql('p', '$2')})
     ORDER BY CASE ar.status WHEN 'in_labour' THEN 0 WHEN 'postnatal' THEN 1 WHEN 'antenatal' THEN 2 ELSE 3 END, ar.high_risk DESC, ar.edd_date NULLS LAST
     LIMIT 200`, values);
   return result.rows.map((row) => mapPregnancy(row, now));

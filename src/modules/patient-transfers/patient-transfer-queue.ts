@@ -9,6 +9,7 @@ import { query } from '@/lib/database';
 import { ValidationError } from '@/lib/errors';
 import { PERMISSIONS } from '@/lib/permission-codes';
 import { errorResponse, successResponse } from '@/lib/response';
+import { patientSearchSql } from '@/lib/search-sql';
 
 export const TRANSFER_STATUSES = ['requested', 'accepted', 'departed', 'arrived', 'completed', 'cancelled'] as const;
 export const OPEN_TRANSFER_STATUSES = ['requested', 'accepted', 'departed', 'arrived'] as const;
@@ -38,8 +39,7 @@ export function buildTransferQueueWhere(organizationId: string, filters: Transfe
   if (filters.toDepartmentId) add('pt.to_department_id = $?', filters.toDepartmentId);
   if (filters.priority) add('pt.priority = $?', filters.priority);
   if (filters.q) {
-    add(`(pt.transfer_number ILIKE $? OR pt.reason ILIKE $? OR p.medical_record_number ILIKE $?
-      OR concat_ws(' ', p.first_name, p.middle_name, p.last_name) ILIKE $?)`, `%${filters.q}%`);
+    add(`(pt.transfer_number ILIKE $? OR pt.reason ILIKE $? OR ${patientSearchSql('p', '$?')})`, `%${filters.q}%`);
   }
   return { where: clauses.join(' AND '), values };
 }

@@ -4,6 +4,8 @@ import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 import type { AuthContext } from '@/lib/auth';
 import { writeAuditEvent } from '@/modules/audit/audit.writer';
 import { canTransitionVehicleStatus, hashRequest, isExpectedVersion, isUuid, isVehicleStatus, parsePage, transitionTrip, validateIdempotencyKey } from './ambulance.rules.mjs';
+import { patientSearchSql } from '@/lib/search-sql';
+import { wordsMatchSql } from '@/lib/search-sql';
 
 type DbRow = QueryResultRow & Record<string, unknown>;
 type Actor = { appUserId: string; staffId: string };
@@ -283,7 +285,7 @@ export async function searchStaff(organizationId: string, facilityId: string, se
     WHERE s.organization_id=$1::uuid AND s.employment_status='active'
       AND (s.termination_date IS NULL OR s.termination_date>current_date)
       AND EXISTS(SELECT 1 FROM hms.staff_department_assignments da JOIN hms.departments d ON d.id=da.department_id WHERE da.staff_id=s.id AND da.active=true AND (da.starts_at IS NULL OR da.starts_at<=now()) AND (da.ends_at IS NULL OR da.ends_at>=now()) AND d.facility_id=$2::uuid)
-      AND (s.employee_number ILIKE $3 OR s.display_name ILIKE $3 OR s.first_name ILIKE $3 OR s.last_name ILIKE $3)
+      AND (${wordsMatchSql("concat_ws(' ', s.employee_number, s.display_name, s.first_name, s.last_name)", '$3')})
     ORDER BY s.display_name,s.employee_number LIMIT 25
   `, [organizationId, facilityId, `%${search.trim()}%`]);
   return result.rows;
@@ -298,7 +300,7 @@ export async function searchPatients(organizationId: string, facilityId: string,
     JOIN hms.encounters e ON e.patient_id=p.id
     JOIN hms.facilities f ON f.id=e.facility_id AND f.organization_id=p.organization_id
     WHERE p.organization_id=$1::uuid AND e.facility_id=$2::uuid
-      AND (p.medical_record_number ILIKE $3 OR p.preferred_name ILIKE $3 OR p.first_name ILIKE $3 OR p.last_name ILIKE $3)
+      AND (${patientSearchSql('p', '$3')})
     ORDER BY p.medical_record_number LIMIT 25
   `, [organizationId, facilityId, `%${search.trim()}%`]);
   return result.rows;

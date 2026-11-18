@@ -1,5 +1,6 @@
 import { query } from '@/lib/database';
 import type { ProviderRow } from './provider.types';
+import { wordsMatchSql } from '@/lib/search-sql';
 
 type SqlValue = string | number | null;
 
@@ -17,9 +18,7 @@ function providerWhere(
     values.push(`%${filters.q}%`);
     const i = values.length;
     clauses.push(`(
-      s.first_name ILIKE $${i} OR s.middle_name ILIKE $${i} OR s.last_name ILIKE $${i}
-      OR s.display_name ILIKE $${i} OR s.employee_number ILIKE $${i}
-      OR s.professional_title ILIKE $${i} OR s.license_number ILIKE $${i}
+      ${wordsMatchSql("concat_ws(' ', s.first_name, s.middle_name, s.last_name, s.display_name, s.employee_number, s.professional_title, s.license_number)", `$${i}`)}
       OR EXISTS (
         SELECT 1 FROM hms.staff_department_assignments sa
         JOIN hms.departments sd ON sd.id = sa.department_id

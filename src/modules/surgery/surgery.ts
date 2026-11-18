@@ -32,6 +32,7 @@ import {
   validateChecklist,
   type SessionAction,
 } from './surgery.workflow';
+import { patientSearchSql } from '@/lib/search-sql';
 
 type Auth = { userId: string; organizationId: string };
 const uuid = z.uuid();
@@ -281,7 +282,7 @@ export async function getSurgeryBoard(organizationId: string, raw: unknown) {
       FROM hms.service_requests sr JOIN hms.facilities f ON f.id = sr.facility_id
       JOIN hms.patients p ON p.id = sr.patient_id AND p.organization_id = f.organization_id
       WHERE f.organization_id = $1 AND sr.request_type = 'surgery' AND sr.status = 'requested'
-        AND ($2::text IS NULL OR sr.service_name ILIKE $2 OR sr.request_number ILIKE $2 OR p.medical_record_number ILIKE $2 OR concat_ws(' ', p.first_name, p.last_name) ILIKE $2)
+        AND ($2::text IS NULL OR sr.service_name ILIKE $2 OR sr.request_number ILIKE $2 OR ${patientSearchSql('p', '$2')})
       ORDER BY CASE sr.priority WHEN 'emergency' THEN 0 WHEN 'urgent' THEN 1 ELSE 2 END, sr.requested_at
       LIMIT 200`, [organizationId, search])).rows
     : [];
@@ -300,7 +301,7 @@ export async function getSurgeryBoard(organizationId: string, raw: unknown) {
     LEFT JOIN hms.locations l ON l.id = ots.theatre_location_id
     WHERE f.organization_id = $1 AND ${statusFilter}
       AND ($2::date IS NULL OR (ots.scheduled_start_at AT TIME ZONE 'Africa/Mogadishu')::date = $2::date)
-      AND ($3::text IS NULL OR ots.procedure_name ILIKE $3 OR ots.session_number ILIKE $3 OR p.medical_record_number ILIKE $3 OR concat_ws(' ', p.first_name, p.last_name) ILIKE $3)
+      AND ($3::text IS NULL OR ots.procedure_name ILIKE $3 OR ots.session_number ILIKE $3 OR ${patientSearchSql('p', '$3')})
     ORDER BY ots.scheduled_start_at NULLS LAST, ots.id
     LIMIT 200`, [organizationId, filters.date ?? null, search])).rows;
   const theatres = (await query<{ id: string; name: string; facility_id: string }>(`SELECT l.id, l.name, l.facility_id FROM hms.locations l
