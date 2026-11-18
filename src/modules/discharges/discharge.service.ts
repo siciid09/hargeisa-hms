@@ -448,11 +448,13 @@ function isPostgreSQLError(
 export async function getDischargeByAdmissionService(
   organizationId: string,
   admissionId: string
-): Promise<Discharge> {
+): Promise<Discharge | null> {
   if (!dischargeAdmissionIdSchema.safeParse(admissionId).success) throw new ValidationError('Invalid admission ID.');
   const admission = await repository.findAdmissionScope(admissionId, organizationId);
   if (!admission) throw new NotFoundError(`Admission '${admissionId}' was not found in this organization.`);
   const row = await repository.findDischargeByAdmissionId(organizationId, admissionId);
-  if (!row) throw new NotFoundError(`No discharge record was found for admission '${admissionId}'.`);
+  // An admission that has not been discharged yet is a normal state, not an error:
+  // answer 200 with null so screens show "Not discharged yet".
+  if (!row) return null;
   return mapDischargeRowToDomain(row);
 }
