@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui/icon';
 import { isMedicationRequestEligibleForDispense } from '@/modules/medication-dispenses/medication-dispense.rules';
 import { humanizeLabel } from '@/lib/labels';
 import { RevealMarker } from '@/components/ui/use-reveal';
+import { useOpenFromUrl } from '@/components/ui/record-link';
 
 type PharmacyTab = 'catalog' | 'orders' | 'dispenses' | 'administrations';
 type Row = Record<string, unknown>;
@@ -230,6 +231,15 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     setList({ status: 'loading', rows: [], total: 0, message: '' });
     setToast('');
   }
+
+  useOpenFromUrl((id) => {
+    if (!permissions.has(tabMeta.orders.read)) return;
+    setActiveTab('orders');
+    setSelectedTab('orders');
+    setSelectedId(id);
+    setSelectedRow(null);
+    setDetail({ status: 'loading', row: null, message: '' });
+  });
 
   function openRecord(row: Row) {
     const id = text(row, 'id');

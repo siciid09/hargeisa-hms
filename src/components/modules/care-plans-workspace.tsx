@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { humanizeLabel } from '@/lib/labels';
 import { RevealMarker } from '@/components/ui/use-reveal';
+import { useOpenFromUrl, RecordLink } from '@/components/ui/record-link';
 
 type CarePlan = {
   id: string; patientId: string; patientName: string | null; patientMrn: string | null; encounterId: string | null;
@@ -107,7 +108,13 @@ export function CarePlansWorkspace() {
     return () => controller.abort();
   }, [api, token, canRead, tab, appliedQ, page, reload, requestKey]);
 
-  const selected = rows.find((row) => row.id === selectedId) ?? null;
+  // Deep link from another page (?open=<id>): open that record even if it is not on this page of the list.
+  const [opened, setOpened] = useState<CarePlan | null>(null);
+  useOpenFromUrl((id) => {
+    setSelectedId(id);
+    api<CarePlan[]>(`/api/v1/care-plans?limit=1&id=${encodeURIComponent(id)}`).then((result) => setOpened(result.data?.[0] ?? null)).catch(() => setOpened(null));
+  });
+  const selected = rows.find((row) => row.id === selectedId) ?? (opened?.id === selectedId ? opened : null);
   const refresh = (message: string) => { setNotice(message); setReload((value) => value + 1); };
 
   if (!canRead) return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account does not have permission to view care plans.</p>;
@@ -221,7 +228,7 @@ function PlanDetail({ plan, api, canUpdate, canRevise, canReadGoals, canAddGoal,
   ];
 
   return <div className="space-y-4">
-    <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-950">{plan.title}</h2><p className="text-sm text-slate-600">{plan.patientName} · MRN {plan.patientMrn || '—'}</p></div><StatusBadge status={plan.status} /></div>
+    <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-950">{plan.title}</h2><p className="text-sm text-slate-600"><RecordLink kind="patient" id={plan.patientId}>{plan.patientName}</RecordLink> · MRN <RecordLink kind="patient" id={plan.patientId}>{plan.patientMrn || '—'}</RecordLink></p></div><StatusBadge status={plan.status} /></div>
     <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-sm">
       <dt className="text-slate-500">Review due</dt><dd><ReviewBadge plan={plan} />{plan.reviewState === 'none' && !open ? '—' : null}</dd>
       <dt className="text-slate-500">Owner</dt><dd className="text-slate-900">{plan.ownerName || '—'}</dd>

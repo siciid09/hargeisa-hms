@@ -242,6 +242,10 @@ export const updateReferralSchema = z
 export const referralSearchSchema =
   z
     .object({
+      id:
+        uuidSchema
+          .optional(),
+
       patientId:
         uuidSchema
           .optional(),

@@ -11,6 +11,7 @@ import {
   type SessionAction,
 } from '@/modules/surgery/surgery.workflow';
 import { humanizeLabel } from '@/lib/labels';
+import { RecordLink } from '@/components/ui/record-link';
 
 type SurgeryRequest = { id: string; requestNumber: string; procedureName: string; urgency: string | null; requestedAt: string | null; reason: string | null;
   patientId: string; patientName: string | null; patientMrn: string | null; facilityId: string; requestedByName: string | null; hasEncounter: boolean };
@@ -212,7 +213,7 @@ function ScheduleDialog({ api, request, theatres, onClose, onDone }: { api: Api;
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The operation could not be scheduled.'); setBusy(false); }
   }
   return <Modal title={`Schedule: ${request.procedureName}`} onClose={onClose} busy={busy}><form onSubmit={submit} className="space-y-3">
-    <p className="text-sm text-slate-600">{request.patientName} · MRN {request.patientMrn} · {request.requestNumber}</p>
+    <p className="text-sm text-slate-600"><RecordLink kind="patient" id={request.patientId}>{request.patientName}</RecordLink> · MRN <RecordLink kind="patient" id={request.patientId}>{request.patientMrn}</RecordLink> · {request.requestNumber}</p>
     {!request.hasEncounter && <p className="text-sm text-rose-800">This request has no encounter and cannot be scheduled.</p>}
     {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
     <div className="grid gap-3 sm:grid-cols-2">
@@ -248,7 +249,7 @@ function ActionDialog({ api, session, action, onClose, onDone }: { api: Api; ses
   const choice = (key: string, options: Array<[string, string]>) => <div className="flex flex-wrap gap-3">{options.map(([value, label]) =>
     <label key={value} className="flex items-center gap-1.5 text-sm"><input type="radio" name={key} checked={answers[key] === value} onChange={() => answer(key, value)} />{label}</label>)}</div>;
   return <Modal title={`${SESSION_RULES[action].label} — ${session.sessionNumber}`} onClose={onClose} busy={busy}><form onSubmit={submit} className="space-y-3">
-    <p className="text-sm text-slate-600">{session.patientName} · {session.procedureName}{phase ? ` · ${WHO_CHECKLIST[phase].when}` : ''}</p>
+    <p className="text-sm text-slate-600"><RecordLink kind="patient" id={session.patientId}>{session.patientName}</RecordLink> · {session.procedureName}{phase ? ` · ${WHO_CHECKLIST[phase].when}` : ''}</p>
     {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
     {phase && <ul className="space-y-3">{WHO_CHECKLIST[phase].items.map((item) => <li key={item.key} className="rounded-lg border border-slate-200 p-3">
       <p className="text-sm font-medium text-slate-900">{item.label}</p>

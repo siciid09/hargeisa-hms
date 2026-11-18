@@ -17,6 +17,8 @@ export const handoverInboxSchema = z.object({
   box: z.enum(HANDOVER_BOXES).default('to_me'),
   pending: z.enum(['true', 'false']).optional(),
   q: z.string().trim().max(255).optional(),
+  /** Open one record by id (deep links from other pages). */
+  id: z.uuid().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 }).strict();
@@ -27,6 +29,7 @@ export function buildHandoverInboxWhere(organizationId: string, staffId: string 
   const values: unknown[] = [organizationId];
   const clauses = ['p.organization_id = $1'];
   const add = (sql: string, value: unknown) => { values.push(value); clauses.push(sql.replaceAll('$?', `$${values.length}`)); };
+  if (filters.id) add('ch.id = $?', filters.id);
   if (filters.box === 'to_me' || filters.box === 'from_me') {
     if (!staffId) throw new ForbiddenError('Your account must be linked to organization staff to use the handover inbox.');
     add(filters.box === 'to_me' ? 'ch.to_staff_id = $?' : 'ch.from_staff_id = $?', staffId);

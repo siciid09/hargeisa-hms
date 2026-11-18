@@ -6,6 +6,7 @@ import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { DELIVERY_MODES, MATERNITY_RULES, type MaternityAction } from '@/modules/maternity/maternity.workflow';
 import { humanizeLabel } from '@/lib/labels';
 import { RevealMarker } from '@/components/ui/use-reveal';
+import { useOpenFromUrl, RecordLink } from '@/components/ui/record-link';
 
 type Pregnancy = {
   id: string; antenatalNumber: string; stage: string; patientId: string; patientName: string | null; patientMrn: string | null; gravida: number | null; para: number | null;
@@ -69,6 +70,7 @@ export function MaternityWorkspace() {
     return () => c.abort();
   }, [api, token, canRead, view, requestKey]);
 
+  useOpenFromUrl((id) => { void open(id); });
   async function open(id: string) {
     try { setSelected(await api<Pregnancy>(`/api/v1/maternity/pregnancies/${encodeURIComponent(id)}`)); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not open the record.'); }
   }
@@ -99,7 +101,7 @@ export function MaternityWorkspace() {
       </section>
       <aside aria-label="Pregnancy details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selected?.id}/>
         {!selected ? <p className="text-sm text-slate-500">Select a pregnancy to see the record and next steps.</p> : <div className="space-y-4">
-          <div><h2 className="text-lg font-semibold text-slate-950">{selected.patientName}</h2><p className="text-sm text-slate-600">{selected.antenatalNumber} · <Link className="text-blue-700" href={`/patients/${encodeURIComponent(selected.patientId)}`}>Patient record</Link></p></div>
+          <div><h2 className="text-lg font-semibold text-slate-950"><RecordLink kind="patient" id={selected.patientId}>{selected.patientName}</RecordLink></h2><p className="text-sm text-slate-600">{selected.antenatalNumber} · <Link className="text-blue-700" href={`/patients/${encodeURIComponent(selected.patientId)}`}>Patient record</Link></p></div>
           <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-1.5 text-sm">
             <dt className="text-slate-500">Stage</dt><dd>{human(selected.stage)}</dd>
             <dt className="text-slate-500">Gravida / para</dt><dd>G{selected.gravida} P{selected.para}</dd>

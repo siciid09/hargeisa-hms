@@ -10,6 +10,7 @@ import {
 } from '@/modules/referrals/referral.workflow';
 import { humanizeLabel } from '@/lib/labels';
 import { RevealMarker } from '@/components/ui/use-reveal';
+import { useOpenFromUrl, RecordLink } from '@/components/ui/record-link';
 
 type Referral = {
   id: string; patientId: string; patientName?: string | null; patientMrn?: string | null;
@@ -118,7 +119,13 @@ export function ReferralsWorkspace() {
     return () => controller.abort();
   }, [api, token, canRead, status, priority, appliedQ, page, reload, requestKey]);
 
-  const selected = rows.find((row) => row.id === selectedId) ?? null;
+  // Deep link from another page (?open=<id>): open that record even if it is not on this page of the list.
+  const [opened, setOpened] = useState<Referral | null>(null);
+  useOpenFromUrl((id) => {
+    setSelectedId(id);
+    api<Referral[]>(`/api/v1/referrals?limit=1&id=${encodeURIComponent(id)}`).then((result) => setOpened(result.data?.[0] ?? null)).catch(() => setOpened(null));
+  });
+  const selected = rows.find((row) => row.id === selectedId) ?? (opened?.id === selectedId ? opened : null);
 
   async function runAction(row: Referral, action: ReferralAction) {
     const rule = REFERRAL_ACTION_RULES[action];
@@ -186,7 +193,7 @@ export function ReferralsWorkspace() {
       <aside aria-label="Referral details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
         {!selected ? <p className="text-sm text-slate-500">Select a referral to see details and actions.</p> : <div className="space-y-4">
           <div className="flex items-start justify-between gap-3">
-            <div><h2 className="text-lg font-semibold text-slate-950">{selected.patientName || 'Patient'}</h2><p className="text-xs text-slate-500">MRN {selected.patientMrn || '—'}</p></div>
+            <div><h2 className="text-lg font-semibold text-slate-950"><RecordLink kind="patient" id={selected.patientId}>{selected.patientName || 'Patient'}</RecordLink></h2><p className="text-xs text-slate-500">MRN <RecordLink kind="patient" id={selected.patientId}>{selected.patientMrn || '—'}</RecordLink></p></div>
             <StatusBadge status={selected.status} />
           </div>
           <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-sm">

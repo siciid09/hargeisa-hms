@@ -350,6 +350,7 @@ export async function searchReferrals(
     referredFrom?: string;
     referredTo?: string;
     q?: string;
+    id?: string;
     limit: number;
     offset: number;
   }
@@ -378,6 +379,13 @@ export async function searchReferrals(
     values.push(value);
     index++;
   };
+
+  if (options.id) {
+    addCondition(
+      `r.id = $INDEX`,
+      options.id
+    );
+  }
 
   if (options.patientId) {
     addCondition(

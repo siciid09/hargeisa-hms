@@ -19,6 +19,8 @@ export const transferQueueSchema = z.object({
   toDepartmentId: z.uuid().optional(),
   priority: z.string().trim().max(50).optional(),
   q: z.string().trim().max(255).optional(),
+  /** Open one record by id (deep links from other pages). */
+  id: z.uuid().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 }).strict();
@@ -29,6 +31,7 @@ export function buildTransferQueueWhere(organizationId: string, filters: Transfe
   const values: unknown[] = [organizationId];
   const clauses = ['f.organization_id = $1'];
   const add = (sql: string, value: unknown) => { values.push(value); clauses.push(sql.replaceAll('$?', `$${values.length}`)); };
+  if (filters.id) add('pt.id = $?', filters.id);
   if (filters.status === 'open') add('pt.status = ANY($?::text[])', [...OPEN_TRANSFER_STATUSES]);
   else if (filters.status) add('pt.status = $?', filters.status);
   if (filters.facilityId) add('(pt.facility_id = $? OR pt.to_facility_id = $?)', filters.facilityId);

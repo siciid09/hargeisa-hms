@@ -11,11 +11,12 @@ import {
 } from '@/modules/incidents/incident.workflow';
 import { humanizeLabel } from '@/lib/labels';
 import { RevealMarker } from '@/components/ui/use-reveal';
+import { useOpenFromUrl, RecordLink } from '@/components/ui/record-link';
 
 type Incident = {
   id: string; incidentNumber: string; incidentType: string; severity: string | null; status: string; description: string;
   occurredAt: string | null; reportedAt: string | null; closedAt: string | null; facilityName: string | null; departmentName: string | null;
-  patientName: string | null; patientMrn: string | null; reporterName: string | null; assigneeName: string | null;
+  patientId: string | null; patientName: string | null; patientMrn: string | null; reporterName: string | null; assigneeName: string | null;
   isMine: boolean; immediateAction: string | null; investigationSummary: string | null; correctiveAction: string | null;
   reviews: IncidentReviews; availableActions: IncidentAction[];
 };
@@ -92,7 +93,13 @@ export function IncidentsWorkspace() {
     return () => controller.abort();
   }, [api, token, canReport, canReadAll, tab, page, reload, requestKey, tabs]);
 
-  const selected = rows.find((row) => row.id === selectedId) ?? null;
+  // Deep link from another page (?open=<id>): open that record even if it is not on this page of the list.
+  const [opened, setOpened] = useState<Incident | null>(null);
+  useOpenFromUrl((id) => {
+    setSelectedId(id);
+    api<Incident>(`/api/v1/incidents/${encodeURIComponent(id)}`).then((result) => setOpened(result.data ?? null)).catch(() => setOpened(null));
+  });
+  const selected = rows.find((row) => row.id === selectedId) ?? (opened?.id === selectedId ? opened : null);
   if (!canReport && !canReadAll) return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account cannot report or view incidents.</p>;
 
   return <div className="space-y-5">
@@ -167,7 +174,7 @@ function IncidentDetail({ incident, api, permissions, onChanged }: { incident: I
       <dt className="text-slate-500">Where</dt><dd className="text-slate-900">{[incident.facilityName, incident.departmentName].filter(Boolean).join(' · ') || '—'}</dd>
       <dt className="text-slate-500">Occurred</dt><dd className="text-slate-900">{when(incident.occurredAt)}</dd>
       <dt className="text-slate-500">Reported</dt><dd className="text-slate-900">{when(incident.reportedAt)}{incident.reporterName ? ` by ${incident.reporterName}` : ''}</dd>
-      <dt className="text-slate-500">Patient</dt><dd className="text-slate-900">{incident.patientName ? `${incident.patientName} · MRN ${incident.patientMrn ?? '—'}` : 'None recorded'}</dd>
+      <dt className="text-slate-500">Patient</dt><dd className="text-slate-900">{incident.patientName ? <><RecordLink kind="patient" id={incident.patientId}>{incident.patientName}</RecordLink> · MRN <RecordLink kind="patient" id={incident.patientId}>{incident.patientMrn ?? '—'}</RecordLink></> : 'None recorded'}</dd>
       <dt className="text-slate-500">Investigator</dt><dd className="text-slate-900">{incident.assigneeName || 'Not assigned'}</dd>
     </dl>
     <div><h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">What happened</h3><p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">{incident.description}</p></div>

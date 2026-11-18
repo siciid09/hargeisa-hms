@@ -10,6 +10,7 @@ import {
 } from '@/modules/procedures/procedure.workflow';
 import { humanizeLabel } from '@/lib/labels';
 import { RevealMarker } from '@/components/ui/use-reveal';
+import { useOpenFromUrl, RecordLink } from '@/components/ui/record-link';
 
 type Procedure = {
   id: string; patientId: string; patientName: string | null; patientMrn: string | null; encounterId: string | null;
@@ -100,7 +101,13 @@ export function ProceduresWorkspace() {
     return () => controller.abort();
   }, [api, token, canRead, tab, applied, page, reload, requestKey]);
 
-  const selected = rows.find((row) => row.id === selectedId) ?? null;
+  // Deep link from another page (?open=<id>): open that record even if it is not on this page of the list.
+  const [opened, setOpened] = useState<Procedure | null>(null);
+  useOpenFromUrl((id) => {
+    setSelectedId(id);
+    api<Procedure[]>(`/api/v1/procedures?limit=1&id=${encodeURIComponent(id)}`).then((result) => setOpened(result.data?.[0] ?? null)).catch(() => setOpened(null));
+  });
+  const selected = rows.find((row) => row.id === selectedId) ?? (opened?.id === selectedId ? opened : null);
   const refresh = (message: string) => { setNotice(message); setReload((value) => value + 1); };
 
   if (!canRead) return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account does not have permission to view procedures.</p>;
@@ -174,7 +181,7 @@ function ProcedureDetail({ procedure, api, permissions, onChanged }: { procedure
   }
 
   return <div className="space-y-4">
-    <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-950">{procedure.name}</h2><p className="text-sm text-slate-600">{procedure.patientName} · MRN {procedure.patientMrn || '—'}</p></div><StatusBadge status={procedure.status} /></div>
+    <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-950">{procedure.name}</h2><p className="text-sm text-slate-600"><RecordLink kind="patient" id={procedure.patientId}>{procedure.patientName}</RecordLink> · MRN <RecordLink kind="patient" id={procedure.patientId}>{procedure.patientMrn || '—'}</RecordLink></p></div><StatusBadge status={procedure.status} /></div>
     <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-sm">
       <dt className="text-slate-500">Code</dt><dd className="text-slate-900">{[procedure.codeSystem, procedure.code].filter(Boolean).join(' · ') || '—'}</dd>
       <dt className="text-slate-500">Started</dt><dd className="text-slate-900">{when(procedure.performedStart)}</dd>

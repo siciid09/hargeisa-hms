@@ -6,6 +6,7 @@ import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { canPerformPatientTransferTransition } from '@/modules/patient-transfers/patient-transfer-action-permission';
 import { humanizeLabel } from '@/lib/labels';
 import { RevealMarker } from '@/components/ui/use-reveal';
+import { useOpenFromUrl, RecordLink } from '@/components/ui/record-link';
 
 type Transfer = {
   id: string; transferNumber: string; transferType: string; priority: string | null; status: string; reason: string;
@@ -98,7 +99,13 @@ export function PatientTransfersWorkspace() {
     return () => controller.abort();
   }, [api, token, canRead, tab, appliedQ, page, reload, requestKey]);
 
-  const selected = rows.find((row) => row.id === selectedId) ?? null;
+  // Deep link from another page (?open=<id>): open that record even if it is not on this page of the list.
+  const [opened, setOpened] = useState<Transfer | null>(null);
+  useOpenFromUrl((id) => {
+    setSelectedId(id);
+    api<Transfer[]>(`/api/v1/patient-transfers?limit=1&id=${encodeURIComponent(id)}`).then((result) => setOpened(result.data?.[0] ?? null)).catch(() => setOpened(null));
+  });
+  const selected = rows.find((row) => row.id === selectedId) ?? (opened?.id === selectedId ? opened : null);
 
   if (!canRead) return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account does not have permission to view patient transfers.</p>;
 
@@ -166,7 +173,7 @@ function TransferDetail({ transfer, api, permissions, onChanged }: { transfer: T
   const timeline: Array<[string, string | null]> = [['Requested', transfer.requestedAt], ['Accepted', transfer.acceptedAt], ['Departed', transfer.departedAt], ['Arrived', transfer.arrivedAt], ['Completed', transfer.completedAt], ['Cancelled', transfer.cancelledAt]];
 
   return <div className="space-y-4">
-    <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-950">{transfer.patientName}</h2><p className="text-sm text-slate-600">MRN {transfer.patientMrn || '—'} · {transfer.transferNumber}</p></div><StatusBadge status={transfer.status} /></div>
+    <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-950"><RecordLink kind="patient" id={transfer.patientId}>{transfer.patientName}</RecordLink></h2><p className="text-sm text-slate-600">MRN <RecordLink kind="patient" id={transfer.patientId}>{transfer.patientMrn || '—'}</RecordLink> · {transfer.transferNumber}</p></div><StatusBadge status={transfer.status} /></div>
     <dl className="grid grid-cols-[100px_1fr] gap-x-3 gap-y-2 text-sm">
       <dt className="text-slate-500">From</dt><dd className="text-slate-900">{from(transfer)}</dd>
       <dt className="text-slate-500">To</dt><dd className="text-slate-900">{to(transfer)}</dd>

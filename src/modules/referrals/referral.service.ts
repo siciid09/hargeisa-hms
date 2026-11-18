@@ -243,6 +243,7 @@ export async function searchReferralsService(
     referredFrom,
     referredTo,
     q,
+    id,
     page,
     limit,
   } = parsed.data;
@@ -353,6 +354,7 @@ export async function searchReferralsService(
         referredFrom,
         referredTo,
         q,
+        id,
         limit,
         offset,
       }

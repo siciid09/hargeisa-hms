@@ -33,6 +33,8 @@ export const procedureQueueSchema = z.object({
   performerStaffId: z.uuid().optional(),
   patientId: z.uuid().optional(),
   q: z.string().trim().max(255).optional(),
+  /** Open one record by id (deep links from other pages). */
+  id: z.uuid().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 }).strict();
@@ -47,6 +49,7 @@ export function buildProcedureQueueWhere(organizationId: string, filters: Proced
   const values: unknown[] = [organizationId];
   const clauses = ['p.organization_id = $1'];
   const add = (sql: string, value: unknown) => { values.push(value); clauses.push(sql.replaceAll('$?', `$${values.length}`)); };
+  if (filters.id) add('pr.id = $?', filters.id);
   if (filters.status === 'open') add('pr.status = ANY($?::text[])', [...OPEN_PROCEDURE_STATUSES]);
   else if (filters.status) add('pr.status = $?', filters.status);
   if (filters.from) add('pr.performed_start >= $?::timestamptz', filters.from);

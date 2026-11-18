@@ -27,6 +27,7 @@ export function LaboratoryWorkspace() {
   const [filterStatus, setFilterStatus] = useState('');
   const [filterCritical, setFilterCritical] = useState('');
   const [initialResultId, setInitialResultId] = useState('');
+  const [initialOrderId, setInitialOrderId] = useState('');
   const routeInitialized = useRef(false);
   const consumeInitialResult = useCallback(() => setInitialResultId(''), []);
 
@@ -38,7 +39,11 @@ export function LaboratoryWorkspace() {
       const resultId = params.get('resultId');
       const status = params.get('status') || '';
       const critical = params.get('critical') || '';
-      if (resultId && permissions.has('lab_results.read')) {
+      const openOrder = params.get('open');
+      if (openOrder && /^[0-9a-f-]{36}$/i.test(openOrder) && permissions.has('lab_orders.read')) {
+        setInitialOrderId(openOrder);
+        setTab('orders');
+      } else if (resultId && permissions.has('lab_results.read')) {
         setInitialResultId(resultId);
         setTab('results');
       } else if (available.length && !available.some((item) => item.id === tab)) setTab(available[0].id);
@@ -62,7 +67,7 @@ export function LaboratoryWorkspace() {
       chooseTab(next, filter && ['draft', 'submitted', 'in_progress', 'pending', 'collected', 'processing', 'preliminary'].includes(filter) ? filter : '');
       if (next === 'results' && filter === 'critical') setFilterCritical('true');
     }}/>}
-    {tab === 'orders' && <LaboratoryOrders key={filterStatus || 'all-orders'} token={token} permissions={permissions} initialStatus={filterStatus}/>}
+    {tab === 'orders' && <LaboratoryOrders key={filterStatus || 'all-orders'} token={token} permissions={permissions} initialStatus={filterStatus} initialOrderId={initialOrderId}/>}
     {tab === 'specimens' && <LaboratorySpecimens key={filterStatus || 'all-specimens'} token={token} permissions={permissions} initialStatus={filterStatus}/>}
     {tab === 'results' && <LaboratoryResults key={`${filterStatus}-${filterCritical}`} token={token} permissions={permissions} initialStatus={filterStatus} initialCritical={filterCritical} initialResultId={initialResultId} onInitialResultConsumed={consumeInitialResult}/>}
     {tab === 'catalog' && <LaboratoryCatalog token={token} permissions={permissions}/>}

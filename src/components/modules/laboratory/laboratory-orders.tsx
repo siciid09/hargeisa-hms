@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import {
   LAB_PAGE_SIZE, asRecord, displayPatientName, fieldText, formatLabDate, labPage,
   labRequest, queryPath, useLabPage,
@@ -13,7 +13,7 @@ import {
 import type { PatientChoice, TestChoice } from './laboratory-shared';
 
 type Row = Record<string, unknown>;
-type Props = { token: string; permissions: Set<string>; initialStatus?: string };
+type Props = { token: string; permissions: Set<string>; initialStatus?: string; initialOrderId?: string };
 type ServiceRequest = { id: string; requestNumber?: string; serviceName?: string; status?: string; patientId?: string };
 type Facility = { id: string; name: string; code?: string; active?: boolean };
 type Encounter = { id: string; encounterNumber?: string; encounterType?: string; status?: string };
@@ -22,7 +22,7 @@ type CompletionReadiness = { canComplete: boolean; blockers: string[]; allItemsC
 function object(value: unknown): Row { return asRecord(value); }
 function value(row: Row, ...keys: string[]) { return fieldText(row, ...keys); }
 
-export function LaboratoryOrders({ token, permissions, initialStatus }: Props) {
+export function LaboratoryOrders({ token, permissions, initialStatus, initialOrderId }: Props) {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState(initialStatus ?? '');
   const [patient, setPatient] = useState<PatientChoice | null>(null);
@@ -44,6 +44,7 @@ export function LaboratoryOrders({ token, permissions, initialStatus }: Props) {
   const listing = useLabPage<Row>(token, queryPath('/api/v1/lab-orders', params));
 
   const refresh = () => listing.refresh();
+  const openedInitial = useRef('');
 
   const loadDetail = useCallback(async (id: string) => {
     setSelectedId(id); setDialog('detail'); setDetailLoading(true); setDetailsError('');
@@ -68,6 +69,11 @@ export function LaboratoryOrders({ token, permissions, initialStatus }: Props) {
     } catch (cause) { setDetailsError(formErrorText(cause)); }
     finally { setDetailLoading(false); }
   }, [permissions, token]);
+  useEffect(() => {
+    if (!initialOrderId || openedInitial.current === initialOrderId) return;
+    openedInitial.current = initialOrderId;
+    void loadDetail(initialOrderId);
+  }, [initialOrderId, loadDetail]);
 
   async function action(name: string, body?: Row) {
     setDetailsError('');

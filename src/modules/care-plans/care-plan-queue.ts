@@ -19,6 +19,8 @@ export const carePlanQueueSchema = z.object({
   ownerStaffId: z.uuid().optional(),
   patientId: z.uuid().optional(),
   q: z.string().trim().max(255).optional(),
+  /** Open one record by id (deep links from other pages). */
+  id: z.uuid().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 }).strict();
@@ -47,6 +49,7 @@ export function buildCarePlanQueueWhere(organizationId: string, filters: CarePla
   const values: unknown[] = [organizationId];
   const clauses = ['p.organization_id = $1'];
   const add = (sql: string, value: unknown) => { values.push(value); clauses.push(sql.replaceAll('$?', `$${values.length}`)); };
+  if (filters.id) add('cp.id = $?', filters.id);
   if (filters.status === 'open') add('cp.status = ANY($?::text[])', [...OPEN_CARE_PLAN_STATUSES]);
   else if (filters.status) add('cp.status = $?', filters.status);
   if (filters.review === 'overdue') clauses.push("cp.review_due_at < now() AND cp.status IN ('draft','active')");
