@@ -3,6 +3,7 @@ export interface Specimen {
   patientId: string;
   patientName?: string | null;
   mrn?: string | null;
+  testNames?: string | null;
   encounterId: string | null;
   labOrderId: string | null;
   accessionNumber: string | null;

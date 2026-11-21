@@ -7,6 +7,7 @@ export interface SpecimenRow {
   patient_id: string;
   patient_name?: string | null;
   medical_record_number?: string | null;
+  test_names?: string | null;
   encounter_id: string | null;
   lab_order_id: string | null;
   accession_number: string | null;
@@ -61,6 +62,9 @@ export function mapSpecimenRowToDomain(
 
     mrn:
       row.medical_record_number,
+
+    testNames:
+      row.test_names ?? null,
 
     encounterId:
       row.encounter_id,

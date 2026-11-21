@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { query, transaction } from '@/lib/database';
 import { NotFoundError, ConflictError, ValidationError } from '@/lib/errors';
 import { writeAuditEvent } from '@/modules/audit/audit.writer';
+import { allocateSpecimenCode } from '@/lib/specimen-code';
 import { assertLabOrderTransition, assertSpecimenTransition, assertLabResultTransition, assertCorrectionReason, assertCriticalResultReadyToFinalize } from './transitions';
 import { assessLabOrderCompletion } from './completion-readiness';
 
@@ -219,6 +220,8 @@ export async function transitionSpecimen(scope: Scope, next: 'collected' | 'rece
     if (next === 'rejected' && !reason?.trim()) throw new ValidationError('A rejection reason is required.');
     const patch: Record<string, unknown> = { status: next };
     if (next === 'collected') Object.assign(patch, { collected_by_staff_id: staffId, collected_at: new Date().toISOString() });
+    // Older specimens registered before codes existed get their tube code at collection.
+    if (next === 'collected' && !row.accession_number) patch.accession_number = await allocateSpecimenCode(client);
     if (next === 'received') Object.assign(patch, { received_by_staff_id: staffId, received_at: new Date().toISOString() });
     if (next === 'processing') Object.assign(patch, { processing_by_staff_id: staffId, processing_at: new Date().toISOString() });
     if (next === 'processed') Object.assign(patch, { processed_by_staff_id: staffId, processed_at: new Date().toISOString() });

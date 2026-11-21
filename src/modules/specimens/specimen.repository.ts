@@ -1,6 +1,8 @@
 import {
   query,
+  transaction,
 } from '@/lib/database';
+import { allocateSpecimenCode } from '@/lib/specimen-code';
 
 import type {
   CreateSpecimenDto,
@@ -46,7 +48,9 @@ export async function findSpecimenById(
           s.rejected_by_staff_id,
           s.container_type,
           s.volume,
-          s.metadata
+          s.metadata,
+          (SELECT string_agg(loi.test_name_snapshot, ', ' ORDER BY loi.test_name_snapshot) FROM hms.lab_order_items loi
+            WHERE loi.lab_order_id = s.lab_order_id AND loi.status <> 'cancelled') AS test_names
         FROM hms.specimens s
         INNER JOIN hms.patients p
           ON p.id = s.patient_id
@@ -257,8 +261,11 @@ export async function specimenHasDuplicateAccessionNumber(
 export async function createSpecimen(
   data: CreateSpecimenDto
 ): Promise<SpecimenRow> {
+  return transaction(async (client) => {
+  const accessionNumber =
+    data.accessionNumber ?? await allocateSpecimenCode(client);
   const result =
-    await query<SpecimenRow>(
+    await client.query<SpecimenRow>(
       `
         INSERT INTO hms.specimens (
           patient_id,
@@ -316,7 +323,7 @@ export async function createSpecimen(
         data.patientId,
         data.encounterId ?? null,
         data.labOrderId ?? null,
-        data.accessionNumber ?? null,
+        accessionNumber,
         data.specimenType,
         data.bodySite ?? null,
         data.collectedByStaffId ?? null,
@@ -332,6 +339,7 @@ export async function createSpecimen(
     );
 
   return result.rows[0];
+  });
 }
 
 export async function searchSpecimens(
