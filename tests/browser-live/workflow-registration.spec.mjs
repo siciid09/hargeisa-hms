@@ -24,13 +24,13 @@ test('reception registers a patient with the new form', async ({ page }, testInf
   await dialog.getByLabel('…or age in years').fill('34');
   await expect(dialog.getByLabel('Date of birth')).toHaveValue(`${new Date().getFullYear() - 34}-01-01`);
 
-  await dialog.getByLabel(/^Region/).selectOption('Maroodi Jeex');
-  await dialog.getByLabel(/^District/).selectOption('Hargeisa');
+  await dialog.getByLabel('Region', { exact: true }).selectOption('Maroodi Jeex');
+  await dialog.getByLabel('District', { exact: true }).selectOption('Hargeisa');
   const phone = dialog.getByLabel('Phone number after +252').first();
   await phone.fill('0634123456');
   await expect(phone).toHaveValue('634123456');
-  await dialog.getByLabel(/^Full name/).fill('TEST-Contact');
-  await dialog.getByLabel(/^Relationship/).selectOption('brother');
+  await dialog.getByLabel(/^Contact 1 — full name/).fill('TEST-Contact');
+  await dialog.getByLabel('Contact 1 relationship').selectOption('brother');
 
   await page.screenshot({ path: testInfo.outputPath('registration-form.png'), fullPage: true });
   await dialog.getByRole('button', { name: 'Register patient' }).click();

@@ -566,3 +566,19 @@
 .patient-phone>span{display:grid;place-items:center;padding:0 12px;background:#f1f5f9;color:#334155;font-weight:600;font-size:14px;border-right:1px solid #cbd5e1}
 .patient-dialog .patient-phone input{border:0;border-radius:0;box-shadow:none}
 .patient-dialog .patient-phone input:focus{box-shadow:none}
+
+/* Registration form: large fields, readable labels (backlog 2026-11-21 item 6). */
+.patient-dialog .patient-form-field{font-size:15px}
+.patient-dialog .patient-form-field>span{font-size:15px}
+.patient-dialog .patient-form-field input,.patient-dialog .patient-form-field select{height:48px;font-size:16px;padding:0 14px}
+.patient-dialog .patient-form-field input[type=date]{cursor:pointer}
+.patient-dialog .patient-form-field input::placeholder{color:#94a3b8}
+.patient-dialog .patient-field-hint,.patient-dialog .patient-field-error{font-size:13px}
+.patient-dialog .patient-form-section-title{font-size:16px}
+.patient-dialog .patient-form-grid-second{padding-top:0}
+.patient-phone>span{font-size:16px}
+.choice-select-other{display:flex;flex-direction:column;gap:8px;width:100%}
+.patient-dialog>header p{font-size:14px;color:#475569}
+.patient-dialog>header h2{font-size:24px;font-weight:800;color:#0f172a}
+.patient-dialog form>footer>span{font-size:13px}
+.patient-dialog .patient-primary-button,.patient-dialog .patient-secondary-button{min-height:46px;padding:0 20px;font-size:15px}

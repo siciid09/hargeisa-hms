@@ -78,7 +78,9 @@ export const CreatePatientManagementSchema = PatientManagementWriteSchema.extend
   contacts: z.array(PatientRegistrationContactSchema).max(2).optional(),
   address: PatientRegistrationAddressSchema.optional(),
   emergency_contact: PatientRegistrationEmergencyContactSchema.optional(),
-});
+  // Up to two emergency contacts (backlog 2026-11-21 item 6); emergency_contact is kept for older clients.
+  emergency_contacts: z.array(PatientRegistrationEmergencyContactSchema).max(2).optional(),
+}).refine((value) => (value.emergency_contact ? 1 : 0) + (value.emergency_contacts?.length ?? 0) <= 2, { message: 'Add at most two emergency contacts.', path: ['emergency_contacts'] });
 export const UpdatePatientManagementSchema = PatientManagementWriteSchema
   .partial()
   .refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update.');

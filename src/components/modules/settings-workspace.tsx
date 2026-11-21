@@ -1,6 +1,7 @@
 'use client';
 
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { AddressListsAdmin } from './address-lists-admin';
 import { Icon } from '@/components/ui/icon';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { ChoiceSelect } from '@/components/ui/choice-select';
@@ -37,11 +38,12 @@ type Account = {
   locale: string | null;
   displayName: string | null;
 };
-export type SettingsSection = 'general' | 'organization' | 'account' | 'security' | 'appearance' | 'notifications' | 'access';
+export type SettingsSection = 'general' | 'organization' | 'lists' | 'account' | 'security' | 'appearance' | 'notifications' | 'access';
 
 const sections: { id: SettingsSection; label: string; description: string; icon: string }[] = [
   { id: 'general', label: 'General', description: 'Workspace overview', icon: 'grid' },
   { id: 'organization', label: 'Organization', description: 'Organization profile', icon: 'building' },
+  { id: 'lists', label: 'Address lists', description: 'Regions and districts', icon: 'map' },
   { id: 'account', label: 'Account', description: 'Your account details', icon: 'user' },
   { id: 'security', label: 'Security', description: 'Password and sign-in', icon: 'lock' },
   { id: 'appearance', label: 'Appearance', description: 'Display preferences', icon: 'settings' },
@@ -324,6 +326,11 @@ export function SettingsWorkspace({ token, initialSection = 'general' }: { token
               <SummaryCard icon="shield" label="Your access" value={context?.role.name || 'Role unavailable'} detail={`${context?.permissions.length ?? 0} effective permissions`} />
             </div> : <Notice title="Organization details unavailable">No organization profile was returned for this authenticated workspace.</Notice>}
             <div className="mt-6 border-t border-slate-100 pt-5"><p className="text-xs leading-5 text-slate-500">Settings are loaded for your current authenticated workspace. Organization changes require the matching server-side permission.</p></div>
+          </>}
+
+          {section === 'lists' && <>
+            <SectionTitle eyebrow="Registration" title="Address lists" description="Regions and districts offered when registering a patient." />
+            <AddressListsAdmin apiFetch={apiFetch} canEdit={canUpdateOrganization} />
           </>}
 
           {section === 'organization' && <>

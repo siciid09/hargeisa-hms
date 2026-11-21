@@ -13,7 +13,8 @@ export class PatientService {
       throw new PatientValidationError('Review the patient information and correct the highlighted fields.', parseResult.error.format());
     }
 
-    const { contacts, address, emergency_contact: emergencyContact, clan, ...patientFields } = parseResult.data;
+    const { contacts, address, emergency_contact: singleEmergencyContact, emergency_contacts: emergencyContactList, clan, ...patientFields } = parseResult.data;
+    const emergencyContacts = [...(singleEmergencyContact ? [singleEmergencyContact] : []), ...(emergencyContactList ?? [])];
 
     try {
       return await transaction(async (client) => {
@@ -69,16 +70,21 @@ export class PatientService {
         }, organizationId, client) : null;
         if (hasAddress && !savedAddress) throw new ConflictError('The patient address could not be saved for this organization.');
 
-        const savedEmergencyContact = emergencyContact ? await patientRepository.addRelatedPerson({
-          ...emergencyContact,
-          patient_id: newPatient.id,
-          address: null,
-          is_emergency_contact: true,
-          is_guardian: false,
-          is_next_of_kin: false,
-          active: true,
-        }, organizationId, client) : null;
-        if (emergencyContact && !savedEmergencyContact) throw new ConflictError('The emergency contact could not be saved for this organization.');
+        const savedEmergencyContacts = [];
+        for (const emergencyContact of emergencyContacts) {
+          const saved = await patientRepository.addRelatedPerson({
+            ...emergencyContact,
+            patient_id: newPatient.id,
+            address: null,
+            is_emergency_contact: true,
+            is_guardian: false,
+            is_next_of_kin: false,
+            active: true,
+          }, organizationId, client);
+          if (!saved) throw new ConflictError('The emergency contact could not be saved for this organization.');
+          savedEmergencyContacts.push(saved);
+        }
+        const savedEmergencyContact = savedEmergencyContacts[0] ?? null;
 
         const appUserId = await patientRepository.findAppUserIdByAuthUserId(authUserId, client);
         if (!appUserId) throw new UnauthorizedError('Your application account could not be resolved. Please sign in again.');
@@ -93,6 +99,7 @@ export class PatientService {
             contacts: savedContacts,
             address: savedAddress,
             emergencyContact: savedEmergencyContact,
+            emergencyContacts: savedEmergencyContacts,
           },
         });
         return mapToPatientDTO(newPatient);

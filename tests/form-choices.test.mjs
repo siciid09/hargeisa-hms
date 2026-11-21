@@ -45,7 +45,7 @@ test('free-text fields with a fixed set of answers are now dropdowns', async () 
   assert.match(await read('settings-workspace.tsx'), /key === 'defaultCurrency' \? <ChoiceSelect/);
   assert.match(await read('organization-management.tsx'), /key === 'defaultCurrency' \? <ChoiceSelect/);
   assert.match(await read('pharmacy-inventory-workspace.tsx'), /name: 'unitOfMeasure', label: 'Unit of measure', required: true, type: 'select'/);
-  assert.match(await read('laboratory/laboratory-results.tsx'), /field\.key === 'unit' \? <ChoiceSelect options=\{LAB_UNITS\}/);
+  assert.match(await read('laboratory/laboratory-results.tsx'), /field\.key === 'unit' \? <ChoiceSelect[^>]*options=\{LAB_UNITS\}/);
   const blood = await read('blood-bank-workspace.tsx');
   for (const name of ['sexAtBirth', 'donorType', 'donationType', 'priority', 'condition', 'severity', 'observationType']) assert.match(blood, new RegExp(`name: '${name}', label: '[^']+'[^}]*type: 'select'`), `blood bank: ${name}`);
 });
