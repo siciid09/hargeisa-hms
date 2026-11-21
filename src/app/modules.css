@@ -382,3 +382,9 @@
 .patient-duplicate-reasons{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
 .patient-duplicate-reasons em{padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:12px;font-style:normal;font-weight:700}
 .patient-duplicate-dialog footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:16px}
+
+/* Department form (backlog 2026-11-21 item 7). */
+.department-form-dialog .staff-field>span{font-size:14px}
+.department-form-dialog .staff-field input,.department-form-dialog .staff-field select,.department-form-dialog .staff-field textarea{min-height:46px;font-size:16px}
+.department-form-dialog .staff-field input::placeholder,.department-form-dialog .staff-field textarea::placeholder{color:#94a3b8}
+.staff-field-hint{color:#64748b;font-size:13px}
