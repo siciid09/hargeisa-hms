@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { patientSearchSql } from '@/lib/search-sql';
 
 import { query, transaction } from '@/lib/database';
 
@@ -817,7 +818,7 @@ export async function searchMedicationRequests(
 
   if (input.prescriptionNumber) {
     where.push(
-      `mr.prescription_number ILIKE $${index}`
+      `(mr.prescription_number ILIKE $${index} OR ${patientSearchSql('p', `$${index}`)})`
     );
 
     params.push(
