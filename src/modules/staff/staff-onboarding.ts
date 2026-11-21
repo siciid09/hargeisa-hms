@@ -57,6 +57,19 @@ export async function createAuthLogin(email: string, password: string, fullName:
   return body.id;
 }
 
+/** Updates a Supabase login: new password, ban/unban (ban_duration '876000h' / 'none'), app_metadata. */
+export async function updateAuthLogin(authUserId: string, patch: { password?: string; ban_duration?: string; app_metadata?: Record<string, unknown> }) {
+  const { url, headers } = supabaseAdmin();
+  const response = await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(authUserId)}`, {
+    method: 'PUT', headers, cache: 'no-store', body: JSON.stringify(patch),
+  });
+  if (response.ok) return;
+  const body = await response.json().catch(() => ({})) as { msg?: string; message?: string };
+  if (response.status === 422 || response.status === 400) throw new ValidationError(body.msg ?? body.message ?? 'The login could not be updated.');
+  if (response.status === 404) throw new NotFoundError('The login for this account was not found in the sign-in service.');
+  throw new Error(`Login update failed (${response.status}).`);
+}
+
 export async function deleteAuthLogin(authUserId: string) {
   const { url, headers } = supabaseAdmin();
   await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(authUserId)}`, { method: 'DELETE', headers, cache: 'no-store' }).catch(() => undefined);

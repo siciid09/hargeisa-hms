@@ -68,7 +68,7 @@ export function StaffLoginOnboarding({ staffId, defaultEmail, token, onCreated }
     <button type="button" onClick={() => { setPassword(''); onCreated(); }} className="mt-3 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">Done</button>
   </div>;
 
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white btn-tone btn-confirm">Create login</button>;
+  if (!open) return <div className="mt-3"><button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-10 items-center rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white btn-tone btn-confirm">Create login</button><p className="mt-2 text-sm text-slate-600">Only people who use the system need a login. Drivers, cleaners and other staff can have a staff record without one.</p></div>;
 
   return <form onSubmit={submit} aria-label="Create login" className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
     <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Login email</span>

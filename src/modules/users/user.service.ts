@@ -185,6 +185,12 @@ export async function updateAppUserService(
   userId: string,
   payload: unknown
 ): Promise<AppUser> {
+  // Status and the sign-in link change only through the audited account actions
+  // (suspend / reactivate in user-account-admin.ts), which also block or unblock sign-in.
+  if (payload && typeof payload === 'object' && ['status', 'authUserId', 'lastLoginAt'].some((key) => key in payload)) {
+    throw new ValidationError('Account status and sign-in details change through Suspend / Reactivate, not this update.');
+  }
+
   const validationResult =
     updateAppUserSchema.safeParse(
       payload
