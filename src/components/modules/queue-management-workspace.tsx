@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { QueueBoard } from '@/components/modules/queue-board';
 import { RevealMarker } from '@/components/ui/use-reveal';
+import { QUEUE_SERVICE_POINTS, SERVICE_POINT_LABELS, type QueueServicePoint } from '@/modules/queue-entries/queue-entry.workflow';
 
 type Envelope<T> = {
   success: boolean;
@@ -19,6 +20,7 @@ type Queue = {
   locationId: string | null;
   name: string;
   active: boolean;
+  servicePoint: string | null;
 };
 type Facility = { id: string; code: string; name: string; active: boolean };
 type Department = { id: string; facilityId: string; code: string; name: string; active: boolean };
@@ -51,6 +53,10 @@ async function readEnvelope<T>(response: Response, fallback: string): Promise<En
     throw new Error(payload.error?.message || fallback);
   }
   return payload as Envelope<T> & { data: T };
+}
+
+function servicePointLabel(value: string | null | undefined) {
+  return value && value in SERVICE_POINT_LABELS ? SERVICE_POINT_LABELS[value as QueueServicePoint] : 'Not set';
 }
 
 function formatDate(value: string) {
@@ -104,6 +110,8 @@ export function QueueManagementWorkspace() {
   const [departmentsLoading, setDepartmentsLoading] = useState(false);
   const [departmentsError, setDepartmentsError] = useState('');
   const [reloadDepartments, setReloadDepartments] = useState(0);
+  const [queueFormServicePoint, setQueueFormServicePoint] = useState('');
+  const [servicePointSaving, setServicePointSaving] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');
   const [renameError, setRenameError] = useState('');
@@ -297,6 +305,7 @@ export function QueueManagementWorkspace() {
           name,
           facilityId: queueFormFacilityId,
           departmentId: queueFormDepartmentId || null,
+          servicePoint: queueFormServicePoint || null,
         }),
       });
       const result = await readEnvelope<Queue>(response, 'Queue could not be created.');
@@ -304,6 +313,7 @@ export function QueueManagementWorkspace() {
       setQueueFormName('');
       setQueueFormFacilityId('');
       setQueueFormDepartmentId('');
+      setQueueFormServicePoint('');
       setSearch('');
       setSearchDraft('');
       setActiveFilter('');
@@ -318,6 +328,28 @@ export function QueueManagementWorkspace() {
     } finally {
       queueCreateInFlight.current = false;
       setQueueFormSaving(false);
+    }
+  }
+
+  async function changeServicePoint(value: string) {
+    if (!queueDetails || servicePointSaving) return;
+    setServicePointSaving(true);
+    setRenameError('');
+    setQueueNotice('');
+    try {
+      const response = await apiFetch(`/api/v1/queues/${encodeURIComponent(queueDetails.id)}`, undefined, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ servicePoint: value || null }),
+      });
+      const result = await readEnvelope<Queue>(response, 'The queue type could not be updated.');
+      setQueueDetails(result.data);
+      setReloadQueues((current) => current + 1);
+      setQueueNotice('Queue type updated.');
+    } catch (cause) {
+      setRenameError(cause instanceof Error ? cause.message : 'The queue type could not be updated.');
+    } finally {
+      setServicePointSaving(false);
     }
   }
 
@@ -359,7 +391,7 @@ export function QueueManagementWorkspace() {
     <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
       <p className="text-xs font-semibold uppercase tracking-[.13em] text-blue-700">{shell.context.organizationName}</p>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Queue Management</h1>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">View organization queues, configure queue names and locations when authorized, and inspect recorded entries. Queue-entry lifecycle actions are not available in this workspace.</p>
+      <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Set up queues and see each live line. Mark every queue with what it is for (OPD clinic, pharmacy, laboratory, radiology, ward) so a doctor&rsquo;s consult outcome sends the patient to the right queue automatically. Doctors and department staff work their line on the <Link href="/queues/work" className="font-semibold text-blue-700 underline">My queue</Link> screen.</p>
     </header>
 
     {!canReadQueues ? <section role="alert" className="rounded-xl border border-amber-200 bg-white p-5 text-sm text-amber-900">
@@ -388,6 +420,11 @@ export function QueueManagementWorkspace() {
             {facilitiesError && <div role="alert" className="text-sm text-red-800">{facilitiesError} <button type="button" className="font-semibold underline" onClick={() => { setFacilitiesLoading(true); setFacilitiesError(''); setReloadFacilities((value) => value + 1); }}>Retry</button></div>}
             {!facilitiesLoading && !facilitiesError && facilities.length === 0 && <p className="text-sm text-slate-600">No active facilities are available for queue setup.</p>}
             {permissions.has('departments.read') && <><label className="block text-sm font-medium text-slate-700" htmlFor="new-queue-department">Department (optional)</label><select id="new-queue-department" value={queueFormDepartmentId} onChange={(event) => setQueueFormDepartmentId(event.target.value)} disabled={queueFormSaving || !queueFormFacilityId || departmentsLoading || Boolean(departmentsError)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100"><option value="">No department</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name} ({department.code})</option>)}</select>{departmentsLoading && <p role="status" className="text-xs text-slate-500">Loading departments…</p>}{departmentsError && <p role="alert" className="text-xs text-amber-800">Departments could not be loaded; a facility-wide queue can still be created. {departmentsError} <button type="button" className="font-semibold underline" onClick={() => { setDepartmentsLoading(true); setDepartmentsError(''); setReloadDepartments((value) => value + 1); }}>Retry departments</button></p>}</>}
+            <label className="block text-sm font-medium text-slate-700" htmlFor="new-queue-service-point">What is this queue for?</label>
+            <select id="new-queue-service-point" value={queueFormServicePoint} onChange={(event) => setQueueFormServicePoint(event.target.value)} disabled={queueFormSaving} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100">
+              <option value="">Choose…</option>{QUEUE_SERVICE_POINTS.map((point) => <option key={point} value={point}>{SERVICE_POINT_LABELS[point]}</option>)}
+            </select>
+            <p className="text-xs text-slate-500">Doctors send patients to pharmacy, laboratory, radiology and ward queues by this type.</p>
             {queueFormError && <p role="alert" className="text-sm text-red-800">{queueFormError}</p>}
             <button type="submit" disabled={queueFormSaving || facilitiesLoading || Boolean(facilitiesError) || facilities.length === 0} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 btn-tone btn-confirm">{queueFormSaving ? 'Creating…' : 'Create queue'}</button>
           </form>}
@@ -408,7 +445,7 @@ export function QueueManagementWorkspace() {
                 {queues.map((queue) => <li key={queue.id}>
                   <button type="button" aria-pressed={selectedQueueId === queue.id} onClick={() => { setSelectedQueueId(queue.id); setEntriesPageNumber(1); }} className={`w-full px-4 py-4 text-left hover:bg-slate-50 sm:px-5 ${selectedQueueId === queue.id ? 'bg-blue-50' : ''}`}>
                     <span className="flex items-center justify-between gap-2"><span className="font-medium text-slate-900">{queue.name}</span><span className={`rounded-full px-2 py-1 text-xs font-medium ${queue.active ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>{queue.active ? 'Active' : 'Inactive'}</span></span>
-                    <span className="mt-1 block text-xs text-slate-500">Facility {queue.facilityId}</span>
+                    <span className="mt-1 block text-xs text-slate-500">{servicePointLabel(queue.servicePoint)}</span>
                   </button>
                 </li>)}
               </ul>}
@@ -427,6 +464,13 @@ export function QueueManagementWorkspace() {
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 p-5">
                   <div><p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Queue details</p>{renameOpen ? <form className="mt-2 flex flex-wrap gap-2" onSubmit={(event) => void renameQueue(event)} aria-label="Rename queue form"><label className="sr-only" htmlFor="rename-queue-name">Queue name</label><input id="rename-queue-name" required maxLength={255} disabled={renameSaving} value={renameValue} onChange={(event) => setRenameValue(event.target.value)} className="min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"/><button type="submit" disabled={renameSaving} className="rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50 btn-tone btn-confirm">{renameSaving ? 'Saving…' : 'Save name'}</button><button type="button" disabled={renameSaving} onClick={() => { setRenameOpen(false); setRenameError(''); }} className="rounded-lg border border-slate-300 px-3 py-2 text-sm btn-tone btn-danger">Cancel</button></form> : <><h2 className="mt-1 text-xl font-semibold text-slate-950">{queueDetails.name}</h2>{canRenameQueues && <button type="button" onClick={() => { setRenameValue(queueDetails.name); setRenameError(''); setRenameOpen(true); }} className="mt-2 text-sm font-semibold text-blue-700 hover:underline">Rename queue</button>}</>}<p className="mt-1 text-sm text-slate-600">{queueDetails.active ? 'Active' : 'Inactive'}</p>{renameError && <p role="alert" className="mt-2 text-sm text-red-800">{renameError}</p>}</div>
                   <button type="button" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 btn-tone btn-secondary" onClick={() => setReloadDetails((value) => value + 1)}>Refresh details</button>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4 text-sm">
+                  <label htmlFor="queue-service-point" className="font-medium text-slate-700">What this queue is for</label>
+                  {canRenameQueues ? <select id="queue-service-point" value={queueDetails.servicePoint ?? ''} disabled={servicePointSaving} onChange={(event) => void changeServicePoint(event.target.value)} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm disabled:bg-slate-100">
+                    <option value="">Not set</option>{QUEUE_SERVICE_POINTS.map((point) => <option key={point} value={point}>{SERVICE_POINT_LABELS[point]}</option>)}
+                  </select> : <span id="queue-service-point" className="font-semibold text-slate-900">{servicePointLabel(queueDetails.servicePoint)}</span>}
+                  <Link href={`/queues/work?queue=${encodeURIComponent(queueDetails.id)}`} className="ml-auto rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white btn-tone btn-view">Open work screen</Link>
                 </div>
                 <dl className="grid gap-3 border-b border-slate-100 p-5 text-sm sm:grid-cols-3">
                   <div><dt className="text-xs text-slate-500">Facility reference</dt><dd className="mt-1 break-all text-slate-800">{queueDetails.facilityId}</dd></div>

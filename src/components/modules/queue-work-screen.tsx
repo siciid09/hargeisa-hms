@@ -1,0 +1,456 @@
+'use client';
+
+// "My queue" work screen (backlog 2026-11-21 item 1): one screen for every station.
+// Reception checks patients in; a doctor works their own line (Call next, finish the consult
+// with an outcome that sends the patient on); pharmacy, laboratory, radiology and wards call
+// and complete the patients sent to them. Done patients drop off the active list but stay
+// findable through "Find a past visit".
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+
+import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { RecordLink } from '@/components/ui/record-link';
+import {
+  CONSULT_OUTCOMES,
+  CONSULT_OUTCOME_RULES,
+  SERVICE_POINT_LABELS,
+  validateConsultOutcomes,
+  waitMinutes,
+  type ConsultOutcome,
+  type QueuePriority,
+  type QueueServicePoint,
+} from '@/modules/queue-entries/queue-entry.workflow';
+
+type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
+type Queue = { id: string; name: string; active: boolean; servicePoint: string | null; facilityId: string };
+type Entry = {
+  id: string; queueId: string; queueName: string | null; patientId: string; patientName: string | null; patientMrn: string | null;
+  ticketNumber: string | null; priority: QueuePriority; status: string; assignedStaffId: string | null; assignedStaffName: string | null;
+  joinedAt: string | null; calledAt: string | null; serviceStartedAt: string | null; completedAt: string | null;
+  outcomes: string[]; note: string | null; fromEntryId: string | null;
+};
+type Board = {
+  queue: Queue; mine: boolean; oldestWaitingAt: string | null;
+  counts: { waiting: number; called: number; inService: number; completedToday: number; noShowToday: number };
+  entries: Entry[];
+};
+type Patient = { id: string; medical_record_number: string; first_name: string; middle_name: string | null; last_name: string | null; preferred_name: string | null };
+type StaffOption = { id: string; name: string; title: string | null };
+type FinishResult = { entry: Entry; sentTo: { outcome: string; queueName: string; ticketNumber: string | null; alreadyQueued: boolean }[] };
+
+const REFRESH_MS = 15_000;
+const STORAGE_KEY = 'hms.workQueue';
+const CONSULT_POINTS = new Set(['opd', 'emergency']);
+const MODULE_LINKS: Partial<Record<QueueServicePoint, { href: string; label: string }>> = {
+  pharmacy: { href: '/pharmacy', label: 'Open Pharmacy' },
+  laboratory: { href: '/laboratory', label: 'Open Laboratory' },
+  radiology: { href: '/radiology', label: 'Open Radiology' },
+  ward: { href: '/admissions', label: 'Open Admissions' },
+};
+const btn = 'inline-flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-bold btn-tone';
+const input = 'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
+const PRIORITY_STYLE: Record<QueuePriority, string> = {
+  emergency: 'bg-rose-600 text-white', urgent: 'bg-amber-400 text-amber-950', routine: 'bg-slate-200 text-slate-700',
+};
+
+async function read<T>(response: Response, fallback: string): Promise<T> {
+  let result: Envelope<T>;
+  try { result = await response.json() as Envelope<T>; } catch { throw new Error(fallback); }
+  if (!response.ok || !result.success || result.data === undefined) throw new Error(response.status === 401 ? 'Your session has expired. Sign in again.' : result.error?.message || fallback);
+  return result.data;
+}
+function formatWait(minutes: number | null) {
+  if (minutes === null) return '—';
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+function waitTone(minutes: number | null) {
+  if (minutes === null) return 'text-slate-500';
+  return minutes >= 60 ? 'text-rose-700 font-bold' : minutes >= 30 ? 'text-amber-700 font-semibold' : 'text-slate-600';
+}
+function patientLabel(patient: Patient) { return patient.preferred_name?.trim() || [patient.first_name, patient.middle_name, patient.last_name].filter(Boolean).join(' '); }
+function time(value: string | null) { return value ? new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date(value)) : ''; }
+function dateTime(value: string | null) { return value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : ''; }
+const STATUS_LABEL: Record<string, string> = { waiting: 'Waiting', called: 'Called', in_service: 'In consultation', completed: 'Done', no_show: 'No-show', cancelled: 'Cancelled' };
+const outcomeLabel = (value: string) => (CONSULT_OUTCOME_RULES as Record<string, { label: string }>)[value]?.label ?? value;
+
+export function QueueWorkScreen() {
+  const shell = useHospitalContext();
+  const token = shell?.token;
+  const permissions = useMemo(() => new Set(shell?.context.permissions ?? []), [shell?.context.permissions]);
+  const canRead = permissions.has('queue_entries.read');
+  const canUpdate = permissions.has('queue_entries.update');
+  const canCheckIn = permissions.has('queue_entries.create') && permissions.has('patients.read');
+
+  const [queues, setQueues] = useState<Queue[] | null>(null);
+  const [queueId, setQueueId] = useState('');
+  const [onlyMine, setOnlyMine] = useState(true);
+  const [board, setBoard] = useState<Board | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState('');
+  const [tick, setTick] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const [finishing, setFinishing] = useState<Entry | null>(null);
+  const [checkInOpen, setCheckInOpen] = useState(false);
+
+  const api = useCallback(async <T,>(path: string, init?: RequestInit, fallback = 'The queue could not be loaded.') => {
+    const headers = new Headers(init?.headers);
+    headers.set('Authorization', `Bearer ${token || ''}`);
+    if (init?.body) headers.set('Content-Type', 'application/json');
+    return read<T>(await fetch(path, { ...init, headers, cache: 'no-store' }), fallback);
+  }, [token]);
+
+  // Queues to choose from; remember the last one on this device.
+  useEffect(() => {
+    if (!token || !canRead) return;
+    const controller = new AbortController();
+    api<Queue[]>('/api/v1/queues?active=true&limit=100', { signal: controller.signal }, 'Queues could not be loaded.')
+      .then((list) => {
+        setQueues(list);
+        let wanted = '';
+        try { wanted = new URLSearchParams(window.location.search).get('queue') || window.localStorage.getItem(STORAGE_KEY) || ''; } catch { /* storage unavailable */ }
+        setQueueId(list.some((q) => q.id === wanted) ? wanted : list.find((q) => q.servicePoint === 'opd')?.id ?? list[0]?.id ?? '');
+      })
+      .catch((cause) => { if (!controller.signal.aborted) { setQueues([]); setError(cause instanceof Error ? cause.message : 'Queues could not be loaded.'); } });
+    return () => controller.abort();
+  }, [api, token, canRead]);
+
+  const queue = queues?.find((q) => q.id === queueId) ?? null;
+  const isConsultQueue = CONSULT_POINTS.has(queue?.servicePoint ?? '');
+  const mine = isConsultQueue && onlyMine;
+
+  useEffect(() => {
+    if (!token || !queueId) return;
+    const controller = new AbortController();
+    api<Board>(`/api/v1/queues/${encodeURIComponent(queueId)}/board${mine ? '?mine=1' : ''}`, { signal: controller.signal })
+      .then((data) => { setBoard(data); setError(''); setNow(Date.now()); })
+      .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'The queue could not be loaded.'); });
+    return () => controller.abort();
+  }, [api, token, queueId, mine, tick]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setTick((value) => value + 1), REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  function chooseQueue(id: string) {
+    setQueueId(id); setBoard(null); setNotice(''); setError(''); setFinishing(null);
+    try { window.localStorage.setItem(STORAGE_KEY, id); } catch { /* storage unavailable */ }
+  }
+
+  async function post<T>(label: string, path: string, body: unknown, fallback: string): Promise<T | null> {
+    setBusy(label); setError(''); setNotice('');
+    try { return await api<T>(path, { method: 'POST', body: JSON.stringify(body ?? {}) }, fallback); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : fallback); return null; }
+    finally { setBusy(''); setTick((value) => value + 1); }
+  }
+  async function callNext() {
+    const entry = await post<Entry>('call-next', `/api/v1/queues/${encodeURIComponent(queueId)}/actions/call-next`, mine ? { mine: true } : {}, 'Could not call the next patient.');
+    if (entry) setNotice(`Called ${entry.ticketNumber ?? ''} — ${entry.patientName ?? 'patient'}. Ask them to come in.`);
+  }
+  async function act(entry: Entry, action: 'call' | 'start' | 'complete' | 'no_show', message: string) {
+    const updated = await post<Entry>(`${entry.id}:${action}`, `/api/v1/queue-entries/${encodeURIComponent(entry.id)}/actions/${action}`, {}, 'The queue could not be updated.');
+    if (updated) setNotice(`${updated.ticketNumber ?? 'Patient'} ${message}.`);
+  }
+
+  if (!shell) return <main className="p-6" role="status">Loading…</main>;
+  if (!canRead) return <main className="mx-auto max-w-3xl p-6"><p className="rounded-xl bg-amber-50 p-4 text-amber-900">Your role does not include access to patient queues. Ask an administrator if you need it.</p></main>;
+
+  const waiting = board?.entries.filter((e) => e.status === 'waiting') ?? [];
+  const serving = board?.entries.filter((e) => e.status === 'called' || e.status === 'in_service') ?? [];
+  const done = board?.entries.filter((e) => !['waiting', 'called', 'in_service'].includes(e.status)) ?? [];
+  const moduleLink = queue?.servicePoint ? MODULE_LINKS[queue.servicePoint as QueueServicePoint] : undefined;
+
+  return <main className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
+    <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[.13em] text-blue-700">{shell.context.organizationName}</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">My Queue</h1>
+          <p className="mt-1 max-w-2xl text-sm text-slate-600">Pick your station, call the next patient, and finish each visit. Patients you send to pharmacy, laboratory, radiology or a ward appear in that queue straight away.</p>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block text-sm font-semibold text-slate-700">Station / queue
+            <select className={`${input} mt-1 min-w-64`} value={queueId} onChange={(event) => chooseQueue(event.target.value)} disabled={!queues?.length} aria-label="Queue">
+              {!queues?.length && <option value="">{queues ? 'No active queues' : 'Loading…'}</option>}
+              {queues?.map((q) => <option key={q.id} value={q.id}>{q.name}{q.servicePoint ? ` — ${SERVICE_POINT_LABELS[q.servicePoint as QueueServicePoint] ?? q.servicePoint}` : ''}</option>)}
+            </select>
+          </label>
+          {isConsultQueue && <label className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800">
+            <input type="checkbox" className="h-5 w-5" checked={onlyMine} onChange={(event) => setOnlyMine(event.target.checked)} /> Only my patients
+          </label>}
+        </div>
+      </div>
+      {queues && queues.length === 0 && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">There are no active queues yet. An administrator can create them on <Link href="/queues" className="font-semibold underline">Queue Management</Link>.</p>}
+      {queue && !queue.servicePoint && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This queue has no type yet, so it cannot receive patients from a consultation. Set &ldquo;What this queue is for&rdquo; on <Link href="/queues" className="font-semibold underline">Queue Management</Link>.</p>}
+    </header>
+
+    {notice && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-base font-semibold text-emerald-900">{notice}</p>}
+    {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-base text-rose-800">{error}</p>}
+
+    {queue && <section className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:grid-cols-[1fr_auto]">
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {([
+          ['Waiting', board?.counts.waiting ?? '…', 'text-blue-800'],
+          [isConsultQueue ? 'In consultation' : 'Being served', board ? board.counts.called + board.counts.inService : '…', 'text-amber-700'],
+          ['Done today', board?.counts.completedToday ?? '…', 'text-emerald-700'],
+          ['Longest wait', board ? formatWait(waitMinutes(board.oldestWaitingAt, now)) : '…', waitTone(board ? waitMinutes(board.oldestWaitingAt, now) : null)],
+        ] as const).map(([label, value, tone]) => <div key={label} className="rounded-xl bg-slate-50 p-3"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt><dd className={`mt-1 text-3xl font-bold ${tone}`}>{value}</dd></div>)}
+      </dl>
+      <div className="flex flex-wrap items-center gap-3">
+        {canCheckIn && <button type="button" onClick={() => setCheckInOpen((value) => !value)} className={`${btn} btn-secondary min-h-14`}>{checkInOpen ? 'Close check-in' : 'Check in patient'}</button>}
+        {moduleLink && <Link href={moduleLink.href} className={`${btn} btn-secondary min-h-14`}>{moduleLink.label}</Link>}
+        {canUpdate && <button type="button" disabled={Boolean(busy) || waiting.length === 0 || !queue.active} onClick={() => void callNext()}
+          className={`${btn} btn-view min-h-14 px-8 text-lg`}>{busy === 'call-next' ? 'Calling…' : 'Call next'}</button>}
+      </div>
+    </section>}
+
+    {checkInOpen && queue && <CheckIn api={api} queue={queue} onDone={(entry) => { setCheckInOpen(false); setNotice(`${entry.patientName ?? 'Patient'} checked in — ticket ${entry.ticketNumber}${entry.assignedStaffName ? ` for ${entry.assignedStaffName}` : ''}.`); setTick((value) => value + 1); }} />}
+
+    {finishing && <FinishConsult api={api} entry={finishing} onCancel={() => setFinishing(null)}
+      onDone={(result) => {
+        setFinishing(null); setTick((value) => value + 1);
+        const sent = result.sentTo.map((t) => `${t.queueName} (ticket ${t.ticketNumber ?? '—'}${t.alreadyQueued ? ', already there' : ''})`);
+        setNotice(`${result.entry.ticketNumber ?? 'Patient'} finished. ${sent.length ? `Sent to ${sent.join(' and ')}.` : 'Visit closed.'}`);
+      }} />}
+
+    {queue && <div className="grid gap-5 lg:grid-cols-3">
+      <Column title="Waiting" subtitle="Emergency first, then urgent, then by arrival" count={waiting.length} tone="border-t-blue-600">
+        {waiting.map((entry) => <EntryCard key={entry.id} entry={entry} now={now}>
+          {canUpdate && <>
+            <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'call', 'called')} className={`${btn} btn-view`}>Call</button>
+            <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'no_show', 'marked as no-show')} className={`${btn} btn-secondary`}>No-show</button>
+          </>}
+        </EntryCard>)}
+        {board && waiting.length === 0 && <Empty>{mine ? 'Nobody is waiting for you.' : 'Nobody is waiting.'}</Empty>}
+      </Column>
+      <Column title={isConsultQueue ? 'In consultation' : 'Being served'} subtitle="Called or with you now" count={serving.length} tone="border-t-amber-500">
+        {serving.map((entry) => <EntryCard key={entry.id} entry={entry} now={now}>
+          {canUpdate && <>
+            {entry.status === 'called' && <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'start', isConsultQueue ? 'is with the doctor' : 'is being served')} className={`${btn} btn-view`}>{isConsultQueue ? 'Patient arrived' : 'Start'}</button>}
+            {isConsultQueue
+              ? <button type="button" disabled={Boolean(busy)} onClick={() => setFinishing(entry)} className={`${btn} btn-confirm`}>Finish consult…</button>
+              : <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'complete', 'done')} className={`${btn} btn-confirm`}>Done</button>}
+            {entry.status === 'called' && <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'no_show', 'marked as no-show')} className={`${btn} btn-secondary`}>No-show</button>}
+          </>}
+        </EntryCard>)}
+        {board && serving.length === 0 && <Empty>Press Call next to bring in the next patient.</Empty>}
+      </Column>
+      <Column title="Done today" subtitle="Finished, no-show or cancelled" count={done.length} tone="border-t-emerald-600">
+        {done.map((entry) => <EntryCard key={entry.id} entry={entry} now={now} closed />)}
+        {board && done.length === 0 && <Empty>No finished visits yet today.</Empty>}
+      </Column>
+    </div>}
+
+    {queue && <History api={api} queueId={queue.id} />}
+  </main>;
+}
+
+function Column({ title, subtitle, count, tone, children }: { title: string; subtitle: string; count: number; tone: string; children: React.ReactNode }) {
+  return <section className={`min-w-0 rounded-2xl border border-t-4 border-slate-200 bg-white p-4 shadow-sm ${tone}`} aria-label={title}>
+    <div className="mb-3 flex items-baseline justify-between gap-2"><h2 className="text-lg font-bold text-slate-900">{title}</h2><span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-sm font-bold text-slate-700">{count}</span></div>
+    <p className="-mt-2 mb-3 text-xs text-slate-500">{subtitle}</p>
+    <ul className="space-y-3">{children}</ul>
+  </section>;
+}
+function Empty({ children }: { children: React.ReactNode }) { return <li className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">{children}</li>; }
+
+function EntryCard({ entry, now, closed, children }: { entry: Entry; now: number; closed?: boolean; children?: React.ReactNode }) {
+  const waited = waitMinutes(entry.joinedAt, entry.calledAt ? new Date(entry.calledAt) : now);
+  return <li className="rounded-xl border border-slate-200 p-3">
+    <div className="flex items-start gap-3">
+      <span className="min-w-16 rounded-lg bg-slate-900 px-2 py-1 text-center font-mono text-lg font-bold text-white">{entry.ticketNumber ?? '—'}</span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-base font-semibold text-slate-900"><RecordLink kind="patient" id={entry.patientId}>{entry.patientName || 'Patient'}</RecordLink></p>
+        <p className="text-xs text-slate-500">MRN {entry.patientMrn || '—'}{entry.assignedStaffName ? ` · ${entry.assignedStaffName}` : ''}</p>
+        <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+          <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold uppercase ${PRIORITY_STYLE[entry.priority]}`}>{entry.priority}</span>
+          {closed
+            ? <span className="text-slate-600">{STATUS_LABEL[entry.status] ?? entry.status} {time(entry.completedAt)}</span>
+            : <span className={waitTone(waited)}>{entry.status === 'waiting' ? `Waiting ${formatWait(waited)}` : `Waited ${formatWait(waited)} · called ${time(entry.calledAt)}`}</span>}
+        </p>
+        {entry.note && <p className="mt-1 text-xs text-slate-700">Note: {entry.note}</p>}
+        {closed && entry.outcomes.length > 0 && <p className="mt-1 text-xs font-medium text-slate-700">{entry.outcomes.map(outcomeLabel).join(' · ')}</p>}
+      </div>
+    </div>
+    {children && <div className="mt-3 flex flex-wrap gap-2">{children}</div>}
+  </li>;
+}
+
+type Api = <T>(path: string, init?: RequestInit, fallback?: string) => Promise<T>;
+
+function FinishConsult({ api, entry, onCancel, onDone }: { api: Api; entry: Entry; onCancel: () => void; onDone: (result: FinishResult) => void }) {
+  const [picked, setPicked] = useState<ConsultOutcome[]>([]);
+  const [note, setNote] = useState('');
+  const [targets, setTargets] = useState<Record<string, Queue[]>>({});
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  // Destination queues per outcome, so the doctor can pick when there is more than one.
+  useEffect(() => {
+    const controller = new AbortController();
+    const points = [...new Set(CONSULT_OUTCOMES.map((o) => CONSULT_OUTCOME_RULES[o].servicePoint).filter(Boolean))] as string[];
+    Promise.all(points.map((point) => api<Queue[]>(`/api/v1/queues?active=true&servicePoint=${point}&limit=50`, { signal: controller.signal }).then((list) => [point, list] as const).catch(() => [point, []] as const)))
+      .then((pairs) => { if (!controller.signal.aborted) setTargets(Object.fromEntries(pairs)); });
+    return () => controller.abort();
+  }, [api]);
+
+  function toggle(outcome: ConsultOutcome) {
+    setError('');
+    setPicked((current) => {
+      if (current.includes(outcome)) return current.filter((o) => o !== outcome);
+      if (outcome === 'done' || outcome === 'refer') return [outcome];
+      return [...current.filter((o) => o !== 'done' && o !== 'refer'), outcome];
+    });
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const checked = validateConsultOutcomes(picked);
+    if (!checked.ok) { setError(checked.message); return; }
+    setSaving(true); setError('');
+    try {
+      const chosenTargets = Object.fromEntries(Object.entries(chosen).filter(([outcome, id]) => id && picked.includes(outcome as ConsultOutcome)));
+      onDone(await api<FinishResult>(`/api/v1/queue-entries/${encodeURIComponent(entry.id)}/actions/finish`, {
+        method: 'POST', body: JSON.stringify({ outcomes: checked.outcomes, targets: chosenTargets, note: note.trim() || null }),
+      }, 'The consultation could not be finished.'));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The consultation could not be finished.'); setSaving(false); }
+  }
+
+  return <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="finish-title">
+    <form onSubmit={submit} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6">
+      <h2 id="finish-title" className="text-xl font-bold text-slate-950">Finish consultation</h2>
+      <p className="mt-1 text-sm text-slate-600"><span className="font-semibold">{entry.ticketNumber}</span> · {entry.patientName} · MRN {entry.patientMrn}</p>
+      <fieldset className="mt-4 space-y-2">
+        <legend className="text-sm font-semibold text-slate-800">Where does the patient go next? (choose one or more)</legend>
+        {CONSULT_OUTCOMES.map((outcome) => {
+          const point = CONSULT_OUTCOME_RULES[outcome].servicePoint;
+          const options = point ? targets[point] ?? [] : [];
+          const missing = point && targets[point] !== undefined && options.length === 0;
+          return <div key={outcome} className={`rounded-xl border p-3 ${picked.includes(outcome) ? 'border-blue-600 bg-blue-50' : 'border-slate-200'}`}>
+            <label className="flex min-h-8 cursor-pointer items-center gap-3 text-base font-semibold text-slate-900">
+              <input type="checkbox" className="h-5 w-5" checked={picked.includes(outcome)} onChange={() => toggle(outcome)} disabled={Boolean(missing)} />
+              {CONSULT_OUTCOME_RULES[outcome].label}
+            </label>
+            {missing && <p className="ml-8 text-xs text-amber-800">No active {point} queue is set up yet.</p>}
+            {picked.includes(outcome) && options.length > 1 && <select className={`${input} mt-2`} value={chosen[outcome] ?? ''} onChange={(event) => setChosen((c) => ({ ...c, [outcome]: event.target.value }))} aria-label={`${point} queue`}>
+              <option value="">{options[0].name} (default)</option>{options.slice(1).map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
+            </select>}
+            {outcome === 'refer' && picked.includes('refer') && <p className="ml-8 mt-1 text-xs text-slate-600">Record the referral details on the <Link href="/referrals" className="font-semibold underline">Referrals</Link> page.</p>}
+            {outcome === 'admit' && picked.includes('admit') && <p className="ml-8 mt-1 text-xs text-slate-600">The ward queue gets the patient; create the admission on <Link href="/admissions" className="font-semibold underline">Admissions</Link>.</p>}
+          </div>;
+        })}
+      </fieldset>
+      <label className="mt-4 block text-sm font-semibold text-slate-800">Note for the next station (optional)
+        <input className={`${input} mt-1`} value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} placeholder="e.g. come back to me with the results" />
+      </label>
+      {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={onCancel} className={`${btn} btn-secondary`}>Back</button>
+        <button type="submit" disabled={saving || picked.length === 0} className={`${btn} btn-confirm min-h-12 px-6`}>{saving ? 'Saving…' : 'Finish and send'}</button>
+      </div>
+    </form>
+  </div>;
+}
+
+function CheckIn({ api, queue, onDone }: { api: Api; queue: Queue; onDone: (entry: Entry) => void }) {
+  const [term, setTerm] = useState('');
+  const [matches, setMatches] = useState<Patient[]>([]);
+  const [patient, setPatient] = useState<Patient | null>(null);
+  const [priority, setPriority] = useState<QueuePriority>('routine');
+  const [staff, setStaff] = useState<StaffOption[]>([]);
+  const [staffId, setStaffId] = useState('');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!CONSULT_POINTS.has(queue.servicePoint ?? '')) return;
+    const controller = new AbortController();
+    api<StaffOption[]>(`/api/v1/queues/${encodeURIComponent(queue.id)}/staff`, { signal: controller.signal }).then(setStaff).catch(() => setStaff([]));
+    return () => controller.abort();
+  }, [api, queue]);
+
+  useEffect(() => {
+    const text = term.trim();
+    if (text.length < 2 || patient) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      api<Patient[]>(`/api/v1/patients/search?q=${encodeURIComponent(text)}&page=1&limit=8`, { signal: controller.signal }, 'Patient search failed.')
+        .then(setMatches).catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Patient search failed.'); });
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [api, term, patient]);
+  const visible = patient || term.trim().length < 2 ? [] : matches;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!patient) { setError('Find and select the patient first.'); return; }
+    setSaving(true); setError('');
+    try {
+      onDone(await api<Entry>(`/api/v1/queues/${encodeURIComponent(queue.id)}/actions/join`, {
+        method: 'POST', body: JSON.stringify({ patientId: patient.id, priority, assignedStaffId: staffId || null, note: note.trim() || null }),
+      }, 'The patient could not be checked in.'));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The patient could not be checked in.'); setSaving(false); }
+  }
+
+  return <form onSubmit={submit} className="space-y-4 rounded-2xl border border-blue-200 bg-blue-50/60 p-5" aria-label="Check in patient">
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 className="text-lg font-bold text-slate-900">Check in to {queue.name}</h2>
+      <Link href="/patients" className="text-sm font-semibold text-blue-700 underline">New patient? Register first</Link>
+    </div>
+    {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+    {patient
+      ? <p className="rounded-lg bg-white p-3 text-base"><span className="font-semibold">{patientLabel(patient)}</span> <span className="text-slate-500">MRN {patient.medical_record_number}</span> <button type="button" onClick={() => { setPatient(null); setTerm(''); }} className="ml-2 font-semibold text-blue-700">Change</button></p>
+      : <div><label className="block text-sm font-semibold text-slate-800" htmlFor="checkin-search">Patient</label>
+        <input id="checkin-search" className={`${input} mt-1`} value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Name, part of a phone number, or MRN" autoFocus />
+        {visible.length > 0 && <ul className="mt-1 max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 bg-white">{visible.map((match) => <li key={match.id}><button type="button" onClick={() => setPatient(match)} className="w-full px-3 py-3 text-left text-base hover:bg-slate-50">{patientLabel(match)} <span className="text-sm text-slate-500">MRN {match.medical_record_number}</span></button></li>)}</ul>}
+      </div>}
+    <div className="grid gap-3 sm:grid-cols-3">
+      {CONSULT_POINTS.has(queue.servicePoint ?? '') && <label className="block text-sm font-semibold text-slate-800">Doctor
+        <select className={`${input} mt-1`} value={staffId} onChange={(event) => setStaffId(event.target.value)}>
+          <option value="">Next available doctor</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.name}{s.title ? ` — ${s.title}` : ''}</option>)}
+        </select>
+      </label>}
+      <label className="block text-sm font-semibold text-slate-800">Priority
+        <select className={`${input} mt-1`} value={priority} onChange={(event) => setPriority(event.target.value as QueuePriority)}>
+          <option value="routine">Routine</option><option value="urgent">Urgent</option><option value="emergency">Emergency</option>
+        </select>
+      </label>
+      <label className="block text-sm font-semibold text-slate-800">Note (optional)
+        <input className={`${input} mt-1`} value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} placeholder="Reason for visit" />
+      </label>
+    </div>
+    <button type="submit" disabled={saving || !patient} className={`${btn} btn-confirm min-h-12 px-6`}>{saving ? 'Checking in…' : 'Check in and give ticket'}</button>
+  </form>;
+}
+
+function History({ api, queueId }: { api: Api; queueId: string }) {
+  const [term, setTerm] = useState('');
+  const [results, setResults] = useState<Entry[] | null>(null);
+  const [error, setError] = useState('');
+  async function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    try { setResults(await api<Entry[]>(`/api/v1/queues/${encodeURIComponent(queueId)}/history?q=${encodeURIComponent(term.trim())}`, undefined, 'Search failed.')); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Search failed.'); }
+  }
+  return <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Find a past visit">
+    <h2 className="text-lg font-bold text-slate-900">Find a past visit</h2>
+    <form onSubmit={search} className="mt-3 flex flex-wrap gap-2">
+      <input className={`${input} max-w-md`} value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Patient name, phone digits, MRN or ticket" aria-label="Search visits" />
+      <button type="submit" disabled={term.trim().length < 2} className={`${btn} btn-view min-h-11`}>Search</button>
+    </form>
+    {error && <p role="alert" className="mt-2 text-sm text-rose-800">{error}</p>}
+    {results && (results.length === 0 ? <p className="mt-3 text-sm text-slate-600">No visits found in this queue.</p>
+      : <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[40rem] text-left text-sm">
+        <thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="p-2">Ticket</th><th className="p-2">Patient</th><th className="p-2">Arrived</th><th className="p-2">Status</th><th className="p-2">Doctor</th><th className="p-2">Outcome</th></tr></thead>
+        <tbody className="divide-y divide-slate-100">{results.map((e) => <tr key={e.id}>
+          <td className="p-2 font-mono font-bold">{e.ticketNumber}</td>
+          <td className="p-2"><RecordLink kind="patient" id={e.patientId}>{e.patientName || 'Patient'}</RecordLink> <span className="text-xs text-slate-500">{e.patientMrn}</span></td>
+          <td className="p-2">{dateTime(e.joinedAt)}</td><td className="p-2">{STATUS_LABEL[e.status] ?? e.status}</td>
+          <td className="p-2">{e.assignedStaffName ?? '—'}</td><td className="p-2">{e.outcomes.map(outcomeLabel).join(', ') || '—'}</td>
+        </tr>)}</tbody>
+      </table></div>)}
+  </section>;
+}

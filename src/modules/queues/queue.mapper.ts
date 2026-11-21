@@ -9,6 +9,7 @@ export interface QueueRow {
   location_id: string | null;
   name: string;
   active: boolean;
+  service_point?: string | null;
 }
 
 export function mapQueueRowToDomain(
@@ -32,6 +33,9 @@ export function mapQueueRowToDomain(
 
     active:
       row.active,
+
+    servicePoint:
+      row.service_point ?? null,
   };
 }
 

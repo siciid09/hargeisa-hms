@@ -58,3 +58,45 @@ export function timestampColumnFor(action: QueueEntryAction): 'called_at' | 'ser
 export function formatTicket(priority: QueuePriority, sequence: number): string {
   return `${priority[0].toUpperCase()}-${String(sequence).padStart(3, '0')}`;
 }
+
+// ---- OPD flow (backlog 2026-11-21 item 1) ------------------------------------------------
+/** What kind of station a queue serves (hms.queues.service_point). */
+export const QUEUE_SERVICE_POINTS = ['opd', 'emergency', 'pharmacy', 'laboratory', 'radiology', 'ward', 'billing', 'other'] as const;
+export type QueueServicePoint = (typeof QUEUE_SERVICE_POINTS)[number];
+export const SERVICE_POINT_LABELS: Record<QueueServicePoint, string> = {
+  opd: 'OPD / clinic (doctor consultations)', emergency: 'Emergency', pharmacy: 'Pharmacy', laboratory: 'Laboratory',
+  radiology: 'Radiology', ward: 'Ward / admission', billing: 'Billing / cashier', other: 'Other',
+};
+
+/** How a doctor ends a consultation, and which queue (service point) the patient goes to next. */
+export const CONSULT_OUTCOMES = ['pharmacy', 'laboratory', 'radiology', 'admit', 'refer', 'done'] as const;
+export type ConsultOutcome = (typeof CONSULT_OUTCOMES)[number];
+export const CONSULT_OUTCOME_RULES: Record<ConsultOutcome, { label: string; servicePoint: QueueServicePoint | null }> = {
+  pharmacy: { label: 'Prescription → pharmacy', servicePoint: 'pharmacy' },
+  laboratory: { label: 'Lab tests → laboratory', servicePoint: 'laboratory' },
+  radiology: { label: 'Imaging → radiology', servicePoint: 'radiology' },
+  admit: { label: 'Admit → ward', servicePoint: 'ward' },
+  refer: { label: 'Refer to another facility', servicePoint: null },
+  done: { label: 'Done — patient goes home', servicePoint: null },
+};
+
+/** Validates a chosen set of outcomes: at least one; "done" and "refer" stand alone. */
+export function validateConsultOutcomes(outcomes: readonly string[]): { ok: true; outcomes: ConsultOutcome[] } | { ok: false; message: string } {
+  const unique = [...new Set(outcomes)];
+  if (unique.length === 0) return { ok: false, message: 'Choose at least one outcome.' };
+  const unknown = unique.filter((value) => !(CONSULT_OUTCOMES as readonly string[]).includes(value));
+  if (unknown.length) return { ok: false, message: `Unknown outcome: ${unknown.join(', ')}.` };
+  if (unique.length > 1 && (unique.includes('done') || unique.includes('refer'))) {
+    return { ok: false, message: '"Done" and "Refer" cannot be combined with other outcomes.' };
+  }
+  return { ok: true, outcomes: unique as ConsultOutcome[] };
+}
+
+/** Whole minutes from an instant until now (for wait-time display). */
+export function waitMinutes(from: string | Date | null, to: number | Date = Date.now()): number | null {
+  if (!from) return null;
+  const start = new Date(from).valueOf();
+  const end = to instanceof Date ? to.valueOf() : to;
+  if (Number.isNaN(start)) return null;
+  return Math.max(0, Math.round((end - start) / 60000));
+}

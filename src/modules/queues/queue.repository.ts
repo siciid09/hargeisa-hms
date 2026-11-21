@@ -108,14 +108,16 @@ export async function createQueue(
       department_id,
       location_id,
       name,
-      active
+      active,
+      service_point
     )
     VALUES (
       $1,
       $2,
       $3,
       $4,
-      $5
+      $5,
+      $6
     )
     RETURNING
       id,
@@ -123,7 +125,8 @@ export async function createQueue(
       department_id,
       location_id,
       name,
-      active;
+      active,
+      service_point;
   `;
 
   const result =
@@ -135,6 +138,7 @@ export async function createQueue(
         data.locationId ?? null,
         data.name,
         data.active ?? true,
+        data.servicePoint ?? null,
       ]
     );
 
@@ -152,7 +156,8 @@ export async function findQueueById(
       q.department_id,
       q.location_id,
       q.name,
-      q.active
+      q.active,
+      q.service_point
     FROM hms.queues q
     INNER JOIN hms.facilities f
       ON f.id = q.facility_id
@@ -181,6 +186,7 @@ export async function searchQueues(
     departmentId?: string;
     locationId?: string;
     active?: boolean;
+    servicePoint?: string;
     q?: string;
     limit: number;
     offset: number;
@@ -194,6 +200,7 @@ export async function searchQueues(
       q.location_id,
       q.name,
       q.active,
+      q.service_point,
       COUNT(*) OVER() AS total_count
     FROM hms.queues q
     INNER JOIN hms.facilities f
@@ -226,6 +233,11 @@ export async function searchQueues(
         OR q.name ILIKE '%' || $6 || '%'
       )
 
+      AND (
+        $9::text IS NULL
+        OR q.service_point = $9::text
+      )
+
     ORDER BY
       q.name ASC,
       q.id ASC
@@ -250,6 +262,7 @@ export async function searchQueues(
         options.q ?? null,
         options.limit,
         options.offset,
+        options.servicePoint ?? null,
       ]
     );
 
@@ -341,6 +354,18 @@ export async function updateQueue(
     parameterIndex++;
   }
 
+  if (
+    data.servicePoint !== undefined
+  ) {
+    fields.push(
+      `service_point = ${parameterIndex}`
+    );
+    values.push(
+      data.servicePoint
+    );
+    parameterIndex++;
+  }
+
   if (fields.length === 0) {
     return findQueueById(
       queueId,
@@ -376,7 +401,8 @@ export async function updateQueue(
       q.department_id,
       q.location_id,
       q.name,
-      q.active;
+      q.active,
+      q.service_point;
   `;
 
   const result =

@@ -5,6 +5,7 @@ export interface Queue {
   locationId: string | null;
   name: string;
   active: boolean;
+  servicePoint: string | null;
 }
 
 export interface CreateQueueDTO {
@@ -13,6 +14,7 @@ export interface CreateQueueDTO {
   locationId?: string | null;
   name: string;
   active?: boolean;
+  servicePoint?: string | null;
 }
 
 export interface UpdateQueueDTO {
@@ -21,6 +23,7 @@ export interface UpdateQueueDTO {
   locationId?: string | null;
   name?: string;
   active?: boolean;
+  servicePoint?: string | null;
 }
 
 export interface QueueSearchDTO {
@@ -28,6 +31,7 @@ export interface QueueSearchDTO {
   departmentId?: string;
   locationId?: string;
   active?: boolean;
+  servicePoint?: string;
   q?: string;
   page: number;
   limit: number;

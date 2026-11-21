@@ -17,6 +17,8 @@ export const hospitalNavigation: HospitalNavigationSection[] = [
     label: 'CLINICAL',
     items: [
       { label: 'Patients', href: '/patients', icon: 'users', requiredPermissions: ['patients.read'] },
+      // OPD flow: check in, call next, finish the consult and send the patient on.
+      { label: 'My Queue', href: '/queues/work', icon: 'users', requiredPermissions: ['queue_entries.read'] },
       { label: 'Appointments', href: '/appointments', icon: 'calendar', requiredPermissions: ['appointments.read'] },
       { label: 'Admissions & Discharge', href: '/admissions', icon: 'hospital', requiredPermissions: ['admissions.read'] },
       { label: 'Discharge', href: '/discharges', icon: 'hospital', requiredPermissions: ['admissions.read'] },

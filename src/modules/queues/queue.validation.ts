@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { QUEUE_SERVICE_POINTS } from '@/modules/queue-entries/queue-entry.workflow';
 
 const uuidSchema = z.uuid();
 
@@ -23,6 +24,9 @@ export const createQueueSchema = z.object({
 
   active:
     z.boolean().default(true),
+
+  servicePoint:
+    z.enum(QUEUE_SERVICE_POINTS).nullable().optional(),
 });
 
 export const updateQueueSchema = z.object({
@@ -48,6 +52,9 @@ export const updateQueueSchema = z.object({
 
   active:
     z.boolean().optional(),
+
+  servicePoint:
+    z.enum(QUEUE_SERVICE_POINTS).nullable().optional(),
 });
 
 export const queueSearchSchema = z.object({
@@ -75,6 +82,9 @@ export const queueSearchSchema = z.object({
           ),
       ])
       .optional(),
+
+  servicePoint:
+    z.enum(QUEUE_SERVICE_POINTS).optional(),
 
   q:
     z.string()

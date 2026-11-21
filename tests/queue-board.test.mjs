@@ -17,23 +17,29 @@ const PATIENT = 'd0000000-0000-4000-8000-000000000001';
 const NOW = new Date('2026-11-17T09:00:00.000Z');
 const auth = { userId: 'auth-user', organizationId: ORG };
 
-const state = { queueActive: true, duplicate: false, waiting: null, entry: null, raceLost: false, sql: [], audits: [], permissions: [] };
+const state = { queueActive: true, duplicate: false, waiting: null, entry: null, raceLost: false, sql: [], audits: [], permissions: [], last: null, targets: [], staff: 's-doc', inserts: [], byId: {} };
 const entryRow = (over = {}) => ({ id: ENTRY, queue_id: QUEUE, patient_id: PATIENT, appointment_id: null, encounter_id: null, ticket_number: 'U-004',
   priority: 'urgent', status: 'waiting', joined_at: '2026-11-17T08:00:00.000Z', called_at: null, service_started_at: null, completed_at: null, metadata: { history: [] }, ...over });
 const client = {
   async query(text, values) {
     state.sql.push(text);
+    if (/FROM hms\.app_users u JOIN hms\.staff s/.test(text)) return { rows: state.staff ? [{ id: state.staff }] : [] };
+    if (/q\.service_point = \$2/.test(text)) return { rows: state.targets.filter((t) => t.service_point === values[1]) };
+    if (/LEFT JOIN hms\.staff s ON s\.id = qe\.assigned_staff_id\s+WHERE qe\.id = \$1/.test(text)) return { rows: [{ ...(state.byId[values[0]] ?? state.last), patient_name: 'TEST-Patient', queue_name: 'TEST-Queue' }] };
+    if (/FROM hms\.staff WHERE id = \$1/.test(text)) return { rowCount: 1, rows: [{}] };
+    if (/FROM hms.staff WHERE id = $1/.test(text)) return { rowCount: 1, rows: [{}] };
     if (/FROM hms\.queues q/.test(text)) return { rows: values[1] === ORG ? [{ id: QUEUE, facility_id: 'f1', department_id: 'd1', name: 'TEST-Queue', active: state.queueActive }] : [] };
     if (/FROM hms\.patients WHERE id/.test(text)) return { rowCount: 1, rows: [{}] };
     if (/pg_advisory_xact_lock/.test(text)) return { rows: [] };
-    if (/status IN \('waiting','called','in_service'\) LIMIT 1/.test(text)) return { rows: state.duplicate ? [{ ticket_number: 'R-001' }] : [] };
+    if (/status IN \('waiting','called','in_service'\) LIMIT 1/.test(text)) return { rows: state.duplicate ? [entryRow({ ticket_number: 'R-001' })] : [] };
     if (/count\(\*\) \+ 1 AS n/.test(text)) return { rows: [{ n: '7' }] };
-    if (/INSERT INTO hms\.queue_entries/.test(text)) return { rows: [entryRow({ ticket_number: values[4], priority: values[5], metadata: JSON.parse(values[7]) })] };
+    if (/INSERT INTO hms\.queue_entries/.test(text)) { const row = entryRow({ id: `c3000000-0000-4000-8000-00000000000${state.inserts.length}`, queue_id: values[0], ticket_number: values[4], priority: values[5], metadata: JSON.parse(values[7]), assigned_staff_id: values[8] }); state.inserts.push(row); state.last = row; state.byId[row.id] = row; return { rows: [row] }; }
     if (/FOR UPDATE SKIP LOCKED/.test(text)) return { rows: state.waiting ? [state.waiting] : [] };
     if (/FOR UPDATE OF qe/.test(text)) return { rows: state.entry && values[1] === ORG ? [state.entry] : [] };
     if (/UPDATE hms\.queue_entries qe SET status/.test(text)) {
       if (state.raceLost) return { rows: [] };
-      return { rows: [{ ...(state.entry ?? state.waiting), status: values[2], metadata: JSON.parse(values[3]), ...(values[4] ? { called_at: values[4] } : {}) }] };
+      const row = { ...(state.entry ?? state.waiting), status: values[2], metadata: JSON.parse(values[3]), ...(values[4] && /called_at/.test(text) ? { called_at: values[4] } : {}), ...(/assigned_staff_id = COALESCE/.test(text) ? { assigned_staff_id: values.at(-1) } : {}) };
+      state.last = row; state.byId[row.id] = row; return { rows: [row] };
     }
     throw new Error(`unexpected SQL: ${text.slice(0, 80)}`);
   },
@@ -64,7 +70,7 @@ mock.module(sourceUrl('src/modules/queue-entries/queue-entry.repository.ts'), {
 const workflow = await import('../src/modules/queue-entries/queue-entry.workflow.ts');
 const board = await import('../src/modules/queue-entries/queue-board.ts');
 const controller = await import('../src/modules/queue-entries/queue-entry.controller.ts');
-const reset = () => Object.assign(state, { queueActive: true, duplicate: false, waiting: null, entry: null, raceLost: false, sql: [], audits: [], permissions: [] });
+const reset = () => Object.assign(state, { queueActive: true, duplicate: false, waiting: null, entry: null, raceLost: false, sql: [], audits: [], permissions: [], last: null, targets: [], staff: 's-doc', inserts: [], byId: {} });
 const req = (body) => ({ headers: new Headers(), text: async () => (body === undefined ? '' : JSON.stringify(body)), json: async () => body });
 
 test('priorities: emergency, urgent, routine; legacy free text is normalised', () => {
@@ -103,7 +109,7 @@ test('join refuses duplicates, inactive queues and unknown fields', async () => 
 
 test('call-next takes the top waiting entry by priority with SKIP LOCKED', async () => {
   reset(); state.waiting = entryRow();
-  const called = await board.callNext(auth, QUEUE, NOW);
+  const called = await board.callNext(auth, QUEUE, {}, NOW);
   assert.equal(called.status, 'called');
   assert.equal(called.calledAt, NOW.toISOString());
   const pick = state.sql.find((s) => /FOR UPDATE SKIP LOCKED/.test(s));
@@ -111,7 +117,7 @@ test('call-next takes the top waiting entry by priority with SKIP LOCKED', async
   assert.match(pick, /ORDER BY CASE lower/);
   assert.equal(state.audits[0].action, 'queue_entry.call');
   reset();
-  await assert.rejects(board.callNext(auth, QUEUE, NOW), (e) => e.statusCode === 404 && /No patients/.test(e.message));
+  await assert.rejects(board.callNext(auth, QUEUE, {}, NOW), (e) => e.statusCode === 404 && /No patients/.test(e.message));
 });
 
 test('actions enforce the lifecycle, reasons and concurrency', async () => {
@@ -146,4 +152,71 @@ test('generic PATCH cannot change queue status or timestamps', async () => {
     const response = await controller.updateQueueEntryHandler(req(body), { queueEntryId: ENTRY });
     assert.equal(response.status, 400, JSON.stringify(body));
   }
+});
+
+const PHARMACY = 'c1000000-0000-4000-8000-0000000000f1';
+const LAB = 'c1000000-0000-4000-8000-0000000000f2';
+const target = (id, servicePoint) => ({ id, facility_id: 'f1', department_id: null, name: `TEST-${servicePoint}`, active: true, service_point: servicePoint });
+
+test('consult outcomes: at least one; done and refer stand alone', () => {
+  assert.equal(workflow.validateConsultOutcomes([]).ok, false);
+  assert.equal(workflow.validateConsultOutcomes(['done', 'pharmacy']).ok, false);
+  assert.equal(workflow.validateConsultOutcomes(['refer', 'laboratory']).ok, false);
+  assert.equal(workflow.validateConsultOutcomes(['teleport']).ok, false);
+  assert.deepEqual(workflow.validateConsultOutcomes(['pharmacy', 'laboratory', 'pharmacy']), { ok: true, outcomes: ['pharmacy', 'laboratory'] });
+  assert.equal(workflow.CONSULT_OUTCOME_RULES.admit.servicePoint, 'ward');
+  assert.equal(workflow.waitMinutes('2026-11-17T08:00:00.000Z', NOW), 60);
+  assert.equal(workflow.waitMinutes(null, NOW), null);
+});
+
+test('check-in can name the doctor; join stores the assigned staff', async () => {
+  reset();
+  const entry = await board.joinQueue(auth, QUEUE, { patientId: PATIENT, assignedStaffId: 'e1000000-0000-4000-8000-000000000001' }, NOW);
+  assert.equal(entry.assignedStaffId, 'e1000000-0000-4000-8000-000000000001');
+  assert.equal(entry.ticketNumber, 'R-007');
+});
+
+test('My queue: call-next only takes the doctor own or unassigned patients and assigns the caller', async () => {
+  reset(); state.waiting = entryRow();
+  const called = await board.callNext(auth, QUEUE, { mine: true }, NOW);
+  const pick = state.sql.find((s) => /FOR UPDATE SKIP LOCKED/.test(s));
+  assert.match(pick, /assigned_staff_id = \$2::uuid OR qe\.assigned_staff_id IS NULL/);
+  assert.equal(called.assignedStaffId, 's-doc');
+  reset(); state.staff = null; state.waiting = entryRow();
+  await assert.rejects(board.callNext(auth, QUEUE, { mine: true }, NOW), (e) => e.statusCode === 409 && /not linked/.test(e.message));
+  reset();
+  await assert.rejects(board.callNext(auth, QUEUE, { mine: true }, NOW), (e) => e.statusCode === 404 && /waiting for you/.test(e.message));
+  await assert.rejects(board.callNext(auth, QUEUE, { everyone: true }, NOW), (e) => e.statusCode === 400);
+});
+
+test('finishing a consult completes it and places the patient in each department queue', async () => {
+  reset(); state.entry = entryRow({ status: 'in_service', priority: 'urgent' }); state.targets = [target(PHARMACY, 'pharmacy'), target(LAB, 'laboratory')];
+  const result = await board.finishConsult(auth, ENTRY, { outcomes: ['pharmacy', 'laboratory'], note: 'TEST- review results' }, NOW);
+  assert.equal(result.entry.status, 'completed');
+  assert.deepEqual(result.entry.outcomes, ['pharmacy', 'laboratory']);
+  assert.deepEqual(result.sentTo.map((t) => [t.outcome, t.queueId, t.ticketNumber]), [['pharmacy', PHARMACY, 'U-007'], ['laboratory', LAB, 'U-007']]);
+  assert.equal(state.inserts[0].metadata.fromEntryId, ENTRY);
+  assert.deepEqual(state.audits.map((a) => a.action), ['queue_entry.complete', 'queue_entry.join', 'queue_entry.join']);
+});
+
+test('finishing with done sends the patient nowhere; a missing department queue changes nothing', async () => {
+  reset(); state.entry = entryRow({ status: 'called' });
+  const done = await board.finishConsult(auth, ENTRY, { outcomes: ['done'] }, NOW);
+  assert.equal(done.entry.status, 'completed');
+  assert.deepEqual(done.sentTo, []);
+  reset(); state.entry = entryRow({ status: 'in_service' });
+  await assert.rejects(board.finishConsult(auth, ENTRY, { outcomes: ['radiology'] }, NOW), (e) => e.statusCode === 409 && /no active radiology queue/.test(e.message));
+  assert.equal(state.audits.length, 0);
+  reset(); state.entry = entryRow({ status: 'waiting' }); state.targets = [target(PHARMACY, 'pharmacy')];
+  await assert.rejects(board.finishConsult(auth, ENTRY, { outcomes: ['pharmacy'] }, NOW), (e) => e.statusCode === 409);
+  reset(); state.entry = entryRow({ status: 'in_service' });
+  await assert.rejects(board.finishConsult(auth, ENTRY, { outcomes: ['done', 'pharmacy'] }, NOW), (e) => e.statusCode === 400);
+  await assert.rejects(board.finishConsult(auth, ENTRY, { outcomes: [] }, NOW), (e) => e.statusCode === 400);
+});
+
+test('finish is reachable through the entry action route with the queue-scoped permission', async () => {
+  reset(); state.entry = entryRow({ status: 'in_service' });
+  const response = await board.queueEntryActionHandler(req({ outcomes: ['done'] }), { entryId: ENTRY, action: 'finish' });
+  assert.equal(response.status, 200);
+  assert.deepEqual(state.permissions.at(-1), ['queue_entries.update', { facilityId: 'f1', departmentId: 'd1' }]);
 });
