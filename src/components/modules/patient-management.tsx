@@ -34,6 +34,7 @@ type Contact = { id: string; contact_type: string; contact_value: string; label:
 type Address = { id: string; address_type: string | null; line1: string | null; line2: string | null; district: string | null; city: string | null; region: string | null; country_code: string | null; postal_code: string | null; is_primary: boolean };
 type Relative = { id: string; relationship_type: string; full_name: string; phone: string | null; email: string | null; is_emergency_contact: boolean; is_guardian: boolean; is_next_of_kin: boolean; active: boolean };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string; details?: unknown }; meta?: { total: number; page: number; limit: number; totalPages: number } };
+type DuplicateMatch = { id: string; mrn: string; firstName: string; fatherName: string | null; grandfatherName: string | null; dateOfBirth: string | null; phones: string[]; reasons: string[] };
 type PatientForm = PatientFormValues;
 type RegistrationExtras = RegistrationExtrasValues;
 
@@ -135,6 +136,10 @@ export function PatientManagement({ token }: { token: string }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [duplicates, setDuplicates] = useState<DuplicateMatch[]>([]);
+  const [showDuplicates, setShowDuplicates] = useState(false);
+  const ignoreDuplicates = useRef(false);
+  const patientFormRef = useRef<HTMLFormElement>(null);
   const [success, setSuccess] = useState('');
   const [searchDraft, setSearchDraft] = useState(search);
 
@@ -250,7 +255,35 @@ export function PatientManagement({ token }: { token: string }) {
 
   function startCreate() {
     setForm(emptyForm); setExtras(emptyExtras); setFieldErrors({}); setSaveError(''); setSuccess(''); setDialog('create');
+    setDuplicates([]); setShowDuplicates(false); ignoreDuplicates.current = false;
   }
+
+  // Duplicate warning (backlog 2026-11-21 item 3): phone (also partial), name similarity, date of birth.
+  const duplicateParams = useMemo(() => {
+    if (dialog !== 'create' || !canRead || form.first_name.trim().length < 2) return '';
+    const params = new URLSearchParams({ firstName: form.first_name.trim() });
+    if (form.middle_name.trim()) params.set('fatherName', form.middle_name.trim());
+    if (form.last_name.trim()) params.set('grandfatherName', form.last_name.trim());
+    if (form.date_of_birth) params.set('dateOfBirth', form.date_of_birth);
+    if (extras.phone.length >= 6) params.set('phone', extras.phone);
+    // A first name alone matches too many people; wait for a second clue.
+    return params.size > 1 ? params.toString() : '';
+  }, [dialog, canRead, form.first_name, form.middle_name, form.last_name, form.date_of_birth, extras.phone]);
+
+  const checkDuplicates = useCallback(async (params: string, signal?: AbortSignal) => {
+    if (!params) return [];
+    const response = await apiFetch(`/api/v1/patients/possible-duplicates?${params}`, { signal });
+    return (await readEnvelope<DuplicateMatch[]>(response, 'Duplicate check failed.')).data ?? [];
+  }, [apiFetch]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      if (!duplicateParams) { setDuplicates([]); return; }
+      checkDuplicates(duplicateParams, controller.signal).then((matches) => { setDuplicates(matches); ignoreDuplicates.current = false; }).catch(() => { /* the check never blocks registration */ });
+    }, 450);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [duplicateParams, checkDuplicates]);
 
   function startEdit() {
     if (!selected || !canUpdate) return;
@@ -282,6 +315,11 @@ export function PatientManagement({ token }: { token: string }) {
       if (anyEmergency && !extras.emergencyRelationship) localErrors.emergencyRelationship = 'Choose the relationship.';
     }
     if (Object.keys(localErrors).length) { setFieldErrors(localErrors); setSaveError('Check the highlighted fields.'); setSaving(false); return; }
+    if (dialog === 'create' && duplicateParams && !ignoreDuplicates.current) {
+      let matches: DuplicateMatch[] = [];
+      try { matches = await checkDuplicates(duplicateParams); } catch { /* the check never blocks registration */ }
+      if (matches.length) { setDuplicates(matches); setShowDuplicates(true); setSaving(false); return; }
+    }
     if (dialog === 'create') {
       const contacts = [
         ...(extras.phone ? [{ contact_type: 'phone', contact_value: formatSomalilandPhone(extras.phone), label: 'Mobile' }] : []),
@@ -353,6 +391,16 @@ export function PatientManagement({ token }: { token: string }) {
       ['Marital status', selected.marital_status], ['Nationality', selected.nationality], ['Occupation', selected.occupation], ['Preferred language', selected.preferred_language], ['Blood group', [selected.blood_group, selected.rhesus_factor].filter(Boolean).join(' ') || null],
     ].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value || 'Not recorded'}</strong></div>)}<div><span>Registered</span><strong>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(selected.created_at))}</strong></div></div><div className="patient-related-grid"><section><h3>Contact details</h3>{contacts.length ? contacts.filter((item) => item.active).map((item) => <p key={item.id}><span>{item.label || item.contact_type}</span><strong>{item.contact_value}</strong></p>) : <p className="patient-muted">No contact details recorded.</p>}</section><section><h3>Addresses</h3>{addresses.length ? addresses.map((item) => <p key={item.id}><span>{item.address_type || (item.is_primary ? 'Primary' : 'Address')}</span><strong>{[item.line1, item.line2, item.district, item.city, item.region, item.country_code, item.postal_code].filter(Boolean).join(', ') || 'Address details not recorded'}</strong></p>) : <p className="patient-muted">No address recorded.</p>}</section><section><h3>Related people</h3>{relatives.length ? relatives.filter((item) => item.active).map((item) => <p key={item.id}><span>{[item.relationship_type, item.is_emergency_contact ? 'Emergency contact' : null, item.is_guardian ? 'Guardian' : null, item.is_next_of_kin ? 'Next of kin' : null].filter(Boolean).join(' · ')}</span><strong>{item.full_name}{item.phone ? ` · ${item.phone}` : ''}</strong></p>) : <p className="patient-muted">No related people recorded.</p>}</section></div></>}</section></div>}
 
-    {dialog && <div className="patient-dialog-backdrop" role="presentation"><section className="patient-dialog" role="dialog" aria-modal="true" aria-labelledby="patient-form-title"><header><div><div className="eyebrow"><span className="live-dot"/> PATIENT MANAGEMENT</div><h2 id="patient-form-title">{dialog === 'create' ? 'Register patient' : 'Edit patient details'}</h2><p>{dialog === 'create' ? 'Fields marked Required must be filled in. Everything else can be added later.' : `Updating ${selected ? displayName(selected) : 'patient record'}.`}</p></div><button className="patient-close" onClick={closeDialog} disabled={saving} aria-label="Close form">×</button></header><form onSubmit={submitPatient} noValidate><PatientRegistrationFields mode={dialog === 'create' ? 'create' : 'edit'} form={form} setField={setField} extras={extras} setExtras={setExtras} errors={fieldErrors} />{saveError && <div className="patient-form-error" role="alert">{saveError}</div>}<footer><span>MRN, patient ID, status, and organization are assigned or controlled by the server.</span><div><button type="button" className="patient-secondary-button btn-tone btn-danger" onClick={closeDialog} disabled={saving}>Cancel</button><button type="submit" className="patient-primary-button btn-tone btn-confirm" disabled={saving}>{saving ? 'Saving…' : dialog === 'create' ? 'Register patient' : 'Save changes'}</button></div></footer></form></section></div>}
+    {dialog && <div className="patient-dialog-backdrop" role="presentation"><section className="patient-dialog" role="dialog" aria-modal="true" aria-labelledby="patient-form-title"><header><div><div className="eyebrow"><span className="live-dot"/> PATIENT MANAGEMENT</div><h2 id="patient-form-title">{dialog === 'create' ? 'Register patient' : 'Edit patient details'}</h2><p>{dialog === 'create' ? 'Fields marked Required must be filled in. Everything else can be added later.' : `Updating ${selected ? displayName(selected) : 'patient record'}.`}</p></div><button className="patient-close" onClick={closeDialog} disabled={saving} aria-label="Close form">×</button></header><form ref={patientFormRef} onSubmit={submitPatient} noValidate><PatientRegistrationFields mode={dialog === 'create' ? 'create' : 'edit'} form={form} setField={setField} extras={extras} setExtras={setExtras} errors={fieldErrors} />{dialog === 'create' && duplicates.length > 0 && !showDuplicates && <div className="patient-duplicate-banner" role="status"><strong>{duplicates.length === 1 ? '1 existing patient looks similar.' : `${duplicates.length} existing patients look similar.`}</strong> <button type="button" className="btn-tone btn-warn" onClick={() => setShowDuplicates(true)}>Review matches</button></div>}{saveError && <div className="patient-form-error" role="alert">{saveError}</div>}<footer><span>MRN, patient ID, status, and organization are assigned or controlled by the server.</span><div><button type="button" className="patient-secondary-button btn-tone btn-danger" onClick={closeDialog} disabled={saving}>Cancel</button><button type="submit" className="patient-primary-button btn-tone btn-confirm" disabled={saving}>{saving ? 'Saving…' : dialog === 'create' ? 'Register patient' : 'Save changes'}</button></div></footer></form></section></div>}
+    {dialog === 'create' && showDuplicates && duplicates.length > 0 && <div className="patient-dialog-backdrop patient-duplicate-backdrop" role="presentation"><section className="patient-duplicate-dialog" role="alertdialog" aria-modal="true" aria-labelledby="duplicate-title" aria-describedby="duplicate-help">
+      <h2 id="duplicate-title">This patient may already be registered</h2>
+      <p id="duplicate-help">Check the matches below. Open the existing record if it is the same person, so their history stays in one place.</p>
+      <ul>{duplicates.map((match) => <li key={match.id}>
+        <div><strong>{[match.firstName, match.fatherName, match.grandfatherName].filter(Boolean).join(' ')}</strong><span>{match.mrn}{match.dateOfBirth ? ` · born ${displayDate(match.dateOfBirth)}` : ''}{match.phones.length ? ` · ${match.phones.join(', ')}` : ''}</span>
+          <p className="patient-duplicate-reasons">{match.reasons.map((reason) => <em key={reason}>{reason}</em>)}</p></div>
+        <button type="button" className="btn-tone btn-view" onClick={() => { setShowDuplicates(false); setDialog(null); router.push(`/patients/${encodeURIComponent(match.id)}`); }}>View patient</button>
+      </li>)}</ul>
+      <footer><button type="button" className="btn-tone btn-secondary" onClick={() => setShowDuplicates(false)}>Back to the form</button><button type="button" className="btn-tone btn-warn" onClick={() => { ignoreDuplicates.current = true; setShowDuplicates(false); patientFormRef.current?.requestSubmit(); }}>Ignore and continue</button></footer>
+    </section></div>}
   </section>;
 }

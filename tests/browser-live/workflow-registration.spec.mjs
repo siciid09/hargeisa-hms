@@ -34,6 +34,10 @@ test('reception registers a patient with the new form', async ({ page }, testInf
 
   await page.screenshot({ path: testInfo.outputPath('registration-form.png'), fullPage: true });
   await dialog.getByRole('button', { name: 'Register patient' }).click();
+  // Earlier TEST- runs used the same phone, so the duplicate warning (item 3) appears: continue.
+  const duplicateWarning = page.getByRole('alertdialog', { name: 'This patient may already be registered' });
+  await duplicateWarning.or(page.getByRole('dialog').filter({ hasText: 'PATIENT RECORD' })).first().waitFor();
+  if (await duplicateWarning.isVisible()) await duplicateWarning.getByRole('button', { name: 'Ignore and continue' }).click();
   // The full record opens: phone, address and the estimated date of birth (no day shift).
   const record = page.getByRole('dialog').filter({ hasText: 'PATIENT RECORD' });
   await expect(record.getByRole('heading', { name: `TEST-Reg${stamp} Ahmed Hassan` })).toBeVisible();

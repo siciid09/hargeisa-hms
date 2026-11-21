@@ -367,3 +367,18 @@
   body:has(.lab-print-label) .lab-print-label,body:has(.lab-print-label) .lab-print-label *{visibility:visible!important}
   .lab-print-label{position:fixed;left:0;top:0;margin:0;border:0;border-radius:0}
 }
+
+/* Duplicate patient warning (backlog 2026-11-21 item 3). */
+.patient-duplicate-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 0;padding:12px 14px;border:1px solid #f59e0b;border-radius:10px;background:#fffbeb;color:#78350f;font-size:15px}
+.patient-duplicate-banner button,.patient-duplicate-dialog button{min-height:40px;padding:0 16px;border-radius:8px;font-size:14px}
+.patient-duplicate-backdrop{z-index:70}
+.patient-duplicate-dialog{width:min(640px,calc(100vw - 32px));max-height:88vh;overflow:auto;padding:22px;border-radius:16px;background:#fff;box-shadow:0 24px 60px rgb(15 23 42 / .3)}
+.patient-duplicate-dialog h2{margin:0;color:#7c2d12;font-size:21px;font-weight:800}
+.patient-duplicate-dialog>p{margin:6px 0 14px;color:#475569;font-size:15px;line-height:1.5}
+.patient-duplicate-dialog ul{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.patient-duplicate-dialog li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:12px}
+.patient-duplicate-dialog li strong{display:block;color:#0f172a;font-size:16px}
+.patient-duplicate-dialog li span{display:block;color:#475569;font-size:13px}
+.patient-duplicate-reasons{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
+.patient-duplicate-reasons em{padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:12px;font-style:normal;font-weight:700}
+.patient-duplicate-dialog footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:16px}
