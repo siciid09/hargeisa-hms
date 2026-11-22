@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
 import { ActionMenu, type ActionMenuItem } from '@/components/ui/action-menu';
+import { AppLauncher } from './app-launcher';
 import { hospitalNavigation, navigationItemForPath, navigationSectionForPath } from './navigation-config';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null; expiresAt?: number | null; displayName?: string | null; email?: string | null; account?: { username?: string | null; displayName?: string | null } | null };
@@ -203,6 +204,7 @@ export function HospitalShell({ children }: { children: ReactNode }) {
             </nav>
           </div>
           <div className="hospital-topbar-right">
+            <AppLauncher sections={visibleNavigation} onSignOut={() => void signOut()} />
             <span className="hospital-scope-pill" role="group" title={context.organizationName} aria-label={`Organization: ${context.organizationName}`}><Icon name="shield" size={16}/><span>{context.organizationName}</span></span>
             <span className="hospital-user-separator"/>
             <div className="hospital-header-user">

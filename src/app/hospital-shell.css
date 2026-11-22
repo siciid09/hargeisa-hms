@@ -1053,3 +1053,28 @@
     transition-duration: .01ms !important;
   }
 }
+
+/* App menu button (backlog 2026-11-22 item 11). */
+.hospital-app-launcher {
+  display: inline-flex;
+  height: 36px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 10px;
+  background: #1d4ed8;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgb(29 78 216 / .25);
+  cursor: pointer;
+}
+.hospital-app-launcher:hover { background: #1e40af; }
+.hospital-app-launcher:focus-visible { outline: 3px solid rgb(37 99 235 / .45); outline-offset: 2px; }
+.hospital-header-menu-trigger { display: grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #64748b; cursor: pointer; }
+.hospital-header-menu-trigger:hover { background: #f1f5f9; color: #0f172a; }
+@media (max-width: 520px) {
+  .hospital-app-launcher span { display: none; }
+  .hospital-app-launcher { width: 36px; padding: 0; justify-content: center; }
+}
