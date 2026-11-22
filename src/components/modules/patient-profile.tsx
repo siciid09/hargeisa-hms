@@ -9,6 +9,7 @@ import { PatientDocuments } from '@/components/modules/patient-documents';
 import { patientVisitLabResultStatus, patientVisitPanelState, patientVisitProfileHref } from '@/modules/patient-visit-continuity/profile-links.mjs';
 import { humanizeLabel } from '@/lib/labels';
 import { Icon } from '@/components/ui/icon';
+import { BookAppointmentPanel } from '@/components/modules/book-appointment-panel';
 
 type Patient = {
   id: string; medical_record_number: string; first_name: string; middle_name: string | null; last_name: string | null;
@@ -95,6 +96,8 @@ export function PatientProfile({ patientId }: { patientId: string }) {
   const [relatedError, setRelatedError] = useState('');
   const [now, setNow] = useState<Date | null>(null);
   const [timeZone, setTimeZone] = useState('UTC');
+  const [booking, setBooking] = useState(false);
+  const [bookingRefresh, setBookingRefresh] = useState(0);
 
   const apiFetch = useCallback(async (path: string, init?: RequestInit) => {
     const headers = new Headers(init?.headers);
@@ -168,7 +171,7 @@ export function PatientProfile({ patientId }: { patientId: string }) {
         .catch(() => undefined);
     }
     return () => { active = false; };
-  }, [apiFetch, patient, permissions, token]);
+  }, [apiFetch, patient, permissions, token, bookingRefresh]);
 
   const phone = contacts.find((c) => c.active && c.contact_type.toLowerCase() === 'phone' && c.is_primary) || contacts.find((c) => c.active && c.contact_type.toLowerCase() === 'phone');
   const primaryAddress = addresses.find((a) => a.is_primary) || addresses[0];
@@ -240,7 +243,7 @@ export function PatientProfile({ patientId }: { patientId: string }) {
         <div className="flex flex-wrap gap-2 lg:max-w-[22rem] lg:justify-end">
           {canOpenClinicalRecord && <Link href={`/clinical/${encodeURIComponent(patient.id)}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white px-4 text-sm font-bold text-blue-800 shadow hover:bg-blue-50">Open clinical record</Link>}
           {canUpdate && <Link href={`/patients?patientId=${encodeURIComponent(patient.id)}&edit=1&returnToProfile=1`} className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-white/50 bg-white/10 px-4 text-sm font-bold text-white hover:bg-white/20">Edit patient</Link>}
-          {permissions.has('appointments.create') && <Link href={`/appointments?patientId=${encodeURIComponent(patient.id)}`} className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-white/50 bg-white/10 px-4 text-sm font-bold text-white hover:bg-white/20">Book appointment</Link>}
+          {permissions.has('appointments.create') && <button type="button" onClick={() => setBooking(true)} className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-white/50 bg-white/10 px-4 text-sm font-bold text-white hover:bg-white/20">Book appointment</button>}
         </div>
       </div>
     </div>
@@ -261,6 +264,7 @@ export function PatientProfile({ patientId }: { patientId: string }) {
     <div id="documents" className="scroll-mt-24" />
     <PatientConsents patientId={patient.id} token={token} permissions={permissions} />
     <PatientDocuments patientId={patient.id} token={token} permissions={permissions} />
+    {booking && token && <BookAppointmentPanel token={token} patient={{ id: patient.id, name: patientName(patient), mrn: patient.medical_record_number, phone: phone?.contact_value ?? null }} onClose={() => setBooking(false)} onBooked={() => setBookingRefresh((value) => value + 1)} />}
     <Panel id="activity" title="Activity" loading={activity.loading} error={activity.error} empty={activity.data.length === 0} emptyMessage="No activity recorded.">{activity.data.map((item) => <article key={item.id} className="flex flex-col gap-1 border-b border-slate-100 py-3 first:pt-0 last:border-0 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-sm font-semibold text-slate-800">{nice(item.action)}</p>{item.actorName && <p className="mt-1 text-sm text-slate-600">{item.actorName}</p>}</div><time className="text-xs text-slate-500">{date(item.createdAt, true, timeZone)}</time></article>)}</Panel>
   </main>;
 }

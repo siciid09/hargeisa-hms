@@ -109,3 +109,10 @@
   box-shadow: -10px 0 12px -10px rgb(15 23 42 / .18);
 }
 .hospital-content table:has(> tbody > tr > td:last-child :is(button, a)) > thead > tr > th:last-child { background-color: #f8fafc; }
+
+/* ---- Appointment slip print (backlog 2026-11-22b item 2): print only the slip. ----------- */
+@media print {
+  body:has(.booking-slip) * { visibility: hidden !important; }
+  body:has(.booking-slip) .booking-slip, body:has(.booking-slip) .booking-slip * { visibility: visible !important; }
+  body:has(.booking-slip) .booking-slip { position: fixed; inset: 0 auto auto 0; width: 100%; border: 2px solid #000; background: #fff; }
+}
