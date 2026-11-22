@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Icon } from '@/components/ui/icon';
+import { ActionMenu } from '@/components/ui/action-menu';
 import Link from 'next/link';
 import { humanizeLabel } from '@/lib/labels';
 
@@ -841,15 +842,16 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
           </>}
         </div>
         {!detailLoading && canUpdate && <div className="flex justify-end gap-2 border-t border-slate-200 p-4">
-          {['booked', 'rescheduled', 'confirmed'].includes(selected.status.toLowerCase()) && <details className="relative">
-            <summary aria-label="Appointment actions" className="min-h-10 cursor-pointer list-none rounded-xl border border-slate-200 px-4 py-2.5 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">Actions <span aria-hidden="true">⌄</span></summary>
-            <div role="group" aria-label="Available appointment actions" className="absolute bottom-full right-0 z-10 mb-2 grid min-w-48 gap-1 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
-              {selected.providerStaffId && selected.departmentId && <button onClick={() => beginReschedule(selected)} className="rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 btn-tone btn-warn">Reschedule</button>}
-              {['booked', 'rescheduled'].includes(selected.status.toLowerCase()) && <button onClick={() => void updateAppointmentStatus(selected, 'confirmed')} className="rounded-lg px-3 py-2 text-left text-xs font-semibold text-blue-800 hover:bg-blue-50 btn-tone btn-confirm">Confirm appointment</button>}
-              {new Date(selected.scheduledStart).getTime() <= now.getTime() && <><button onClick={() => void updateAppointmentStatus(selected, 'completed')} className="rounded-lg px-3 py-2 text-left text-xs font-semibold text-emerald-800 hover:bg-emerald-50 btn-tone btn-confirm">Mark completed</button><button onClick={() => void updateAppointmentStatus(selected, 'no_show')} className="rounded-lg px-3 py-2 text-left text-xs font-semibold text-amber-900 hover:bg-amber-50 btn-tone btn-warn">Mark no-show</button></>}
-              <button onClick={() => void cancelAppointment(selected)} className="rounded-lg px-3 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50 btn-tone btn-danger">Cancel appointment</button>
-            </div>
-          </details>}
+          {['booked', 'rescheduled', 'confirmed'].includes(selected.status.toLowerCase()) && <ActionMenu label="Appointment actions" menuLabel="Available appointment actions" align="end"
+            triggerClassName="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            trigger={<>Actions <span className="inline-block rotate-90"><Icon name="chevron" size={14} /></span></>}
+            items={[
+              { label: 'Reschedule', icon: 'calendar', tone: 'warning', onSelect: () => beginReschedule(selected), hidden: !(selected.providerStaffId && selected.departmentId) },
+              { label: 'Confirm appointment', icon: 'check', tone: 'primary', onSelect: () => void updateAppointmentStatus(selected, 'confirmed'), hidden: !['booked', 'rescheduled'].includes(selected.status.toLowerCase()) },
+              { label: 'Mark completed', icon: 'check', tone: 'success', onSelect: () => void updateAppointmentStatus(selected, 'completed'), hidden: new Date(selected.scheduledStart).getTime() > now.getTime() },
+              { label: 'Mark no-show', icon: 'clock', tone: 'warning', onSelect: () => void updateAppointmentStatus(selected, 'no_show'), hidden: new Date(selected.scheduledStart).getTime() > now.getTime() },
+              { label: 'Cancel appointment', icon: 'cancel', tone: 'danger', onSelect: () => void cancelAppointment(selected) },
+            ]} />}
         </div>}
       </aside>
     </div>}

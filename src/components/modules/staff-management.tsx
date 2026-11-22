@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/ui/icon';
+import { ActionMenu } from '@/components/ui/action-menu';
 import { humanizeLabel } from '@/lib/labels';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null; email?: string | null; displayName?: string | null; account?: { username?: string | null; displayName?: string | null } | null };
@@ -87,7 +88,7 @@ export function StaffManagement({ token }: { token: string }) {
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedMessage, setSavedMessage] = useState('');
-  const [openMenu, setOpenMenu] = useState('');
+
 
   const apiFetch = useCallback(async (path: string, init: RequestInit = {}) => {
     let auth = session;
@@ -293,7 +294,7 @@ export function StaffManagement({ token }: { token: string }) {
                         <td>{!canReadAssignments ? <span className="staff-muted">Restricted</span> : primary ? <span className="staff-assignment-name">{department?.name || 'Assignment recorded'}{current.length > 1 && <small>+{current.length - 1} more</small>}</span> : <span className="staff-muted">Not assigned</span>}</td>
                         <td>{!canReadAssignments ? <span className="staff-muted">Restricted</span> : primary ? <span className="staff-facility-name">{canReadFacilities ? facility?.name || 'Not available' : 'Restricted'}</span> : <span className="staff-muted">Not assigned</span>}</td>
                         <td><span className={`staff-status ${person.employmentStatus.toLowerCase() === 'active' ? 'staff-status-active' : 'staff-status-other'}`}><i/>{titleCase(person.employmentStatus)}</span></td>
-                        <td><div className="staff-row-actions"><Link className="staff-view-button" href={`/staff/${encodeURIComponent(person.id)}`}>View</Link><div className="staff-more-wrap"><button className="staff-more" aria-label={`More actions for ${name}`} aria-haspopup="menu" aria-expanded={openMenu === person.id} onClick={() => setOpenMenu((currentMenu) => currentMenu === person.id ? '' : person.id)}><Icon name="more" size={16}/></button>{openMenu === person.id && <div className="staff-row-menu" role="menu"><Link role="menuitem" href={`/staff/${encodeURIComponent(person.id)}`} onClick={() => setOpenMenu('')}>View profile</Link>{canUpdate && <button role="menuitem" onClick={() => { setOpenMenu(''); openEdit(person); }}>Edit staff</button>}</div>}</div></div></td>
+                        <td><div className="staff-row-actions"><Link className="staff-view-button" href={`/staff/${encodeURIComponent(person.id)}`}>View</Link><ActionMenu label={`More actions for ${name}`} items={[{ label: 'View profile', icon: 'user', href: `/staff/${encodeURIComponent(person.id)}`, tone: 'primary' }, { label: 'Edit staff', icon: 'edit', onSelect: () => openEdit(person), hidden: !canUpdate }]} /></div></td>
                       </tr>;
                     })}</tbody></table></div>
                     <div className="staff-mobile-list">{staff.map((person) => {

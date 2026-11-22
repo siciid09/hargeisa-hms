@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
+import { ActionMenu, type ActionMenuItem } from '@/components/ui/action-menu';
 import { hospitalNavigation, navigationItemForPath, navigationSectionForPath } from './navigation-config';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null; expiresAt?: number | null; displayName?: string | null; email?: string | null; account?: { username?: string | null; displayName?: string | null } | null };
@@ -37,8 +38,6 @@ export function HospitalShell({ children }: { children: ReactNode }) {
   const [retry, setRetry] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [sidebarProfileOpen, setSidebarProfileOpen] = useState(false);
-  const [headerProfileOpen, setHeaderProfileOpen] = useState(false);
   const [tooltip, setTooltip] = useState<{ label: string; top: number; left: number } | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const mobileToggleRef = useRef<HTMLButtonElement>(null);
@@ -100,8 +99,6 @@ export function HospitalShell({ children }: { children: ReactNode }) {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMobileOpen(false);
-        setSidebarProfileOpen(false);
-        setHeaderProfileOpen(false);
         return;
       }
       if (event.key !== 'Tab' || !sidebar) return;
@@ -137,17 +134,6 @@ export function HospitalShell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const closeMenusOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setSidebarProfileOpen(false);
-        setHeaderProfileOpen(false);
-      }
-    };
-    window.addEventListener('keydown', closeMenusOnEscape);
-    return () => window.removeEventListener('keydown', closeMenusOnEscape);
-  }, []);
-
-  useEffect(() => {
     const timer = window.setTimeout(() => setMobileOpen(false), 0);
     return () => window.clearTimeout(timer);
   }, [pathname]);
@@ -178,6 +164,11 @@ export function HospitalShell({ children }: { children: ReactNode }) {
   if (error || !session || !context) return <ShellStatus message={error || 'Your account context is unavailable.'} error onRetry={() => { setLoading(true); setError(''); setRetry((value) => value + 1); }}/>;
 
   const value = { session, context, token: session.accessToken || '' };
+  const accountItems: ActionMenuItem[] = [
+    { label: 'My Schedule', icon: 'calendar', href: '/my-schedule', tone: 'primary' },
+    { label: 'Account settings', icon: 'settings', href: '/settings' },
+    { label: 'Sign out', icon: 'logout', tone: 'danger', onSelect: () => void signOut() },
+  ];
   return <HospitalContext.Provider value={value}>
     <div className={`hospital-shell${collapsed ? ' hospital-shell-collapsed' : ''}`} onMouseLeave={() => setTooltip(null)}>
       {mobileOpen && <button className="hospital-scrim" type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)}/>}
@@ -189,12 +180,11 @@ export function HospitalShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="hospital-sidebar-footer">
           <div className="hospital-user">
-            <button className="hospital-user-menu-trigger" type="button" aria-label="Open account menu" aria-expanded={sidebarProfileOpen} title={isCompactNavigation() ? userName : undefined} onClick={() => setSidebarProfileOpen((open) => !open)}>
+            <ActionMenu label="Open account menu" menuLabel="Account" align="start" triggerClassName="hospital-user-menu-trigger" items={accountItems} trigger={<>
               <span className="hospital-user-avatar-wrap"><span className="hospital-user-avatar">{userInitials(userName)}</span><i aria-hidden="true"/></span>
               <span className="hospital-user-copy"><strong>{userName}</strong><small className="hospital-user-role">{context.role.name}</small><small>{context.user?.email || 'Authenticated account'}</small></span>
               <svg className="hospital-user-menu-indicator" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></svg>
-            </button>
-            {sidebarProfileOpen && <div className="hospital-user-menu"><Link href="/settings" onClick={() => setSidebarProfileOpen(false)}>Account settings</Link><button type="button" onClick={() => void signOut()}><Icon name="logout" size={16}/>Sign out</button></div>}
+            </>} />
           </div>
         </div>
       </aside>
@@ -218,8 +208,7 @@ export function HospitalShell({ children }: { children: ReactNode }) {
             <div className="hospital-header-user">
               <span className="hospital-header-avatar">{userInitials(userName).slice(0, 1)}</span>
               <span className="hospital-header-user-copy"><strong>{userName}</strong><small>{context.role.name}</small></span>
-              <button type="button" aria-label="Open account menu" aria-expanded={headerProfileOpen} onClick={() => setHeaderProfileOpen((open) => !open)}>⌄</button>
-              {headerProfileOpen && <div className="hospital-user-menu"><Link href="/settings" onClick={() => setHeaderProfileOpen(false)}>My account</Link><button type="button" onClick={() => void signOut()}><Icon name="logout" size={16}/>Sign out</button></div>}
+              <ActionMenu label="Open account menu" menuLabel="Account" items={accountItems} triggerClassName="hospital-header-menu-trigger" trigger={<span className="inline-block rotate-90"><Icon name="chevron" size={16} /></span>} />
             </div>
           </div>
         </header>
