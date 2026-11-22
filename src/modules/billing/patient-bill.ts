@@ -12,6 +12,13 @@ import { query } from '@/lib/database';
 import type { AuthContext } from '@/lib/auth';
 import * as billing from './billing.service';
 import { paymentReceiptNumber } from './billing-money.mjs';
+import { ensureAutoCharges } from './auto-charges';
+
+/** Who is acting, for automatic charges created while they look at or take a bill. */
+export async function billingActor(auth: AuthContext) {
+  const row = (await query<{ user_id: string; staff_id: string | null }>('SELECT u.id AS user_id, s.id AS staff_id FROM hms.app_users u LEFT JOIN hms.staff s ON s.user_id = u.id AND s.organization_id = $2 WHERE u.auth_user_id = $1 LIMIT 1', [auth.userId, auth.organizationId])).rows[0];
+  return { userId: row?.user_id ?? null, staffId: row?.staff_id ?? null };
+}
 
 type Input = Record<string, unknown>;
 type Row = Record<string, unknown>;
@@ -31,10 +38,12 @@ export async function getPatientBill(auth: AuthContext, patientInput: string) {
       (SELECT pc.contact_value FROM hms.patient_contacts pc WHERE pc.patient_id = p.id AND pc.active AND pc.contact_type = 'phone' ORDER BY pc.is_primary DESC LIMIT 1) AS phone
     FROM hms.patients p WHERE p.id = $1 AND p.organization_id = $2`, [patientId, org])).rows[0];
   if (!patient) throw new NotFoundError('Patient was not found in this organization.');
+  // Charges for today's clinical work appear before the cashier sees the bill.
+  await ensureAutoCharges(org, patientId, await billingActor(auth));
 
   const [account, charges, invoices, payments] = await Promise.all([
     query<Row>(`SELECT id, account_number, status, currency, credit_limit FROM hms.patient_accounts WHERE organization_id = $1 AND patient_id = $2`, [org, patientId]),
-    query<Row>(`SELECT ec.id, ec.description, ec.source_type, ec.source_id, ec.quantity::text, ec.unit_price::text, ec.total_amount::text, ec.currency, ec.status, ec.created_at,
+    query<Row>(`SELECT ec.id, ec.description, ec.source_type, ec.source_id, ec.quantity::text, ec.unit_price::text, ec.total_amount::text, ec.currency, ec.status, ec.created_at, ec.needs_price,
         ec.encounter_id, ec.admission_id, c.name AS service_name, c.code AS service_code,
         e.encounter_number, e.encounter_type, e.started_at, a.admission_number, a.admitted_at, a.discharged_at,
         i.id AS invoice_id, i.invoice_number, i.status AS invoice_status, i.balance_amount::text AS invoice_balance
@@ -71,7 +80,7 @@ export async function getPatientBill(auth: AuthContext, patientInput: string) {
     const group = groups.get(key) ?? { key, kind: row.admission_id ? 'stay' as const : row.encounter_id ? 'visit' as const : 'other' as const, label, date: row.admitted_at ?? row.started_at ?? row.created_at, items: [], owed: 0 };
     group.items.push({ chargeId: row.id, description: row.description ?? row.service_name, serviceCode: row.service_code, sourceType: row.source_type, sourceId: row.source_id,
       quantity: row.quantity, unitPrice: row.unit_price, amount: row.total_amount, createdAt: row.created_at, state, invoiceId: row.invoice_id, invoiceNumber: row.invoice_number,
-      needsPrice: toCents(row.unit_price) === 0 });
+      needsPrice: row.needs_price === true });
     if (state !== 'paid') group.owed += state === 'not_billed' || state === 'on_draft_invoice' ? amount : 0;
     groups.set(key, group);
   }
@@ -118,7 +127,7 @@ export async function collectPayment(auth: AuthContext, patientInput: string, in
         const existing = await query('SELECT 1 FROM hms.invoice_items WHERE organization_id = $1 AND invoice_id = $2 AND encounter_charge_id = $3', [auth.organizationId, invoice.id, chargeId]);
         if (!existing.rowCount) await billing.addInvoiceItem(auth, String(invoice.id), { chargeId });
       }
-      const priced = await query<{ zero: number }>(`SELECT count(*)::int AS zero FROM hms.invoice_items WHERE organization_id = $1 AND invoice_id = $2 AND unit_price = 0`, [auth.organizationId, invoice.id]);
+      const priced = await query<{ zero: number }>(`SELECT count(*)::int AS zero FROM hms.encounter_charges WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND needs_price`, [auth.organizationId, chargeIds]);
       if (priced.rows[0]?.zero) throw new ConflictError('A charge on this bill has no price yet. Billing must set its price before payment.');
       await billing.invoiceAction(auth, String(invoice.id), 'issue', {});
     }
