@@ -175,7 +175,7 @@
   font-size: 12px;
 }
 
-.directory :global(.sticky.top-3 > div:last-child button) {
+.directory :global(.sticky.top-3 > div:last-child button:not(.btn-tone)) {
   color: var(--provider-green);
 }
 
@@ -272,13 +272,13 @@
   border-top: 1px solid #f0f3f0;
 }
 
-.directory :global(article.group > div:last-child button) {
+.directory :global(article.group > div:last-child button:not(.btn-tone)) {
   border-radius: 7px;
   color: var(--provider-green);
   font-size: 14px;
 }
 
-.directory :global(article.group > div:last-child button:hover) {
+.directory :global(article.group > div:last-child button:not(.btn-tone):hover) {
   background: var(--provider-soft);
 }
 

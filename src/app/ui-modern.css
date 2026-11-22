@@ -79,3 +79,10 @@
 
 /* Sidebar brand: keep the subtitle clear of the collapse button after the larger type. */
 .hospital-brand-copy small { font-size: 11px; letter-spacing: .6px; }
+
+/* ---- Coloured buttons always have white text (backlog 2026-11-22 item 5) ------------------
+   Older link-colour rules (e.g. .hms-page-container :is(.staff-view-button, …)) out-ranked the
+   shared button tones, so some blue "View"/"Edit" buttons showed dark green text. */
+:is(.hospital-content, .hms-page-container, body) :is(button, a, label, [role="button"]):is(.btn-confirm, .btn-view, .btn-warn, .btn-danger),
+:is(.hospital-content, .hms-page-container, body) :is(button, a, label, [role="button"]):is(.btn-confirm, .btn-view, .btn-warn, .btn-danger):hover,
+:is(.hospital-content, .hms-page-container, body) :is(button, a, [role="button"]).text-white { color: #fff; }
