@@ -1,3 +1,4 @@
+import { APPOINTMENT_TYPES, changeReasonProblem } from '@/lib/appointment-types';
 import { transaction } from '@/lib/database';
 import { ConflictError, NotFoundError, UnauthorizedError, ValidationError } from '@/lib/errors';
 import {
@@ -44,6 +45,10 @@ export async function createAppointmentService(
     throw new ValidationError('Invalid appointment data.', validation.error.issues);
   }
   const data: CreateAppointmentDTO = validation.data;
+  // An appointment type is required: First visit, Follow-up, Referral or Review of results.
+  if (!data.appointmentType || !(APPOINTMENT_TYPES as readonly string[]).includes(data.appointmentType)) {
+    throw new ValidationError('Choose the appointment type: First visit, Follow-up, Referral or Review of results.');
+  }
 
   const appointmentId = await transaction(async (client) => {
     await repository.acquireProviderAppointmentLock(organizationId, data.providerStaffId, client);
@@ -203,6 +208,11 @@ export async function updateAppointmentService(
       || data.scheduledStart !== undefined
       || data.scheduledEnd !== undefined;
     if (statusChange && rescheduling) throw new ValidationError('Change appointment status and reschedule in separate actions.');
+    // Reschedule and cancel need a reason (backlog 2026-11-22c item 5).
+    const changeReason = (data.changeReason ?? (cancelling ? data.cancellationReason : undefined) ?? '').trim();
+    if ((cancelling || rescheduling) && changeReasonProblem(changeReason)) {
+      throw new ValidationError(cancelling ? 'Give the reason for cancelling this appointment.' : 'Give the reason for moving this appointment.');
+    }
     const currentStatus = existing.status.toLowerCase();
     const activeStatuses = ['booked', 'rescheduled', 'confirmed'];
     const validTransition = data.status === 'confirmed'
@@ -239,7 +249,11 @@ export async function updateAppointmentService(
       throw new NotFoundError('The selected location was not found in this facility.');
     }
 
-    const updateData: UpdateAppointmentDTO = { ...data };
+    const { changeReason: _changeReason, ...rest } = data;
+    void _changeReason;
+    const updateData: UpdateAppointmentDTO = { ...rest };
+    if (cancelling) updateData.cancellationReason = changeReason;
+    if (rescheduling) updateData.metadata = { ...(existing.metadata ?? {}), ...(data.metadata ?? {}), lastRescheduleReason: changeReason, lastRescheduledAt: new Date().toISOString() };
     if (rescheduling) {
       if (!activeStatuses.includes(currentStatus)) {
         throw new ConflictError('Only active appointments can be rescheduled.');

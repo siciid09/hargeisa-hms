@@ -101,6 +101,9 @@ export const createAppointmentSchema =
 export const updateAppointmentSchema =
   z
     .object({
+      // Reason for a reschedule or cancellation (required for both; backlog 2026-11-22c item 5).
+      changeReason: z.string().trim().max(1000).optional(),
+
       facilityId:
         uuidSchema
           .optional(),

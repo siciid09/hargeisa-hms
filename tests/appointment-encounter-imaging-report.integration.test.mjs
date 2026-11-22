@@ -148,7 +148,7 @@ test('appointment links to an encounter and an Imaging request through verified 
           departmentId,
           providerStaffId,
           locationId: slot.locationId,
-          appointmentType: 'outpatient',
+          appointmentType: 'first_visit',
           reason: 'Synthetic integration test appointment',
           scheduledDate,
           scheduledStart: slot.start,

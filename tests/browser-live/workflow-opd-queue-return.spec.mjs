@@ -42,7 +42,7 @@ test('priority reasons, appointment arrival, and lab results back to the doctor'
   test.skip(slotsLeft < 1, 'Too late in the day to book a TEST- appointment for today');
   const start = new Date((Math.ceil(Date.now() / slot) + 1 + Math.floor(Math.random() * Math.min(16, slotsLeft))) * slot);
   await (await apiAs('RECEPTION'))('POST', '/appointments', { facilityId: FACILITY, patientId: booked.patient.id, departmentId: TEST_DEPARTMENT, providerStaffId: doctorStaffId,
-    appointmentType: 'consultation', reason: 'TEST- follow-up', scheduledStart: start.toISOString(), scheduledEnd: new Date(start.valueOf() + 15 * 60000).toISOString(),
+    appointmentType: 'follow_up', reason: 'TEST- follow-up', scheduledStart: start.toISOString(), scheduledEnd: new Date(start.valueOf() + 15 * 60000).toISOString(),
     scheduledDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(start) });
 
   // Reception: walk-in marked Elderly; booked patient checked in from today's appointments.

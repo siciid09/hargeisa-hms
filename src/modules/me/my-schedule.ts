@@ -24,7 +24,7 @@ export async function getMySchedule(auth: { userId: string; organizationId: stri
     ORDER BY s.updated_at DESC LIMIT 1`, [auth.userId, auth.organizationId])).rows[0];
   if (!me) throw new NotFoundError('Your login is not linked to an active staff record. Ask an administrator to link it.');
 
-  const [facilities, clinic, shifts, leave] = await Promise.all([
+  const [facilities, clinic, shifts, leave, appointments] = await Promise.all([
     query<Row>(`SELECT DISTINCT f.id, f.name FROM hms.staff_department_assignments da
       JOIN hms.departments d ON d.id = da.department_id AND d.active JOIN hms.facilities f ON f.id = d.facility_id AND f.active
       WHERE da.staff_id = $1 AND da.active ORDER BY f.name`, [me.id]),
@@ -44,6 +44,15 @@ export async function getMySchedule(auth: { userId: string; organizationId: stri
         lr.reason, lr.workflow_status AS "workflowStatus", lr.rejection_reason AS "rejectionReason", lr.version, lr.requested_at AS "requestedAt"
       FROM hms.leave_requests lr WHERE lr.staff_id = $1 AND lr.organization_id = $2 AND lr.workflow_status <> 'legacy_review'
       ORDER BY lr.requested_at DESC LIMIT 30`, [me.id, auth.organizationId]),
+    // The doctor's own appointments, today and the next 7 days (new bookings show at once).
+    query<Row>(`SELECT a.id, a.status, a.appointment_type AS "appointmentType", a.reason, a.metadata->>'appointmentReference' AS reference,
+        to_char(a.scheduled_start AT TIME ZONE '${HOSPITAL_TIME_ZONE}', 'YYYY-MM-DD HH24:MI') AS "startsAt", to_char(a.scheduled_end AT TIME ZONE '${HOSPITAL_TIME_ZONE}', 'HH24:MI') AS "endsAt",
+        concat_ws(' ', p.first_name, p.middle_name, p.last_name) AS "patientName", p.medical_record_number AS mrn, p.id AS "patientId", d.name AS "departmentName"
+      FROM hms.appointments a JOIN hms.patients p ON p.id = a.patient_id LEFT JOIN hms.departments d ON d.id = a.department_id
+      WHERE a.provider_staff_id = $1 AND a.cancelled_at IS NULL AND lower(a.status) <> 'cancelled'
+        AND a.scheduled_start >= ((now() AT TIME ZONE '${HOSPITAL_TIME_ZONE}')::date::timestamp AT TIME ZONE '${HOSPITAL_TIME_ZONE}')
+        AND a.scheduled_start < ((now() AT TIME ZONE '${HOSPITAL_TIME_ZONE}')::date + 8)::timestamp AT TIME ZONE '${HOSPITAL_TIME_ZONE}'
+      ORDER BY a.scheduled_start LIMIT 200`, [me.id]),
   ]);
   return {
     staff: me,
@@ -51,6 +60,7 @@ export async function getMySchedule(auth: { userId: string; organizationId: stri
     clinicHours: clinic.rows.map((row) => ({ ...row, day: row.weekday === null || row.weekday === undefined ? 'Every day' : WEEKDAYS[Number(row.weekday)] ?? String(row.weekday) })),
     shifts: shifts.rows,
     leave: leave.rows,
+    appointments: appointments.rows,
   };
 }
 

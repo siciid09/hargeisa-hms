@@ -440,7 +440,7 @@ test('authenticated patient registration flows into appointment booking, encount
           departmentId: departmentA,
           providerStaffId,
           locationId: slot.locationId,
-          appointmentType: 'outpatient',
+          appointmentType: 'first_visit',
           reason: 'Synthetic authenticated registration-to-appointment workflow',
           scheduledDate,
           scheduledStart: slot.start,

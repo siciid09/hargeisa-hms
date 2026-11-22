@@ -278,7 +278,7 @@ test('authenticated booked appointment creates a linked encounter with RBAC and 
           departmentId: departmentA,
           providerStaffId,
           locationId: slot.locationId,
-          appointmentType: 'outpatient',
+          appointmentType: 'first_visit',
           reason: 'Synthetic authenticated appointment-to-encounter integration test',
           scheduledDate,
           scheduledStart: slot.start,

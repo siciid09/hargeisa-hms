@@ -72,6 +72,8 @@ export interface CreateAppointmentDTO {
 }
 
 export interface UpdateAppointmentDTO {
+  /** Reason for a reschedule or cancellation; not a column. */
+  changeReason?: string;
   facilityId?: string;
   patientId?: string;
 

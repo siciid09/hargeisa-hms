@@ -5,10 +5,11 @@
 // with a form to ask for leave and cancel a pending request.
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { appointmentTypeLabel } from '@/lib/appointment-types';
 
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
 type Row = Record<string, unknown> & { id: string };
-type Schedule = { staff: { id: string; name: string; title: string | null }; facilities: { id: string; name: string }[]; clinicHours: Row[]; shifts: Row[]; leave: Row[] };
+type Schedule = { staff: { id: string; name: string; title: string | null }; facilities: { id: string; name: string }[]; clinicHours: Row[]; shifts: Row[]; leave: Row[]; appointments?: Row[] };
 
 const LEAVE_TYPES = ['Annual leave', 'Sick leave', 'Maternity leave', 'Paternity leave', 'Study leave', 'Compassionate leave', 'Unpaid leave', 'Time off (hours)'];
 const LEAVE_STATE: Record<string, string> = { requested: 'Waiting for approval', under_review: 'Being reviewed', approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled' };
@@ -85,6 +86,11 @@ export function MySchedule() {
           <p className="text-sm text-slate-600">{[str(row, 'departmentName'), str(row, 'locationName'), row.slotMinutes ? `${str(row, 'slotMinutes')}-minute appointments` : ''].filter(Boolean).join(' · ')}</p>
         </li>)}</ul> : <p className="mt-3 rounded-lg bg-slate-50 p-4 text-base text-slate-600">No clinic hours are set for you.</p>}
       </section>
+
+      {data.appointments && data.appointments.length > 0 && <section aria-label="My appointments" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="text-xl font-bold text-slate-900">My appointments (next 7 days)</h2>
+        <ul className="mt-3 divide-y divide-slate-100">{data.appointments.map((row) => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5"><div><p className="font-bold text-slate-900">{str(row, 'startsAt')}–{str(row, 'endsAt')} · {str(row, 'patientName')}</p><p className="text-sm text-slate-600">{[str(row, 'mrn'), appointmentTypeLabel(str(row, 'appointmentType')), str(row, 'departmentName'), str(row, 'reference')].filter(Boolean).join(' · ')}</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold capitalize text-slate-700">{str(row, 'status').replace(/_/g, ' ')}</span></li>)}</ul>
+      </section>}
 
       <section aria-label="My shifts" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-xl font-bold text-slate-900">Shifts (next 30 days)</h2>

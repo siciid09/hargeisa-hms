@@ -274,7 +274,7 @@ const appointmentPayload = (registeredPatientId = patientId) => ({
   departmentId,
   providerStaffId,
   locationId,
-  appointmentType: 'automated test appointment',
+  appointmentType: 'first_visit',
   reason: 'AUTOMATED TEST FIXTURE ONLY',
   scheduledStart,
   scheduledEnd,

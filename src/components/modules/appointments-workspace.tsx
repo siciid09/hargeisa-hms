@@ -5,6 +5,8 @@ import { Icon } from '@/components/ui/icon';
 import { ActionMenu } from '@/components/ui/action-menu';
 import Link from 'next/link';
 import { humanizeLabel } from '@/lib/labels';
+import { APPOINTMENT_TYPES, APPOINTMENT_TYPE_LABELS } from '@/lib/appointment-types';
+import { ClinicalFormDialog } from '@/components/modules/clinical-form-dialog';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string; details?: unknown }; meta?: { total: number; page: number; limit: number; totalPages: number } };
@@ -244,6 +246,9 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<Availability['slots'][number] | null>(null);
   const [appointmentType, setAppointmentType] = useState('');
+  const [rescheduleReason, setRescheduleReason] = useState('');
+  // Reschedule (drag) and cancel ask for a reason first.
+  const [askReason, setAskReason] = useState<{ title: string; label: string; submit: string; run: (reason: string) => Promise<void>; cancel?: () => void } | null>(null);
   const [reason, setReason] = useState('');
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState<Appointment | null>(null);
@@ -592,11 +597,16 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
     setDetailOpen(false); setRescheduleTarget(item); setBookingError(''); setBookingSuccess(null); setBookingStep(3);
     setBookingPatient(null); setBookingFacility(item.facilityId); setBookingDepartment(item.departmentId ?? '');
     setBookingProvider(item.providerStaffId ?? ''); setBookingDate(dateKeyInZone(item.scheduledStart, timeZone));
-    setAppointmentType(item.appointmentType ?? ''); setReason(item.reason ?? ''); setAvailability(null); setAvailabilityLoading(true); setSelectedSlot(null); setBookingOpen(true);
+    setAppointmentType(item.appointmentType ?? ''); setReason(item.reason ?? ''); setRescheduleReason(''); setAvailability(null); setAvailabilityLoading(true); setSelectedSlot(null); setBookingOpen(true);
   }
 
   async function cancelAppointment(item: Appointment) {
-    await updateAppointmentStatus(item, 'cancelled');
+    setAskReason({ title: 'Cancel appointment', label: 'Reason for cancelling', submit: 'Cancel appointment', run: async (why) => {
+      const response = await apiFetch(`/api/v1/appointments/${encodeURIComponent(item.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'cancelled', changeReason: why }) });
+      const result = await readEnvelope<Appointment>(response, 'Appointment could not be cancelled.');
+      if (result.data) setSelected(result.data);
+      setReload((value) => value + 1);
+    } });
   }
 
   function startAppointmentDrag(item: Appointment, event: DragEvent<HTMLButtonElement>) {
@@ -645,9 +655,13 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
         setDragError('That time is not an available provider schedule slot. Drop the appointment onto an open time.');
         return;
       }
+      const why = await new Promise<string | null>((resolve) => setAskReason({ title: 'Move appointment', label: 'Reason for moving', submit: 'Move appointment', run: async (text) => resolve(text), cancel: () => resolve(null) }));
+      setAskReason(null);
+      if (!why) return;
       const response = await apiFetch(`/api/v1/appointments/${encodeURIComponent(item.id)}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          changeReason: why,
           facilityId: item.facilityId,
           departmentId: item.departmentId,
           providerStaffId: item.providerStaffId,
@@ -679,6 +693,7 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
       scheduledDate: bookingDate,
       scheduledStart: selectedSlot.start,
       scheduledEnd: selectedSlot.end,
+      ...(rescheduleTarget ? { changeReason: rescheduleReason.trim() } : {}),
     };
     try {
       const response = rescheduleTarget
@@ -696,7 +711,7 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
     if (bookingStep === 1) return Boolean(bookingPatient);
     if (bookingStep === 2) return Boolean(bookingFacility && bookingDepartment && bookingProvider);
     if (bookingStep === 3) return Boolean(selectedSlot);
-    return true;
+    return (APPOINTMENT_TYPES as readonly string[]).includes(appointmentType) && (!rescheduleTarget || rescheduleReason.trim().length >= 3);
   }
 
   if (contextError) return <section className="mx-auto max-w-7xl p-6"><div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800"><strong>Appointment access could not be loaded</strong><p className="mt-2">{contextError}</p></div></section>;
@@ -869,7 +884,7 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
 
               {bookingStep === 3 && <div><div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><label htmlFor="booking-date" className="text-xs font-semibold text-slate-700">Appointment date</label><p className="mt-1 text-xs text-slate-500">Available times come from the provider’s configured schedule.</p></div><input id="booking-date" type="date" min={dateKeyNow(timeZone)} value={bookingDate} onChange={(event) => { setBookingDate(event.target.value); setAvailability(null); setAvailabilityLoading(true); setSelectedSlot(null); }} className="h-10 rounded-xl border border-slate-200 px-3 text-sm tabular-nums"/></div>{availabilityLoading ? <div className="mt-5 grid grid-cols-3 gap-2">{Array.from({ length: 9 }, (_, index) => <div key={index} className="h-10 animate-pulse rounded-xl bg-slate-100"/>)}</div> : !availability ? <p className="mt-5 rounded-xl bg-slate-50 p-4 text-xs text-slate-500">Choose a facility, department, provider, and date to load available appointment times.</p> : !availability.scheduleConfigured ? <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5"><strong className="text-sm text-amber-900">No provider schedule</strong><p className="mt-1 text-xs text-amber-800">This provider does not have a configured schedule for this date.</p></div> : !availability.slots.length ? <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-5"><strong className="text-sm text-slate-800">No available appointment slots</strong><p className="mt-1 text-xs text-slate-500">All scheduled slots are currently booked or the schedule has no complete slots.</p></div> : <div className="mt-5"><div className="mb-3 flex items-center justify-between"><strong className="text-sm text-slate-800">Available times</strong><span className="text-xs text-slate-500">{availability.slots.length} open</span></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{availability.slots.map((slot) => <button key={`${slot.start}-${slot.locationId ?? 'none'}`} onClick={() => setSelectedSlot(slot)} className={`rounded-xl border px-3 py-3 text-sm font-semibold tabular-nums transition ${selectedSlot?.start === slot.start && selectedSlot?.locationId === slot.locationId ? 'border-blue-500 bg-blue-600 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50'}`}>{formatDateTime(slot.start, timeZone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} <span className="ml-1 text-xs font-normal opacity-75">– {formatDateTime(slot.end, timeZone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</span>{slot.locationName && <span className="mt-1 block truncate text-xs font-medium opacity-70">{slot.locationName}</span>}</button>)}</div></div>}</div>}
 
-              {bookingStep === 4 && <div className="space-y-4"><div><label htmlFor="appointment-type" className="mb-1.5 block text-xs font-semibold text-slate-700">Appointment type</label><input id="appointment-type" list="appointment-type-options" value={appointmentType} onChange={(event) => setAppointmentType(event.target.value)} maxLength={255} placeholder="e.g. Consultation" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500"/><datalist id="appointment-type-options">{filters.appointmentTypes.map((type) => <option value={type} key={type}/>)}</datalist><p className="mt-1 text-xs text-slate-400">Optional · existing values are suggested when available.</p></div><div><label htmlFor="appointment-reason" className="mb-1.5 block text-xs font-semibold text-slate-700">Reason for visit</label><textarea id="appointment-reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={2000} rows={4} placeholder="Add a brief reason or note" className="w-full resize-y rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-blue-500"/><p className="mt-1 text-right text-xs text-slate-400">{reason.length}/2000</p></div></div>}
+              {bookingStep === 4 && <div className="space-y-4"><div><label htmlFor="appointment-type" className="mb-1.5 block text-xs font-semibold text-slate-700">Appointment type</label><select id="appointment-type" required value={(APPOINTMENT_TYPES as readonly string[]).includes(appointmentType) ? appointmentType : ''} onChange={(event) => setAppointmentType(event.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500"><option value="">Choose…</option>{APPOINTMENT_TYPES.map((type) => <option value={type} key={type}>{APPOINTMENT_TYPE_LABELS[type]}</option>)}</select><p className="mt-1 text-xs text-slate-500">Required.</p></div>{rescheduleTarget && <div><label htmlFor="reschedule-reason" className="mb-1.5 block text-xs font-semibold text-slate-700">Reason for moving (required)</label><input id="reschedule-reason" value={rescheduleReason} onChange={(event) => setRescheduleReason(event.target.value)} maxLength={1000} placeholder="e.g. Patient asked for a later day" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500"/></div>}<div><label htmlFor="appointment-reason" className="mb-1.5 block text-xs font-semibold text-slate-700">Reason for visit</label><textarea id="appointment-reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={2000} rows={4} placeholder="Add a brief reason or note" className="w-full resize-y rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-blue-500"/><p className="mt-1 text-right text-xs text-slate-400">{reason.length}/2000</p></div></div>}
 
               {bookingStep === 5 && <div><h3 className="text-sm font-bold text-slate-900">Review and confirm</h3><p className="mt-1 text-xs text-slate-500">The server will verify the slot again before saving.</p><div className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4">{[
                 ['Patient', rescheduleTarget?.patientName || (bookingPatient ? patientName(bookingPatient) : 'Patient')],
@@ -886,5 +901,8 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
         <div className="flex items-center justify-between gap-3 border-t border-slate-200 p-4 sm:px-7">{bookingSuccess ? <><button onClick={() => { const savedAppointment = bookingSuccess; resetBooking(); void openAppointment(savedAppointment); }} className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 btn-tone btn-view">View appointment</button><button onClick={resetBooking} className="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700">Done</button></> : <><button disabled={bookingStep <= (rescheduleTarget ? 3 : 1) || bookingLoading} onClick={() => { setBookingError(''); const nextStep = Math.max(rescheduleTarget ? 3 : 1, bookingStep - 1); if (nextStep === 3) { setAvailability(null); setAvailabilityLoading(true); setSelectedSlot(null); } setBookingStep(nextStep); }} className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 disabled:opacity-40 btn-tone btn-secondary">Back</button>{bookingStep < 5 ? <button disabled={!canContinue() || bookingLoading} onClick={() => { setBookingError(''); if (bookingStep === 2) { setAvailability(null); setAvailabilityLoading(true); setSelectedSlot(null); } setBookingStep((value) => Math.min(5, value + 1)); }} className="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40">Continue</button> : <button disabled={bookingLoading || !selectedSlot} onClick={() => void submitBooking()} className="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-wait disabled:opacity-50 btn-tone btn-confirm">{bookingLoading ? 'Saving…' : rescheduleTarget ? 'Confirm reschedule' : 'Confirm appointment'}</button>}</>}</div>
       </aside>
     </div>}
+    {askReason && <ClinicalFormDialog title={askReason.title} description="The reason is saved with the appointment history." fields={[{ name: 'reason', label: askReason.label, type: 'textarea', required: true }]} submitLabel={askReason.submit}
+      onClose={() => { askReason.cancel?.(); setAskReason(null); }}
+      onSubmit={async (values) => { const why = String(values.reason ?? '').trim(); if (why.length < 3) throw new Error('Give a reason (at least 3 characters).'); await askReason.run(why); setAskReason(null); }} />}
   </section>;
 }

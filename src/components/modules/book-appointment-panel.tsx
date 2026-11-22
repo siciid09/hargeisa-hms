@@ -7,6 +7,7 @@
 // already has an appointment that day. Follow-up buttons: in 1 week, 2 weeks, 1 month.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
+import { APPOINTMENT_TYPES, APPOINTMENT_TYPE_LABELS, appointmentTypeLabel } from '@/lib/appointment-types';
 
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
 type Clinic = { id: string; name: string; facilityId: string; facilityName: string; doctors: { id: string; name: string; title: string | null }[] };
@@ -19,7 +20,6 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const addDays = (date: string, n: number) => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const monthStart = (date: string) => `${date.slice(0, 7)}-01`;
 const daysInMonth = (first: string) => { const d = new Date(`${first}T00:00:00Z`); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); };
-const reference = (id: string) => `APT-${id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
 export function BookAppointmentPanel({ patient, token, onClose, onBooked }: { patient: BookingPatient; token: string; onClose: () => void; onBooked?: () => void }) {
   const [timezone, setTimezone] = useState('Africa/Mogadishu');
@@ -37,10 +37,11 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked }: { pa
   const [selectedDate, setSelectedDate] = useState('');
   const [slot, setSlot] = useState<Slot | null>(null);
   const [reason, setReason] = useState('');
+  const [type, setType] = useState('');
   const [existing, setExisting] = useState<Booked[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [booked, setBooked] = useState<{ id: string; slot: Slot; clinic: Clinic; reason: string } | null>(null);
+  const [booked, setBooked] = useState<{ id: string; reference: string; slot: Slot; clinic: Clinic; reason: string; type: string } | null>(null);
   const [jumpTo, setJumpTo] = useState('');
 
   const api = useCallback(async <T,>(path: string, init?: RequestInit): Promise<T> => {
@@ -116,11 +117,11 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked }: { pa
     if (!slot || !clinic) return;
     setBusy(true); setError('');
     try {
-      const created = await api<{ id: string }>('/api/v1/appointments', { method: 'POST', body: JSON.stringify({
+      const created = await api<{ id: string; metadata?: { appointmentReference?: string } }>('/api/v1/appointments', { method: 'POST', body: JSON.stringify({
         facilityId: clinic.facilityId, departmentId: clinic.id, providerStaffId: slot.providerStaffId, patientId: patient.id,
-        reason: reason.trim() || null, locationId: slot.locationId, scheduledDate: localDate(slot.start), scheduledStart: slot.start, scheduledEnd: slot.end,
+        appointmentType: type, reason: reason.trim() || null, locationId: slot.locationId, scheduledDate: localDate(slot.start), scheduledStart: slot.start, scheduledEnd: slot.end,
       }) });
-      setBooked({ id: created.id, slot, clinic, reason: reason.trim() });
+      setBooked({ id: created.id, reference: created.metadata?.appointmentReference ?? 'Booked', slot, clinic, reason: reason.trim(), type });
       setExisting((list) => [{ id: created.id, scheduledStart: slot.start, scheduledEnd: slot.end, status: 'booked', departmentName: clinic.name, providerName: slot.providerName }, ...list]);
       onBooked?.();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The appointment could not be booked.'); }
@@ -145,19 +146,20 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked }: { pa
       {booked ? <div className="flex-1 overflow-y-auto p-5">
         <section className="booking-slip rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-5" aria-label="Appointment slip">
           <p className="flex items-center gap-2 text-lg font-bold text-emerald-900"><Icon name="check" size={20} /> Appointment booked</p>
-          <p className="mt-3 font-mono text-3xl font-bold tracking-wide text-slate-950">{reference(booked.id)}</p>
+          <p className="mt-3 font-mono text-3xl font-bold tracking-wide text-slate-950">{booked.reference}</p>
           <dl className="mt-4 grid gap-2 text-base">
             <div><dt className="text-xs font-semibold uppercase text-slate-500">Patient</dt><dd className="font-semibold">{patient.name} · {patient.mrn}</dd></div>
             <div><dt className="text-xs font-semibold uppercase text-slate-500">When</dt><dd className="font-semibold">{longDate(booked.slot.start)}, {time(booked.slot.start)}–{time(booked.slot.end)}</dd></div>
             <div><dt className="text-xs font-semibold uppercase text-slate-500">Clinic</dt><dd>{booked.clinic.name} · {booked.clinic.facilityName}{booked.slot.locationName ? ` · ${booked.slot.locationName}` : ''}</dd></div>
             <div><dt className="text-xs font-semibold uppercase text-slate-500">Doctor</dt><dd>{booked.slot.providerName}</dd></div>
+            <div><dt className="text-xs font-semibold uppercase text-slate-500">Type</dt><dd>{appointmentTypeLabel(booked.type)}</dd></div>
             {booked.reason && <div><dt className="text-xs font-semibold uppercase text-slate-500">Reason</dt><dd>{booked.reason}</dd></div>}
           </dl>
           <p className="mt-4 text-sm text-slate-700">Please arrive 15 minutes early and bring this slip.</p>
         </section>
         <div className="mt-4 flex flex-wrap gap-2 print:hidden">
           <button type="button" onClick={() => window.print()} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm btn-tone btn-view"><Icon name="list" size={16} />Print slip</button>
-          <button type="button" onClick={() => { setBooked(null); setSlot(null); setReason(''); }} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Book another</button>
+          <button type="button" onClick={() => { setBooked(null); setSlot(null); setReason(''); setType(''); }} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Book another</button>
           <button type="button" onClick={onClose} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Done</button>
         </div>
       </div> : <div className="flex-1 space-y-5 overflow-y-auto p-5">
@@ -223,6 +225,8 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked }: { pa
           {slot && <section aria-label="Chosen time" className="rounded-xl bg-blue-50 p-3 text-sm text-blue-950"><strong>{longDate(slot.start)}, {time(slot.start)}</strong> with {slot.providerName}{slot.locationName ? ` · ${slot.locationName}` : ''}</section>}
           {sameDay.length > 0 && <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><strong>Already booked that day:</strong> {sameDay.map((a) => `${time(a.scheduledStart)}${a.departmentName ? ` (${a.departmentName})` : ''}`).join(', ')}. You can still book if this is intended.</p>}
 
+          <fieldset><legend className="text-sm font-semibold text-slate-700">Appointment type (required)</legend>
+            <div className="mt-1 grid grid-cols-2 gap-2">{APPOINTMENT_TYPES.map((t) => <label key={t} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-semibold ${type === t ? 'border-blue-600 bg-blue-50 text-blue-900' : 'border-slate-300 text-slate-700'}`}><input type="radio" name="appointment-type" value={t} checked={type === t} onChange={() => setType(t)} className="h-4 w-4" />{APPOINTMENT_TYPE_LABELS[t]}</label>)}</div></fieldset>
           <label className="block text-sm font-semibold text-slate-700">Reason<textarea className={`${field} py-2`} rows={2} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Follow-up after lab results" /></label>
         </>}
         {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
@@ -230,7 +234,7 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked }: { pa
 
       {!booked && <footer className="flex items-center justify-end gap-2 border-t border-slate-200 p-4">
         <button type="button" onClick={onClose} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Cancel</button>
-        <button type="button" disabled={!slot || busy} onClick={() => void book()} className="min-h-11 rounded-xl px-6 text-base btn-tone btn-confirm">{busy ? 'Booking…' : 'Book'}</button>
+        <button type="button" disabled={!slot || !type || busy} onClick={() => void book()} className="min-h-11 rounded-xl px-6 text-base btn-tone btn-confirm">{busy ? 'Booking…' : 'Book'}</button>
       </footer>}
     </aside>
   </div>;
