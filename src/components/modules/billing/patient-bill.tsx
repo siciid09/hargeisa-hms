@@ -19,8 +19,10 @@ const STATE: Record<string, [string, string]> = {
   not_billed: ['Not paid', 'bg-amber-100 text-amber-900'], on_draft_invoice: ['Not paid', 'bg-amber-100 text-amber-900'],
   invoiced_unpaid: ['Invoiced, not paid', 'bg-rose-100 text-rose-800'], part_paid: ['Part paid', 'bg-orange-100 text-orange-900'], paid: ['Paid', 'bg-emerald-100 text-emerald-800'],
 };
-export const PAYMENT_METHODS: [string, string][] = [['cash', 'Cash'], ['mobile_money', 'Mobile money'], ['card', 'Card'], ['bank_transfer', 'Bank transfer'], ['other', 'Other']];
-const methodLabel = (m: string) => PAYMENT_METHODS.find(([v]) => v === m)?.[1] ?? m.replace(/_/g, ' ');
+export const PAYMENT_METHODS: [string, string][] = [['cash', 'Cash'], ['zaad', 'Zaad'], ['edahab', 'eDahab'], ['card', 'Card'], ['bank_transfer', 'Bank transfer'], ['other', 'Other']];
+const MOBILE_MONEY = new Set(['zaad', 'edahab']);
+const HISTORIC_METHODS: Record<string, string> = { mobile_money: 'Mobile money' };
+const methodLabel = (m: string) => PAYMENT_METHODS.find(([v]) => v === m)?.[1] ?? HISTORIC_METHODS[m] ?? m.replace(/_/g, ' ');
 const money = (value: string | number, currency: string) => `${currency} ${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const date = (value: string) => (value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '');
 
@@ -108,6 +110,11 @@ function TakePayment({ bill, api, onClose, onDone }: { bill: Bill; api: <T>(path
   const [amount, setAmount] = useState(selected.toFixed(2));
   const [method, setMethod] = useState('cash');
   const [reference, setReference] = useState('');
+  const [paidIn, setPaidIn] = useState<'USD' | 'SLS'>('USD');
+  const [slsh, setSlsh] = useState('');
+  const [rate, setRate] = useState<{ rate: string; rateDate: string } | null | undefined>(undefined);
+  useEffect(() => { const timer = window.setTimeout(() => { api<{ rate: string; rateDate: string } | null>('/api/v1/billing/exchange-rates/today').then(setRate).catch(() => setRate(null)); }, 0); return () => window.clearTimeout(timer); }, [api]);
+  const slshUsd = rate && Number(slsh) > 0 ? Math.round(Number(slsh) / Number(rate.rate) * 100) / 100 : 0;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState<{ paymentId: string; receiptNumber: string; credit: string } | null>(null);
@@ -118,7 +125,8 @@ function TakePayment({ bill, api, onClose, onDone }: { bill: Bill; api: <T>(path
     setBusy(true); setError('');
     try {
       const result = await api<{ payment: { id: string }; receiptNumber: string; credit: string }>(`/api/v1/billing/patients/${encodeURIComponent(bill.patient.id)}/collect`, { method: 'POST', body: JSON.stringify({
-        chargeIds: [...charges], invoiceIds: [...invoices], amount, paymentMethod: method, providerReference: reference.trim() || null }) });
+        chargeIds: [...charges], invoiceIds: [...invoices], amount: paidIn === 'SLS' ? slshUsd.toFixed(2) : amount, paymentMethod: method, providerReference: reference.trim() || null,
+        tenderCurrency: paidIn, tenderAmount: paidIn === 'SLS' ? slsh.replace(/[ ,]/g, '') : null }) });
       setDone({ paymentId: result.payment.id, receiptNumber: result.receiptNumber, credit: result.credit });
       onDone();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The payment could not be saved.'); }
@@ -139,13 +147,18 @@ function TakePayment({ bill, api, onClose, onDone }: { bill: Bill; api: <T>(path
             {unbilled.map((i) => <label key={i.chargeId} className={`flex items-center gap-3 p-3 text-sm ${i.needsPrice ? 'opacity-60' : ''}`}><input type="checkbox" disabled={i.needsPrice} checked={charges.has(i.chargeId)} onChange={() => toggle(charges, i.chargeId, setCharges)} className="h-5 w-5" /><span className="flex-1">{i.description}<span className="block text-xs text-slate-500">{i.group}{i.needsPrice ? ' · needs a price from Billing first' : ''}</span></span><span className="font-semibold tabular-nums">{money(i.amount, cur)}</span></label>)}
           </div></fieldset>
         <p className="flex justify-between rounded-xl bg-slate-50 p-3 text-base font-bold"><span>Selected</span><span className="tabular-nums">{money(selected, cur)}</span></p>
-        <label className="block text-sm font-semibold text-slate-700">Amount received ({cur})<input className={field} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        <fieldset><legend className="text-sm font-semibold text-slate-700">Paid in</legend><div className="mt-1 flex gap-2">{(['USD', 'SLS'] as const).map((c) => <button key={c} type="button" aria-pressed={paidIn === c} onClick={() => setPaidIn(c)} className={`min-h-10 flex-1 rounded-lg text-sm btn-tone ${paidIn === c ? 'btn-view' : 'btn-secondary'}`}>{c === 'SLS' ? 'SLSH' : 'USD'}</button>)}</div></fieldset>
+        {paidIn === 'USD' ? <label className="block text-sm font-semibold text-slate-700">Amount received ({cur})<input className={field} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+          : rate ? <div className="space-y-1"><label className="block text-sm font-semibold text-slate-700">Amount received (SLSH)<input className={field} inputMode="numeric" value={slsh} placeholder={Math.round(selected * Number(rate.rate)).toLocaleString('en-US')} onChange={(e) => setSlsh(e.target.value)} /></label>
+            <p className="text-sm text-slate-600">Today&rsquo;s rate: 1 USD = {Number(rate.rate).toLocaleString('en-US')} SLSH{slshUsd > 0 ? ` · Recorded as ${money(slshUsd, cur)}` : ''}</p></div>
+          : <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{rate === undefined ? 'Loading today’s rate…' : 'Today’s USD to SLSH rate is not set yet. Ask the finance manager to set it on the Patient Bill page.'}</p>}
         <label className="block text-sm font-semibold text-slate-700">Method<select className={field} value={method} onChange={(e) => setMethod(e.target.value)}>{PAYMENT_METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-        {method !== 'cash' && <label className="block text-sm font-semibold text-slate-700">Transaction ID / reference<input className={field} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={120} /></label>}
+        {method !== 'cash' && <label className="block text-sm font-semibold text-slate-700">{MOBILE_MONEY.has(method) ? `${methodLabel(method)} transaction ID (required)` : 'Reference (optional)'}<input className={field} value={reference} required={MOBILE_MONEY.has(method)} onChange={(e) => setReference(e.target.value)} maxLength={120} placeholder={MOBILE_MONEY.has(method) ? 'From the SMS confirmation' : ''} /></label>}
+        {MOBILE_MONEY.has(method) && <p className="text-xs text-slate-600">Check the SMS confirmation before saving. A transaction ID can only be used once.</p>}
         {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
       </div>}
       {!done && <footer className="flex justify-end gap-2 border-t border-slate-200 p-4"><button type="button" onClick={onClose} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Cancel</button>
-        <button type="button" disabled={busy || selected <= 0 || !(Number(amount) > 0)} onClick={() => void submit()} className="min-h-11 rounded-xl px-6 text-base btn-tone btn-confirm">{busy ? 'Saving…' : `Save payment`}</button></footer>}
+        <button type="button" disabled={busy || selected <= 0 || (paidIn === 'USD' ? !(Number(amount) > 0) : !(slshUsd > 0)) || (MOBILE_MONEY.has(method) && reference.trim().length < 4)} onClick={() => void submit()} className="min-h-11 rounded-xl px-6 text-base btn-tone btn-confirm">{busy ? 'Saving…' : `Save payment`}</button></footer>}
     </aside>
   </div>;
 }

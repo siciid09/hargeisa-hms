@@ -1,3 +1,4 @@
+import { setTodayRate, todayRate } from './exchange-rates';
 import { collectPayment, getPatientBill } from './patient-bill';
 import { listBillableSources } from './billing-sources';
 import type { NextRequest } from 'next/server';
@@ -56,6 +57,10 @@ export async function handleBillingRequest(req: NextRequest, context?: RouteCont
       permission = perm.overview; execute = (auth) => billing.billingOverview(auth);
     } else if (resource === 'reports' && method === 'GET') {
       permission = perm.reportsRead; execute = (auth) => billing.billingReports(auth);
+    } else if (resource === 'exchange-rates' && first === 'today' && !second && method === 'GET') {
+      permission = perm.overview; execute = (auth) => todayRate(auth.organizationId);
+    } else if (resource === 'exchange-rates' && !first && method === 'POST') {
+      permission = 'billing.exchange_rates.manage'; execute = async (auth) => setTodayRate(auth, await body(req));
     } else if (resource === 'patients' && first && second === 'bill' && !third && method === 'GET') {
       permission = perm.overview; execute = (auth) => getPatientBill(auth, first);
     } else if (resource === 'patients' && first && second === 'collect' && !third && method === 'POST') {

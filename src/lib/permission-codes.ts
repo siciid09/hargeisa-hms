@@ -861,6 +861,12 @@ SURGERY_CASES: {
     DISCOUNTS_CREATE: 'billing.discounts.create',
     DISCOUNTS_APPROVE: 'billing.discounts.approve',
     REPORTS_READ: 'billing.reports.read',
+    // Billing phase 1 (migration 20261127_billing_phase1).
+    CLEARANCE_SERVE_UNPAID: 'billing.clearance.serve_unpaid',
+    CLEARANCE_DISCHARGE: 'billing.clearance.discharge',
+    EXCHANGE_RATES_MANAGE: 'billing.exchange_rates.manage',
+    SETTINGS_MANAGE: 'billing.settings.manage',
+    CASHUP_READ: 'billing.cashup.read',
   },
 
   PAYERS: {

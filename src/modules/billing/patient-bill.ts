@@ -104,8 +104,10 @@ export async function collectPayment(auth: AuthContext, patientInput: string, in
   const chargeIds = Array.isArray(input.chargeIds) ? input.chargeIds.map((v) => uuid(v, 'charge')) : [];
   const invoiceIds = Array.isArray(input.invoiceIds) ? input.invoiceIds.map((v) => uuid(v, 'invoice')) : [];
   if (!chargeIds.length && !invoiceIds.length) throw new ValidationError('Choose what the patient is paying for.');
-  const amountCents = toCents(input.amount);
-  if (!(amountCents > 0)) throw new ValidationError('Enter the amount received.');
+  // In SLSH the amount handed over is tenderAmount; createPayment converts it at today's rate.
+  const slsh = input.tenderCurrency === 'SLS';
+  if (!(Number(slsh ? input.tenderAmount : input.amount) > 0)) throw new ValidationError('Enter the amount received.');
+  let amountCents = slsh ? 0 : toCents(input.amount);
 
   // 1. Bill the chosen unbilled charges on one invoice and issue it.
   const toPay: string[] = [];
@@ -127,7 +129,8 @@ export async function collectPayment(auth: AuthContext, patientInput: string, in
   // 2. Record the payment (amount in the account currency; SLSH tender is noted in metadata later).
   const currency = (await query<{ currency: string }>('SELECT currency FROM hms.patient_accounts WHERE organization_id = $1 AND patient_id = $2', [auth.organizationId, patientId])).rows[0]?.currency ?? 'USD';
   const payment = await billing.createPayment(auth, { patientId, amount: fromCents(amountCents), currency, paymentMethod: input.paymentMethod, providerReference: input.providerReference ?? null,
-    invoiceId: toPay[0] }, `${key}:payment`) as Row;
+    tenderCurrency: input.tenderCurrency ?? null, tenderAmount: input.tenderAmount ?? null, invoiceId: toPay[0] }, `${key}:payment`) as Row;
+  amountCents = toCents(payment.amount); // SLSH tender: the recorded USD amount
 
   // 3. Allocate to the invoices in order until the money runs out; the rest stays as credit.
   let left = amountCents - toCents((await query<{ a: string }>('SELECT coalesce(sum(amount), 0)::text AS a FROM hms.payment_allocations WHERE organization_id = $1 AND payment_id = $2', [auth.organizationId, payment.id])).rows[0]?.a);
