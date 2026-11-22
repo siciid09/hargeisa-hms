@@ -474,7 +474,15 @@ export async function paymentReceipt(auth:AuthContext,paymentInput:string) {
       WHERE p.organization_id=$1 AND p.id=$2
     `,[auth.organizationId,paymentId]);
     if(!payment.rows[0])throw new NotFoundError('Payment receipt was not found.');
-    const receipt={...payment.rows[0],receipt_number:paymentReceiptNumber(payment.rows[0].payment_number)};
+    // Reprints are marked COPY (BILLING-PROPOSAL.md 2.6): count earlier prints of this receipt.
+    const prints=await client.query(`SELECT count(*)::int AS n FROM hms.audit_logs WHERE organization_id=$1 AND action='billing.payment.receipt.generated' AND entity_id::text=$2`,[auth.organizationId,paymentId]);
+    const extra=await client.query(`SELECT o.name AS hospital_name,
+        (SELECT coalesce(sum(i.balance_amount),0)::text FROM hms.invoices i WHERE i.organization_id=$1 AND i.patient_id=$2 AND i.status IN ('issued','partially_paid')) AS invoices_balance,
+        (SELECT coalesce(sum(ec.total_amount),0)::text FROM hms.encounter_charges ec WHERE ec.organization_id=$1 AND ec.patient_id=$2 AND ec.status IN ('unbilled','reserved')) AS unbilled_balance
+      FROM hms.organizations o WHERE o.id=$1`,[auth.organizationId,payment.rows[0].patient_id]);
+    const items=await client.query(`SELECT ii.description,ii.quantity::text,ii.line_total::text,i.invoice_number FROM hms.payment_allocations a JOIN hms.invoices i ON i.id=a.invoice_id AND i.organization_id=a.organization_id JOIN hms.invoice_items ii ON ii.invoice_id=i.id AND ii.organization_id=i.organization_id WHERE a.organization_id=$1 AND a.payment_id=$2 ORDER BY i.invoice_number,ii.description`,[auth.organizationId,paymentId]);
+    const receipt={...payment.rows[0],receipt_number:paymentReceiptNumber(payment.rows[0].payment_number),hospital_name:extra.rows[0]?.hospital_name??'',
+      balance_left:(Number(extra.rows[0]?.invoices_balance??0)+Number(extra.rows[0]?.unbilled_balance??0)).toFixed(2),print_number:Number(prints.rows[0]?.n??0)+1,is_copy:Number(prints.rows[0]?.n??0)>0,items:items.rows};
     await audit(client,auth,{action:'billing.payment.receipt.generated',entityType:'payment_receipt',entityId:paymentId,patientId:receipt.patient_id,newValues:{receiptNumber:receipt.receipt_number,paymentNumber:receipt.payment_number}});
     const allocations=await client.query(`SELECT a.amount::text,i.invoice_number,i.currency FROM hms.payment_allocations a JOIN hms.invoices i ON i.id=a.invoice_id AND i.organization_id=a.organization_id WHERE a.organization_id=$1 AND a.payment_id=$2 ORDER BY a.allocated_at`,[auth.organizationId,paymentId]);
     const refunds=await client.query(`SELECT id,amount::text,reason,status,requested_at,approved_at,processed_at FROM hms.refunds WHERE organization_id=$1 AND payment_id=$2 ORDER BY requested_at`,[auth.organizationId,paymentId]);

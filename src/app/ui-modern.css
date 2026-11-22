@@ -116,3 +116,14 @@
   body:has(.booking-slip) .booking-slip, body:has(.booking-slip) .booking-slip * { visibility: visible !important; }
   body:has(.booking-slip) .booking-slip { position: fixed; inset: 0 auto auto 0; width: 100%; border: 2px solid #000; background: #fff; }
 }
+
+/* ---- Billing print (BILLING-PROPOSAL.md 2.5 / 2.6): print only the receipt or the statement. */
+@media print {
+  body:has(.payment-receipt) * , body:has(.bill-statement) * { visibility: hidden !important; }
+  body:has(.payment-receipt) .payment-receipt, body:has(.payment-receipt) .payment-receipt *,
+  body:has(.bill-statement) .bill-statement, body:has(.bill-statement) .bill-statement * { visibility: visible !important; }
+  body:has(.payment-receipt) .payment-receipt, body:has(.bill-statement) .bill-statement { position: absolute; inset: 0 auto auto 0; }
+  body:has(.payment-receipt) .payment-receipt.receipt-a4 { border: 0; }
+}
+@page receipt-thermal { size: 80mm auto; margin: 2mm; }
+.receipt-thermal { page: receipt-thermal; }

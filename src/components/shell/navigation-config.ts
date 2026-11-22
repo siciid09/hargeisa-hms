@@ -72,6 +72,8 @@ export const hospitalNavigation: HospitalNavigationSection[] = [
   {
     label: 'FINANCE',
     items: [
+      // Cashier: find a patient, see what they owe, take payment, print the receipt.
+      { label: 'Patient Bill', href: '/billing/patients', icon: 'building', requiredPermissions: ['billing.read', 'patients.read'] },
       {
         label: 'Billing', href: '/billing', icon: 'building', requiredAnyPermissions: [
           'billing.read', 'billing.accounts.read', 'billing.accounts.create', 'billing.services.read',

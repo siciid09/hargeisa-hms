@@ -1,3 +1,4 @@
+import { collectPayment, getPatientBill } from './patient-bill';
 import { listBillableSources } from './billing-sources';
 import type { NextRequest } from 'next/server';
 import { errorResponse, successResponse } from '@/lib/response';
@@ -55,6 +56,10 @@ export async function handleBillingRequest(req: NextRequest, context?: RouteCont
       permission = perm.overview; execute = (auth) => billing.billingOverview(auth);
     } else if (resource === 'reports' && method === 'GET') {
       permission = perm.reportsRead; execute = (auth) => billing.billingReports(auth);
+    } else if (resource === 'patients' && first && second === 'bill' && !third && method === 'GET') {
+      permission = perm.overview; execute = (auth) => getPatientBill(auth, first);
+    } else if (resource === 'patients' && first && second === 'collect' && !third && method === 'POST') {
+      permission = perm.paymentsCreate; execute = async (auth) => collectPayment(auth, first, await body(req), req.headers.get('Idempotency-Key'));
     } else if (resource === 'accounts' && !first && method === 'GET') {
       permission = perm.accountsRead; execute = (auth) => billing.listPatients(auth, req.nextUrl.searchParams);
     } else if (resource === 'accounts' && !first && method === 'POST') {

@@ -243,6 +243,7 @@ export function PatientProfile({ patientId }: { patientId: string }) {
         <div className="flex flex-wrap gap-2 lg:max-w-[22rem] lg:justify-end">
           {canOpenClinicalRecord && <Link href={`/clinical/${encodeURIComponent(patient.id)}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white px-4 text-sm font-bold text-blue-800 shadow hover:bg-blue-50">Open clinical record</Link>}
           {canUpdate && <Link href={`/patients?patientId=${encodeURIComponent(patient.id)}&edit=1&returnToProfile=1`} className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-white/50 bg-white/10 px-4 text-sm font-bold text-white hover:bg-white/20">Edit patient</Link>}
+          {permissions.has('billing.read') && <Link href={`/billing/patients/${encodeURIComponent(patient.id)}`} className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-white/50 bg-white/10 px-4 text-sm font-bold text-white hover:bg-white/20">Bill</Link>}
           {permissions.has('appointments.create') && <button type="button" onClick={() => setBooking(true)} className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-white/50 bg-white/10 px-4 text-sm font-bold text-white hover:bg-white/20">Book appointment</button>}
         </div>
       </div>
