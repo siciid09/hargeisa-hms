@@ -15,6 +15,7 @@ import {
   PoolClient,
 } from 'pg';
 import { ConflictError } from '@/lib/errors';
+import { wordsMatchSql } from '@/lib/search-sql';
 import {
   query,
   transaction,
@@ -754,6 +755,12 @@ export async function searchOrganizationUserAccess(
         OR s.last_name ILIKE $${paramIndex}
         OR s.display_name ILIKE $${paramIndex}
         OR u.metadata->>'displayName' ILIKE $${paramIndex}
+        -- Every word somewhere in the name, username or email (backlog 2026-11-22 item 8).
+        OR ${wordsMatchSql(`concat_ws(' ', s.first_name, s.middle_name, s.last_name, s.display_name, u.metadata->>'displayName', u.username, u.email)`, `$${paramIndex}`)}
+        -- Phone in any form: 063 412 3456, +252 63 412 3456, or the last digits.
+        OR (length(regexp_replace($${paramIndex}::text, '\\D', '', 'g')) >= 3 AND btrim($${paramIndex}::text, '% ') ~ '^[0-9+()./ -]+$'
+          AND regexp_replace(regexp_replace(regexp_replace(coalesce(u.phone, ''), '\\D', '', 'g'), '^(00252|252)', ''), '^0+', '')
+            LIKE '%' || regexp_replace(regexp_replace(regexp_replace($${paramIndex}::text, '\\D', '', 'g'), '^(00252|252)', ''), '^0+', '') || '%')
       )
     `;
     values.push(`%${searchTerm}%`);
