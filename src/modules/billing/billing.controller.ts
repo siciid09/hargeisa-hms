@@ -1,3 +1,4 @@
+import { getDepositSetting, setDepositSetting } from './billing-settings';
 import { allowUnpaid, prescriptionPayStatus } from './pay-first';
 import { setTodayRate, todayRate } from './exchange-rates';
 import { collectPayment, getPatientBill } from './patient-bill';
@@ -58,6 +59,10 @@ export async function handleBillingRequest(req: NextRequest, context?: RouteCont
       permission = perm.overview; execute = (auth) => billing.billingOverview(auth);
     } else if (resource === 'reports' && method === 'GET') {
       permission = perm.reportsRead; execute = (auth) => billing.billingReports(auth);
+    } else if (resource === 'settings' && first === 'deposit' && !second && method === 'GET') {
+      permission = perm.overview; execute = (auth) => getDepositSetting(auth.organizationId);
+    } else if (resource === 'settings' && first === 'deposit' && !second && method === 'PUT') {
+      permission = 'billing.settings.manage'; execute = async (auth) => setDepositSetting(auth, await body(req));
     } else if (resource === 'clearances' && !first && method === 'POST') {
       // Who may allow is decided inside (doctor in charge, department head, admin).
       permission = 'patients.read'; execute = async (auth) => allowUnpaid(auth, await body(req));

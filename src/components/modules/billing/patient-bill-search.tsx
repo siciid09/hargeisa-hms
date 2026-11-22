@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { Icon } from '@/components/ui/icon';
 import { DailyRateCard } from './daily-rate-card';
+import { DepositSettingsCard } from './deposit-settings-card';
 
 type Patient = { id: string; medical_record_number: string; first_name: string; middle_name: string | null; last_name: string | null };
 
@@ -30,7 +31,7 @@ export function PatientBillSearch() {
 
   return <main className="mx-auto w-full max-w-4xl space-y-5 p-4 sm:p-6 lg:p-8">
     <header><p className="text-xs font-bold uppercase tracking-[.14em] text-blue-700">Cashier</p><h1 className="text-3xl font-bold text-slate-950">Patient bill</h1><p className="text-slate-600">Find the patient to see what they owe and take payment.</p></header>
-    <DailyRateCard />
+    <div className="grid gap-3 md:grid-cols-2"><DailyRateCard /><DepositSettingsCard /></div>
     <label className="relative block"><span className="sr-only">Find a patient</span>
       <span aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"><Icon name="search" size={20} /></span>
       <input type="search" autoFocus value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Patient name, phone or MRN" className="min-h-14 w-full rounded-xl border border-slate-300 bg-white pl-12 pr-4 text-lg shadow-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100" /></label>

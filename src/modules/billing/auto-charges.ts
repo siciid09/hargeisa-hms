@@ -8,6 +8,7 @@
 //   procedure           procedure recorded                 the procedure
 //   service_request     surgery booked                     the operation
 //   medication_request  prescription active               the medicine × quantity prescribed
+//   bed_day             each night of a stay               bed-day rate for the ward type
 // Prices come from the active USD price list. A service without a price gets a "needs price"
 // charge at 0 (decision 5): it is never free by accident, because it cannot be paid or invoiced
 // until Billing sets the price. The catalog service is created automatically when missing, so
@@ -19,7 +20,7 @@ import type { PoolClient } from 'pg';
 import { transaction } from '@/lib/database';
 
 type Candidate = {
-  source_type: string; source_id: string; encounter_id: string | null; admission_id: string | null;
+  patient_id: string; source_type: string; source_id: string; encounter_id: string | null; admission_id: string | null;
   code: string; name: string; category: string; department_id: string | null; quantity: string; description: string;
 };
 
@@ -30,8 +31,8 @@ const slug = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]+/g, '-').
 const ADMISSION = (encounter: string) => `(SELECT ad.id FROM hms.admissions ad WHERE ad.encounter_id = ${encounter} AND ad.status IN ('admitted', 'discharged') ORDER BY ad.admitted_at DESC LIMIT 1)`;
 
 // $1 org, $2 patient (or null for all), $3 since.
-const CANDIDATES = `
-  SELECT 'appointment' AS source_type, a.id AS source_id, e.id AS encounter_id, ${ADMISSION('e.id')} AS admission_id,
+export const CANDIDATES = `
+  SELECT a.patient_id, 'appointment' AS source_type, a.id AS source_id, e.id AS encounter_id, ${ADMISSION('e.id')} AS admission_id,
     'CONS-' || coalesce(d.code, 'GENERAL') AS code, 'Consultation · ' || coalesce(d.name, 'General') AS name, 'consultation' AS category, a.department_id,
     '1' AS quantity, 'Consultation · ' || coalesce(d.name, 'General') AS description
   FROM hms.appointments a JOIN hms.facilities f ON f.id = a.facility_id AND f.organization_id = $1
@@ -39,42 +40,55 @@ const CANDIDATES = `
   LEFT JOIN LATERAL (SELECT en.id FROM hms.encounters en WHERE en.appointment_id = a.id ORDER BY en.started_at DESC LIMIT 1) e ON true
   WHERE a.checked_in_at IS NOT NULL AND a.checked_in_at >= $3 AND a.cancelled_at IS NULL AND lower(a.status) <> 'cancelled' AND ($2::uuid IS NULL OR a.patient_id = $2)
 UNION ALL
-  SELECT 'queue_entry', qe.id, qe.encounter_id, ${ADMISSION('qe.encounter_id')},
+  SELECT qe.patient_id, 'queue_entry', qe.id, qe.encounter_id, ${ADMISSION('qe.encounter_id')},
     'CONS-' || coalesce(d.code, 'GENERAL'), 'Consultation · ' || coalesce(d.name, 'General'), 'consultation', q.department_id, '1', 'Consultation · ' || coalesce(d.name, 'General')
   FROM hms.queue_entries qe JOIN hms.queues q ON q.id = qe.queue_id JOIN hms.facilities f ON f.id = q.facility_id AND f.organization_id = $1
   LEFT JOIN hms.departments d ON d.id = q.department_id
   WHERE q.service_point IN ('opd', 'emergency') AND qe.appointment_id IS NULL AND qe.joined_at >= $3
     AND coalesce(qe.metadata->>'fromEntryId', '') = '' AND qe.status NOT IN ('cancelled') AND ($2::uuid IS NULL OR qe.patient_id = $2)
 UNION ALL
-  SELECT 'lab_order_item', li.id, lo.encounter_id, ${ADMISSION('lo.encounter_id')},
+  SELECT lo.patient_id, 'lab_order_item', li.id, lo.encounter_id, ${ADMISSION('lo.encounter_id')},
     'LAB-' || coalesce(nullif(t.code, ''), nullif(li.test_code_snapshot, ''), 'TEST'), 'Lab · ' || coalesce(t.name, li.test_name_snapshot, 'test'), 'laboratory', NULL::uuid, '1',
     'Lab · ' || coalesce(t.name, li.test_name_snapshot, 'test')
   FROM hms.lab_order_items li JOIN hms.lab_orders lo ON lo.id = li.lab_order_id JOIN hms.patients p ON p.id = lo.patient_id AND p.organization_id = $1
   LEFT JOIN hms.lab_test_catalog t ON t.id = li.test_id
   WHERE li.created_at >= $3 AND li.status NOT IN ('cancelled', 'rejected') AND lo.status NOT IN ('cancelled') AND ($2::uuid IS NULL OR lo.patient_id = $2)
 UNION ALL
-  SELECT 'imaging_order', io.id, io.encounter_id, ${ADMISSION('io.encounter_id')},
+  SELECT io.patient_id, 'imaging_order', io.id, io.encounter_id, ${ADMISSION('io.encounter_id')},
     'IMG-' || coalesce(nullif(sr.service_code, ''), upper(coalesce(io.modality, 'STUDY'))), 'Imaging · ' || coalesce(sr.service_name, upper(coalesce(io.modality, 'study')) || coalesce(' ' || io.body_site, '')), 'imaging', NULL::uuid, '1',
     'Imaging · ' || coalesce(sr.service_name, upper(coalesce(io.modality, 'study')) || coalesce(' ' || io.body_site, ''))
   FROM hms.imaging_orders io LEFT JOIN hms.service_requests sr ON sr.id = io.service_request_id
   LEFT JOIN hms.encounters e ON e.id = io.encounter_id
   WHERE io.organization_id = $1 AND coalesce(sr.requested_at, e.started_at) >= $3 AND io.status NOT IN ('cancelled', 'revoked') AND ($2::uuid IS NULL OR io.patient_id = $2)
 UNION ALL
-  SELECT 'procedure', pr.id, pr.encounter_id, ${ADMISSION('pr.encounter_id')},
+  SELECT pr.patient_id, 'procedure', pr.id, pr.encounter_id, ${ADMISSION('pr.encounter_id')},
     'PROC-' || coalesce(nullif(pr.code, ''), '#' || pr.name), 'Procedure · ' || pr.name, 'procedure', NULL::uuid, '1', 'Procedure · ' || pr.name
   FROM hms.procedures pr JOIN hms.patients p ON p.id = pr.patient_id AND p.organization_id = $1 JOIN hms.encounters e ON e.id = pr.encounter_id
   WHERE e.started_at >= $3 AND pr.status NOT IN ('cancelled', 'entered-in-error', 'not-done') AND pr.service_request_id IS NULL AND ($2::uuid IS NULL OR pr.patient_id = $2)
 UNION ALL
-  SELECT 'service_request', sr.id, sr.encounter_id, ${ADMISSION('sr.encounter_id')},
+  SELECT sr.patient_id, 'service_request', sr.id, sr.encounter_id, ${ADMISSION('sr.encounter_id')},
     'SURG-' || coalesce(nullif(sr.service_code, ''), '#' || sr.service_name), 'Surgery · ' || sr.service_name, 'surgery', sr.performer_department_id, '1', 'Surgery · ' || sr.service_name
   FROM hms.service_requests sr JOIN hms.facilities f ON f.id = sr.facility_id AND f.organization_id = $1
   WHERE sr.category = 'surgery' AND sr.requested_at >= $3 AND sr.status NOT IN ('cancelled', 'revoked', 'entered-in-error') AND ($2::uuid IS NULL OR sr.patient_id = $2)
 UNION ALL
-  SELECT 'medication_request', mr.id, mr.encounter_id, ${ADMISSION('mr.encounter_id')},
+  SELECT mr.patient_id, 'medication_request', mr.id, mr.encounter_id, ${ADMISSION('mr.encounter_id')},
     'MED-' || coalesce(nullif(m.code, ''), mr.medication_id::text), 'Medicine · ' || coalesce(m.generic_name, m.brand_name, 'medicine') || coalesce(' ' || m.strength, ''), 'pharmacy', NULL::uuid,
     greatest(coalesce(mr.quantity_prescribed, 1), 1)::text, 'Medicine · ' || coalesce(m.generic_name, m.brand_name, 'medicine') || coalesce(' ' || m.strength, '')
   FROM hms.medication_requests mr JOIN hms.patients p ON p.id = mr.patient_id AND p.organization_id = $1 LEFT JOIN hms.medications m ON m.id = mr.medication_id
-  WHERE mr.authored_at >= $3 AND mr.intent = 'order' AND mr.status IN ('active', 'completed') AND ($2::uuid IS NULL OR mr.patient_id = $2)`;
+  WHERE mr.authored_at >= $3 AND mr.intent = 'order' AND mr.status IN ('active', 'completed') AND ($2::uuid IS NULL OR mr.patient_id = $2)
+UNION ALL
+  -- Bed days: one per night of the stay (the first day is charged at admission), at the rate of the
+  -- ward type the patient was in that night. The source id is fixed per admission + date.
+  SELECT a.patient_id, 'bed_day', md5(a.id::text || ':' || d.day::text)::uuid, a.encounter_id, a.id,
+    'BED-' || upper(coalesce(nullif(w.ward_type, ''), 'GENERAL')), 'Bed day · ' || initcap(coalesce(nullif(w.ward_type, ''), 'general')) || ' ward', 'bed', w.department_id, '1',
+    'Bed day ' || to_char(d.day, 'DD Mon YYYY') || coalesce(' · ' || w.name, '')
+  FROM hms.admissions a JOIN hms.patients p ON p.id = a.patient_id AND p.organization_id = $1
+  CROSS JOIN LATERAL (SELECT g::date AS day FROM generate_series((a.admitted_at AT TIME ZONE 'Africa/Mogadishu')::date,
+    greatest((a.admitted_at AT TIME ZONE 'Africa/Mogadishu')::date, coalesce((a.discharged_at AT TIME ZONE 'Africa/Mogadishu')::date, (now() AT TIME ZONE 'Africa/Mogadishu')::date + 1) - 1),
+    interval '1 day') AS g) d
+  LEFT JOIN LATERAL (SELECT wd.ward_type, wd.name, wd.department_id FROM hms.bed_assignments ba JOIN hms.beds b ON b.id = ba.bed_id JOIN hms.wards wd ON wd.id = b.ward_id
+    WHERE ba.admission_id = a.id AND ba.starts_at <= ((d.day + 1)::timestamp AT TIME ZONE 'Africa/Mogadishu') ORDER BY ba.starts_at DESC LIMIT 1) w ON true
+  WHERE a.status IN ('admitted', 'discharged') AND a.admitted_at >= $3 AND ($2::uuid IS NULL OR a.patient_id = $2)`;
 
 // Sources that are now cancelled, for reversing still-unbilled automatic charges.
 const CANCELLED = `
@@ -124,12 +138,7 @@ export async function ensureAutoCharges(organizationId: string, patientId: strin
         ORDER BY pl.effective_from DESC LIMIT 1`, [organizationId, serviceId]);
       const unit = price.rows[0]?.price ?? '0';
       const needsPrice = !price.rows[0];
-      const patient = (await client.query<{ patient_id: string }>(`SELECT patient_id FROM (
-          SELECT a.patient_id FROM hms.appointments a WHERE a.id = $1 UNION ALL SELECT q.patient_id FROM hms.queue_entries q WHERE q.id = $1
-          UNION ALL SELECT lo.patient_id FROM hms.lab_order_items li JOIN hms.lab_orders lo ON lo.id = li.lab_order_id WHERE li.id = $1
-          UNION ALL SELECT io.patient_id FROM hms.imaging_orders io WHERE io.id = $1 UNION ALL SELECT pr.patient_id FROM hms.procedures pr WHERE pr.id = $1
-          UNION ALL SELECT sr.patient_id FROM hms.service_requests sr WHERE sr.id = $1 UNION ALL SELECT mr.patient_id FROM hms.medication_requests mr WHERE mr.id = $1) x LIMIT 1`, [c.source_id])).rows[0];
-      if (!patient) continue;
+      const patient = { patient_id: c.patient_id };
       const inserted = await client.query(`INSERT INTO hms.encounter_charges (organization_id, patient_id, encounter_id, admission_id, charge_id, source_type, source_id, description, quantity, unit_price,
           discount_amount, tax_amount, total_amount, currency, status, created_by, charged_by_user_id, charged_by_staff_id, idempotency_key, needs_price)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::numeric, $10::numeric, 0, 0, round($9::numeric * $10::numeric, 2), 'USD', 'unbilled', $11, $11, $12, $13, $14)

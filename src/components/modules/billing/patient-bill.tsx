@@ -13,7 +13,8 @@ type Item = { chargeId: string; description: string; amount: string; state: stri
 type Group = { key: string; kind: 'stay' | 'visit' | 'other'; label: string; date: string; items: Item[]; owed: string };
 type Invoice = { id: string; invoice_number: string; invoice_date: string; status: string; total_amount: string; paid_amount: string; balance_amount: string };
 type Payment = { id: string; receiptNumber: string; method: string; reference: string | null; currency: string; amount: string; status: string; paidAt: string; receivedBy: string };
-type Bill = { patient: { id: string; name: string; mrn: string; phone: string | null }; account: Row | null; currency: string; totals: { charged: string; paid: string; owed: string; credit: string }; groups: Group[]; openInvoices: Invoice[]; payments: Payment[] };
+type Stay = { id: string; admissionNumber: string; admittedAt: string; wardType: string | null; wardName: string | null; depositExpected: string | null };
+type Bill = { patient: { id: string; name: string; mrn: string; phone: string | null }; account: Row | null; currency: string; stay: Stay | null; totals: { charged: string; paid: string; owed: string; credit: string }; groups: Group[]; openInvoices: Invoice[]; payments: Payment[] };
 
 const STATE: Record<string, [string, string]> = {
   not_billed: ['Not paid', 'bg-amber-100 text-amber-900'], on_draft_invoice: ['Not paid', 'bg-amber-100 text-amber-900'],
@@ -35,6 +36,7 @@ export function PatientBill({ patientId }: { patientId: string }) {
   const [error, setError] = useState('');
   const [tick, setTick] = useState(0);
   const [paying, setPaying] = useState(false);
+  const [depositing, setDepositing] = useState(false);
 
   const api = useCallback(async <T,>(path: string, init?: RequestInit): Promise<T> => {
     const headers = new Headers(init?.headers);
@@ -73,6 +75,11 @@ export function PatientBill({ patientId }: { patientId: string }) {
     </header>
     <section aria-label="Totals" className="grid grid-cols-2 gap-3 lg:grid-cols-4">{tiles.map(([label, value, tone]) => <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</p><p className={`mt-1 text-2xl font-bold tabular-nums ${tone}`}>{money(value, cur)}</p></div>)}</section>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+    {bill.stay && <section aria-label="Stay" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4">
+      <div><p className="font-bold text-sky-950">Admitted · {bill.stay.admissionNumber}{bill.stay.wardName ? ` · ${bill.stay.wardName}` : ''}</p>
+        <p className="text-sm text-sky-900">Billed at discharge. Deposit expected: {money(bill.stay.depositExpected ?? '0', cur)} · Credit on account: {money(bill.totals.credit, cur)}</p></div>
+      {canCollect && Number(bill.stay.depositExpected ?? 0) > Number(bill.totals.credit) && <button type="button" onClick={() => setDepositing(true)} className="min-h-10 rounded-lg px-4 text-sm btn-tone btn-confirm print:hidden">Take deposit</button>}
+    </section>}
 
     <section aria-label="Charges" className="space-y-3">
       <h2 className="text-lg font-bold text-slate-900">Charges by visit and stay</h2>
@@ -97,6 +104,7 @@ export function PatientBill({ patientId }: { patientId: string }) {
         : <p className="mt-2 text-slate-500">No payments yet.</p>}
     </section>
 
+    {depositing && bill.stay && <TakeDeposit bill={bill} api={api} onClose={() => setDepositing(false)} onDone={() => setTick((t) => t + 1)} />}
     {paying && <TakePayment bill={bill} api={api} onClose={() => setPaying(false)} onDone={() => { setTick((t) => t + 1); }} />}
   </main>;
 }
@@ -159,6 +167,40 @@ function TakePayment({ bill, api, onClose, onDone }: { bill: Bill; api: <T>(path
       </div>}
       {!done && <footer className="flex justify-end gap-2 border-t border-slate-200 p-4"><button type="button" onClick={onClose} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Cancel</button>
         <button type="button" disabled={busy || selected <= 0 || (paidIn === 'USD' ? !(Number(amount) > 0) : !(slshUsd > 0)) || (MOBILE_MONEY.has(method) && reference.trim().length < 4)} onClick={() => void submit()} className="min-h-11 rounded-xl px-6 text-base btn-tone btn-confirm">{busy ? 'Saving…' : `Save payment`}</button></footer>}
+    </aside>
+  </div>;
+}
+
+function TakeDeposit({ bill, api, onClose, onDone }: { bill: Bill; api: <T>(path: string, init?: RequestInit) => Promise<T>; onClose: () => void; onDone: () => void }) {
+  const due = Math.max(0, Number(bill.stay?.depositExpected ?? 0) - Number(bill.totals.credit));
+  const [amount, setAmount] = useState(due.toFixed(2));
+  const [method, setMethod] = useState('cash');
+  const [reference, setReference] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState<{ paymentId: string; receiptNumber: string } | null>(null);
+  async function submit() {
+    setBusy(true); setError('');
+    try {
+      const result = await api<{ payment: { id: string }; receiptNumber: string }>(`/api/v1/billing/patients/${encodeURIComponent(bill.patient.id)}/collect`, { method: 'POST', body: JSON.stringify({ deposit: true, amount, paymentMethod: method, providerReference: reference.trim() || null }) });
+      setDone({ paymentId: result.payment.id, receiptNumber: result.receiptNumber }); onDone();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The deposit could not be saved.'); }
+    finally { setBusy(false); }
+  }
+  const field = 'mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base';
+  return <div className="fixed inset-0 z-[120] flex justify-end bg-slate-950/40 print:hidden" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <aside role="dialog" aria-modal="true" aria-label="Take deposit" className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+      <header className="border-b border-slate-200 p-5"><p className="text-xs font-bold uppercase tracking-[.14em] text-blue-700">Admission deposit</p><h2 className="text-xl font-bold">{bill.patient.name}</h2><p className="text-sm text-slate-600">Kept as credit on the account and used against the stay invoice.</p></header>
+      {done ? <div className="flex-1 space-y-4 p-5"><p className="rounded-xl bg-emerald-50 p-4 text-lg font-bold text-emerald-900">Deposit saved · {done.receiptNumber}</p>
+        <div className="flex gap-2"><Link href={`/billing/receipts/${encodeURIComponent(done.paymentId)}`} className="inline-flex min-h-11 items-center rounded-xl px-4 text-sm btn-tone btn-view">Print receipt</Link><button type="button" onClick={onClose} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Done</button></div></div>
+      : <div className="flex-1 space-y-4 p-5">
+        <label className="block text-sm font-semibold text-slate-700">Amount (USD)<input className={field} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        <label className="block text-sm font-semibold text-slate-700">Method<select className={field} value={method} onChange={(e) => setMethod(e.target.value)}>{PAYMENT_METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        {method !== 'cash' && <label className="block text-sm font-semibold text-slate-700">{MOBILE_MONEY.has(method) ? `${methodLabel(method)} transaction ID (required)` : 'Reference (optional)'}<input className={field} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={120} /></label>}
+        {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+      </div>}
+      {!done && <footer className="flex justify-end gap-2 border-t border-slate-200 p-4"><button type="button" onClick={onClose} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Cancel</button>
+        <button type="button" disabled={busy || !(Number(amount) > 0) || (MOBILE_MONEY.has(method) && reference.trim().length < 4)} onClick={() => void submit()} className="min-h-11 rounded-xl px-6 text-base btn-tone btn-confirm">{busy ? 'Saving…' : 'Save deposit'}</button></footer>}
     </aside>
   </div>;
 }

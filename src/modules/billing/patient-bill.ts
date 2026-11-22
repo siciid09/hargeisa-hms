@@ -13,6 +13,7 @@ import type { AuthContext } from '@/lib/auth';
 import * as billing from './billing.service';
 import { paymentReceiptNumber } from './billing-money.mjs';
 import { ensureAutoCharges } from './auto-charges';
+import { depositFor, getDepositSetting } from './billing-settings';
 
 /** Who is acting, for automatic charges created while they look at or take a bill. */
 export async function billingActor(auth: AuthContext) {
@@ -96,8 +97,14 @@ export async function getPatientBill(auth: AuthContext, patientInput: string) {
     return { id: p.id, receiptNumber: paymentReceiptNumber(String(p.payment_number)), paymentNumber: p.payment_number, method: p.payment_method, reference: p.provider_reference,
       currency: p.currency, amount: p.amount, status: p.status, paidAt: p.paid_at, receivedBy: p.received_by, tendered: (p.metadata as Row | null)?.tendered ?? null };
   });
+  // Admitted patient: the stay and the deposit expected (owner decision 4).
+  const stay = (await query<Row>(`SELECT a.id, a.admission_number, a.admitted_at, w.ward_type, w.name AS ward_name FROM hms.admissions a
+      LEFT JOIN LATERAL (SELECT wd.ward_type, wd.name FROM hms.bed_assignments ba JOIN hms.beds b ON b.id = ba.bed_id JOIN hms.wards wd ON wd.id = b.ward_id WHERE ba.admission_id = a.id ORDER BY ba.starts_at DESC LIMIT 1) w ON true
+      WHERE a.patient_id = $1 AND a.status = 'admitted' ORDER BY a.admitted_at DESC LIMIT 1`, [patientId])).rows[0] ?? null;
+  const depositExpected = stay ? depositFor(await getDepositSetting(org), stay.ward_type as string | null) : null;
   return {
     patient, account: account.rows[0] ?? null, currency,
+    stay: stay ? { id: stay.id, admissionNumber: stay.admission_number, admittedAt: stay.admitted_at, wardType: stay.ward_type, wardName: stay.ward_name, depositExpected } : null,
     totals: { charged: fromCents(charged), paid: fromCents(paid), owed: fromCents(owedCharges + owedInvoices), credit: fromCents(credit) },
     groups: [...groups.values()].map((g) => ({ ...g, owed: fromCents(g.owed) })),
     openInvoices, draftInvoices: invoices.rows.filter((i) => i.status === 'draft'),
@@ -112,7 +119,8 @@ export async function collectPayment(auth: AuthContext, patientInput: string, in
   if (!key) throw new ValidationError('A valid Idempotency-Key is required.');
   const chargeIds = Array.isArray(input.chargeIds) ? input.chargeIds.map((v) => uuid(v, 'charge')) : [];
   const invoiceIds = Array.isArray(input.invoiceIds) ? input.invoiceIds.map((v) => uuid(v, 'invoice')) : [];
-  if (!chargeIds.length && !invoiceIds.length) throw new ValidationError('Choose what the patient is paying for.');
+  const deposit = input.deposit === true; // admission deposit: kept as credit on the account
+  if (!deposit && !chargeIds.length && !invoiceIds.length) throw new ValidationError('Choose what the patient is paying for.');
   // In SLSH the amount handed over is tenderAmount; createPayment converts it at today's rate.
   const slsh = input.tenderCurrency === 'SLS';
   if (!(Number(slsh ? input.tenderAmount : input.amount) > 0)) throw new ValidationError('Enter the amount received.');
@@ -138,7 +146,7 @@ export async function collectPayment(auth: AuthContext, patientInput: string, in
   // 2. Record the payment (amount in the account currency; SLSH tender is noted in metadata later).
   const currency = (await query<{ currency: string }>('SELECT currency FROM hms.patient_accounts WHERE organization_id = $1 AND patient_id = $2', [auth.organizationId, patientId])).rows[0]?.currency ?? 'USD';
   const payment = await billing.createPayment(auth, { patientId, amount: fromCents(amountCents), currency, paymentMethod: input.paymentMethod, providerReference: input.providerReference ?? null,
-    tenderCurrency: input.tenderCurrency ?? null, tenderAmount: input.tenderAmount ?? null, invoiceId: toPay[0] }, `${key}:payment`) as Row;
+    tenderCurrency: input.tenderCurrency ?? null, tenderAmount: input.tenderAmount ?? null, invoiceId: toPay[0] ?? null }, `${key}:payment`) as Row;
   amountCents = toCents(payment.amount); // SLSH tender: the recorded USD amount
 
   // 3. Allocate to the invoices in order until the money runs out; the rest stays as credit.
