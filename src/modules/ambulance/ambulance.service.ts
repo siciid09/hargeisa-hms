@@ -508,7 +508,7 @@ export async function listRequests(auth: AuthContext, params: URLSearchParams): 
   const filter = `f.organization_id=$1::uuid AND r.facility_id=$2::uuid AND ($3::text IS NULL OR r.status=$3)`;
   const select = `
     SELECT r.id,r.facility_id AS "facilityId",r.request_number AS "requestNumber",r.requested_at AS "requestedAt",
-      r.requested_by AS "requestedBy",r.request_source AS "requestSource",r.transport_type AS "transportType",
+      r.requested_by AS "requestedBy",r.request_source AS "requestSource",r.caller_name AS "callerName",r.caller_phone AS "callerPhone",r.pickup_latitude::float8 AS "pickupLatitude",r.pickup_longitude::float8 AS "pickupLongitude",r.transport_type AS "transportType",
       r.priority,r.reason,r.clinical_information AS "clinicalInformation",r.pickup_location AS "pickupLocation",
       r.pickup_facility_id AS "pickupFacilityId",r.destination_location AS "destinationLocation",
       r.destination_facility_id AS "destinationFacilityId",r.requested_pickup_time AS "requestedPickupTime",
@@ -537,7 +537,7 @@ export async function getRequest(organizationId: string, requestId: string) {
   if (!isUuid(requestId)) throw new ValidationError('Request ID must be a valid UUID.');
   const result = await query<DbRow>(`
     SELECT r.id,r.facility_id AS "facilityId",r.request_number AS "requestNumber",r.requested_at AS "requestedAt",
-      r.requested_by AS "requestedBy",r.request_source AS "requestSource",r.transport_type AS "transportType",r.priority,
+      r.requested_by AS "requestedBy",r.request_source AS "requestSource",r.caller_name AS "callerName",r.caller_phone AS "callerPhone",r.pickup_latitude::float8 AS "pickupLatitude",r.pickup_longitude::float8 AS "pickupLongitude",r.transport_type AS "transportType",r.priority,
       r.reason,r.clinical_information AS "clinicalInformation",r.pickup_location AS "pickupLocation",r.pickup_facility_id AS "pickupFacilityId",
       r.destination_location AS "destinationLocation",r.destination_facility_id AS "destinationFacilityId",r.requested_pickup_time AS "requestedPickupTime",
       r.special_requirements AS "specialRequirements",r.oxygen_required AS "oxygenRequired",r.ventilator_required AS "ventilatorRequired",
@@ -583,9 +583,26 @@ async function nextNumber(client: PoolClient, organizationId: string, facilityId
   return `${row.prefix ?? prefix}${String(row.value).padStart(row.padding, '0')}`;
 }
 
+/** Caller name/phone and optional GPS pickup point (migration 20261123_ambulance_caller_details). */
+function callerDetails(body: Record<string, unknown>) {
+  const callerName = nullableText(body.callerName, 'callerName', 160);
+  const callerPhone = nullableText(body.callerPhone, 'callerPhone', 30);
+  if (callerPhone && !/^\+?[0-9() .-]{7,30}$/.test(callerPhone)) throw new ValidationError('callerPhone must be a valid phone number.');
+  const coordinate = (value: unknown, name: string, limit: number) => {
+    if (value === undefined || value === null || value === '') return null;
+    const n = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(n) || Math.abs(n) > limit) throw new ValidationError(`${name} must be a number from -${limit} to ${limit}.`);
+    return Math.round(n * 1e6) / 1e6;
+  };
+  const pickupLatitude = coordinate(body.pickupLatitude, 'pickupLatitude', 90);
+  const pickupLongitude = coordinate(body.pickupLongitude, 'pickupLongitude', 180);
+  if ((pickupLatitude === null) !== (pickupLongitude === null)) throw new ValidationError('Send both pickupLatitude and pickupLongitude, or neither.');
+  return { callerName, callerPhone, pickupLatitude, pickupLongitude };
+}
+
 export async function createRequest(scope: Scope, key: string, raw: unknown) {
   const body = object(raw);
-  const supported = new Set(['facilityId','patientId','encounterId','admissionId','patientTransferId','requestSource','transportType','priority','reason','clinicalInformation','pickupLocation','pickupFacilityId','destinationLocation','destinationFacilityId','requestedPickupTime','specialRequirements','oxygenRequired','ventilatorRequired','medicalEscortRequired']);
+  const supported = new Set(['facilityId','patientId','encounterId','admissionId','patientTransferId','requestSource','transportType','priority','reason','clinicalInformation','pickupLocation','pickupFacilityId','destinationLocation','destinationFacilityId','requestedPickupTime','specialRequirements','oxygenRequired','ventilatorRequired','medicalEscortRequired','callerName','callerPhone','pickupLatitude','pickupLongitude']);
   if (Object.keys(body).some((field) => !supported.has(field))) throw new ValidationError('The transport request contains unsupported fields.');
   const facilityId = uuid(body.facilityId, 'facilityId')!;
   let patientId = uuid(body.patientId, 'patientId', true);
@@ -607,6 +624,7 @@ export async function createRequest(scope: Scope, key: string, raw: unknown) {
     oxygenRequired: bool(body.oxygenRequired, 'oxygenRequired', false),
     ventilatorRequired: bool(body.ventilatorRequired, 'ventilatorRequired', false),
     medicalEscortRequired: bool(body.medicalEscortRequired, 'medicalEscortRequired', false),
+    ...callerDetails(body),
   };
   if (common.requestedPickupTime && Number.isNaN(common.requestedPickupTime.valueOf())) throw new ValidationError('requestedPickupTime must be a valid date and time.');
   return mutate(scope, facilityId, key, 'ambulance_request.create', body, 'ambulance_request', async (client, actor) => {
@@ -627,12 +645,14 @@ export async function createRequest(scope: Scope, key: string, raw: unknown) {
       INSERT INTO hms.ambulance_requests(
         facility_id,patient_id,encounter_id,admission_id,request_number,requested_by,request_source,transport_type,priority,reason,
         clinical_information,pickup_location,pickup_facility_id,destination_location,destination_facility_id,requested_pickup_time,
-        special_requirements,oxygen_required,ventilator_required,medical_escort_required,patient_transfer_id,status
-      ) VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,$6::uuid,$7,$8,$9,$10,$11,$12,$13::uuid,$14,$15::uuid,$16,$17,$18,$19,$20,$21::uuid,'requested')
+        special_requirements,oxygen_required,ventilator_required,medical_escort_required,patient_transfer_id,status,
+        caller_name,caller_phone,pickup_latitude,pickup_longitude
+      ) VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,$6::uuid,$7,$8,$9,$10,$11,$12,$13::uuid,$14,$15::uuid,$16,$17,$18,$19,$20,$21::uuid,'requested',$22,$23,$24,$25)
       RETURNING id,status
     `, [facilityId,patientId,encounterId,admissionId,requestNumber,actor.appUserId,common.requestSource,common.transportType,common.priority,reason,
       common.clinicalInformation,common.pickupLocation,common.pickupFacilityId,common.destinationLocation,common.destinationFacilityId,common.requestedPickupTime,
-      common.specialRequirements,common.oxygenRequired,common.ventilatorRequired,common.medicalEscortRequired,patientTransferId]);
+      common.specialRequirements,common.oxygenRequired,common.ventilatorRequired,common.medicalEscortRequired,patientTransferId,
+      common.callerName,common.callerPhone,common.pickupLatitude,common.pickupLongitude]);
     return { id: result.rows[0].id, resourceType: 'ambulance_request', status: result.rows[0].status };
   });
 }
@@ -980,7 +1000,9 @@ export async function listCrew(auth: AuthContext, ambulanceId: string) {
     SELECT c.id,c.version,c.ambulance_id AS "ambulanceId",c.staff_id AS "staffId",c.role,c.assigned_from AS "assignedFrom",
       c.assigned_until AS "assignedUntil",c.is_lead AS "isLead",c.notes,
       coalesce(nullif(btrim(s.display_name),''),nullif(btrim(concat_ws(' ',s.first_name,s.last_name)),'')) AS "staffName",
-      s.employee_number AS "employeeNumber"
+      s.employee_number AS "employeeNumber",s.phone AS "phone",s.professional_title AS "title",
+      s.license_number AS "licenseNumber",s.license_expiry_date AS "licenseExpiryDate",
+      (c.assigned_until IS NULL OR c.assigned_until > now()) AS "onDuty"
     FROM hms.ambulance_crew_assignments c JOIN hms.staff s ON s.id=c.staff_id
     JOIN hms.ambulances a ON a.id=c.ambulance_id JOIN hms.facilities f ON f.id=a.facility_id
     WHERE a.id=$1::uuid AND f.organization_id=$2::uuid ORDER BY c.assigned_until NULLS FIRST,c.is_lead DESC,c.assigned_from DESC
@@ -1098,3 +1120,157 @@ export async function listDispatches(auth: AuthContext, params: URLSearchParams)
 export function validateFacilityId(value: unknown) { return uuid(value,'facilityId')!; }
 export function validateResourceId(value: unknown, name: string) { return uuid(value,name)!; }
 export function validateText(value: unknown, name: string, max: number) { return text(value,name,max)!; }
+
+// ---- Fuel / trip log and equipment (backlog 2026-11-21 item 8) ------------------------------
+export async function listUsage(auth: AuthContext, ambulanceId: string, params: URLSearchParams) {
+  if (!isUuid(ambulanceId)) throw new ValidationError('Ambulance ID must be a valid UUID.');
+  const { limit, offset, page } = parseLimitOffset(params);
+  const result = await query<DbRow>(`
+    SELECT l.id,l.recorded_at AS "recordedAt",l.odometer_km::float8 AS "odometerKm",l.fuel_added::float8 AS "fuelAdded",l.fuel_unit AS "fuelUnit",
+      l.reason,l.notes,coalesce(nullif(btrim(s.display_name),''),nullif(btrim(concat_ws(' ',s.first_name,s.last_name)),'')) AS "recordedByName",
+      count(*) OVER()::int AS "totalCount"
+    FROM hms.ambulance_usage_logs l JOIN hms.ambulances a ON a.id=l.ambulance_id JOIN hms.facilities f ON f.id=a.facility_id
+    LEFT JOIN hms.staff s ON s.user_id=l.recorded_by AND s.organization_id=f.organization_id
+    WHERE a.id=$1::uuid AND f.organization_id=$2::uuid ORDER BY l.recorded_at DESC,l.id DESC LIMIT $3 OFFSET $4
+  `, [ambulanceId, auth.organizationId, limit, offset]);
+  const total = Number(result.rows[0]?.totalCount ?? 0);
+  return { data: result.rows.map(({ totalCount: _total, ...row }) => row), meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+}
+
+export async function recordUsage(scope: Scope, ambulanceId: string, facilityId: string, key: string, raw: unknown) {
+  const body = object(raw);
+  if (Object.keys(body).some((field) => !['odometerKm','fuelAdded','fuelUnit','reason','notes'].includes(field))) throw new ValidationError('The fuel / trip log entry contains unsupported fields.');
+  const number = (value: unknown, name: string, max: number) => {
+    if (value === undefined || value === null || value === '') return null;
+    const n = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(n) || n < 0 || n > max) throw new ValidationError(`${name} must be a number from 0 to ${max}.`);
+    return n;
+  };
+  const odometerKm = number(body.odometerKm, 'odometerKm', 5_000_000);
+  const fuelAdded = number(body.fuelAdded, 'fuelAdded', 1000);
+  if (odometerKm === null && fuelAdded === null) throw new ValidationError('Enter the odometer reading, the fuel added, or both.');
+  const fuelUnit = fuelAdded === null ? null : (nullableText(body.fuelUnit, 'fuelUnit', 10) ?? 'litres');
+  if (fuelUnit && !['litres', 'gallons'].includes(fuelUnit)) throw new ValidationError('fuelUnit must be litres or gallons.');
+  const reason = nullableText(body.reason, 'reason', 200);
+  const notes = nullableText(body.notes, 'notes', 2000);
+  return mutate(scope, facilityId, key, 'ambulance_usage.create', { ambulanceId, body }, 'ambulance_usage_log', async (client, actor) => {
+    const ambulance = await client.query(`SELECT 1 FROM hms.ambulances a JOIN hms.facilities f ON f.id=a.facility_id WHERE a.id=$1::uuid AND a.facility_id=$2::uuid AND f.organization_id=$3::uuid`, [ambulanceId, facilityId, scope.organizationId]);
+    if (!ambulance.rowCount) throw new NotFoundError('Ambulance was not found in this organization.');
+    if (odometerKm !== null) {
+      const last = await client.query<{ odometer_km: string }>(`SELECT odometer_km FROM hms.ambulance_usage_logs WHERE ambulance_id=$1::uuid AND odometer_km IS NOT NULL ORDER BY recorded_at DESC LIMIT 1`, [ambulanceId]);
+      if (last.rows[0] && odometerKm < Number(last.rows[0].odometer_km)) throw new ValidationError(`The odometer cannot go down: the last reading was ${Number(last.rows[0].odometer_km)} km.`);
+    }
+    const result = await client.query<{ id: string }>(`INSERT INTO hms.ambulance_usage_logs(ambulance_id,odometer_km,fuel_added,fuel_unit,recorded_by,reason,notes) VALUES($1::uuid,$2,$3,$4,$5::uuid,$6,$7) RETURNING id`,
+      [ambulanceId, odometerKm, fuelAdded, fuelUnit, actor.appUserId, reason, notes]);
+    return { id: result.rows[0].id, resourceType: 'ambulance_usage_log', status: 'recorded' };
+  });
+}
+
+export async function listEquipment(auth: AuthContext, ambulanceId: string) {
+  if (!isUuid(ambulanceId)) throw new ValidationError('Ambulance ID must be a valid UUID.');
+  const result = await query<DbRow>(`
+    SELECT e.id,e.equipment_name AS "name",e.equipment_code AS "code",e.quantity,e.condition_status AS "condition",
+      e.last_checked_at AS "lastCheckedAt",e.next_check_at AS "nextCheckAt",e.notes,e.asset_id AS "assetId"
+    FROM hms.ambulance_equipment e JOIN hms.ambulances a ON a.id=e.ambulance_id JOIN hms.facilities f ON f.id=a.facility_id
+    WHERE a.id=$1::uuid AND f.organization_id=$2::uuid ORDER BY e.equipment_name,e.id
+  `, [ambulanceId, auth.organizationId]);
+  return result.rows;
+}
+
+const EQUIPMENT_CONDITIONS = ['working', 'needs_service', 'broken', 'missing', 'removed'];
+export async function saveEquipment(scope: Scope, ambulanceId: string, facilityId: string, key: string, raw: unknown) {
+  const body = object(raw);
+  if (Object.keys(body).some((field) => !['equipmentId','name','code','quantity','condition','nextCheckAt','notes','checkedNow'].includes(field))) throw new ValidationError('The equipment entry contains unsupported fields.');
+  const equipmentId = uuid(body.equipmentId, 'equipmentId', true);
+  const name = equipmentId ? nullableText(body.name, 'name', 160) : text(body.name, 'name', 160);
+  const code = nullableText(body.code, 'code', 60);
+  const quantity = body.quantity === undefined || body.quantity === null || body.quantity === '' ? null : Number(body.quantity);
+  if (quantity !== null && (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000)) throw new ValidationError('quantity must be a whole number from 1 to 1000.');
+  const condition = nullableText(body.condition, 'condition', 30);
+  if (condition && !EQUIPMENT_CONDITIONS.includes(condition)) throw new ValidationError(`condition must be one of: ${EQUIPMENT_CONDITIONS.join(', ')}.`);
+  const nextCheckAt = body.nextCheckAt ? new Date(String(body.nextCheckAt)) : null;
+  if (nextCheckAt && Number.isNaN(nextCheckAt.valueOf())) throw new ValidationError('nextCheckAt must be a valid date.');
+  const notes = nullableText(body.notes, 'notes', 2000);
+  const checkedNow = body.checkedNow === undefined ? false : bool(body.checkedNow, 'checkedNow');
+  return mutate(scope, facilityId, key, equipmentId ? 'ambulance_equipment.update' : 'ambulance_equipment.create', { ambulanceId, body }, 'ambulance_equipment', async (client, actor) => {
+    const ambulance = await client.query(`SELECT 1 FROM hms.ambulances a JOIN hms.facilities f ON f.id=a.facility_id WHERE a.id=$1::uuid AND a.facility_id=$2::uuid AND f.organization_id=$3::uuid`, [ambulanceId, facilityId, scope.organizationId]);
+    if (!ambulance.rowCount) throw new NotFoundError('Ambulance was not found in this organization.');
+    if (!equipmentId) {
+      const inserted = await client.query<{ id: string }>(`INSERT INTO hms.ambulance_equipment(ambulance_id,equipment_name,equipment_code,quantity,condition_status,last_checked_at,next_check_at,checked_by,notes)
+        VALUES($1::uuid,$2,$3,coalesce($4,1),coalesce($5,'working'),now(),$6,$7::uuid,$8) RETURNING id`, [ambulanceId, name, code, quantity, condition, nextCheckAt, actor.staffId, notes]);
+      return { id: inserted.rows[0].id, resourceType: 'ambulance_equipment', status: condition ?? 'working' };
+    }
+    const updated = await client.query<{ id: string; condition_status: string }>(`UPDATE hms.ambulance_equipment SET
+        equipment_name=coalesce($3,equipment_name),equipment_code=coalesce($4,equipment_code),quantity=coalesce($5,quantity),
+        condition_status=coalesce($6,condition_status),next_check_at=coalesce($7,next_check_at),notes=coalesce($8,notes),
+        last_checked_at=CASE WHEN $9::boolean THEN now() ELSE last_checked_at END,checked_by=CASE WHEN $9::boolean THEN $10::uuid ELSE checked_by END
+      WHERE id=$1::uuid AND ambulance_id=$2::uuid RETURNING id,condition_status`, [equipmentId, ambulanceId, name, code, quantity, condition, nextCheckAt, notes, checkedNow, actor.staffId]);
+    if (!updated.rows[0]) throw new NotFoundError('Equipment was not found on this ambulance.');
+    return { id: updated.rows[0].id, resourceType: 'ambulance_equipment', status: updated.rows[0].condition_status };
+  });
+}
+
+// ---- Patient app (backlog 2026-11-21 item 8): request an ambulance and follow it -------------
+export type PatientAppIdentity = { appUserId: string; patientId: string; organizationId: string };
+
+/** The facility that runs ambulances: the one with the most active vehicles, else the first active facility. */
+async function ambulanceFacility(client: PoolClient, organizationId: string) {
+  const result = await client.query<{ id: string }>(`
+    SELECT f.id FROM hms.facilities f LEFT JOIN hms.ambulances a ON a.facility_id=f.id AND a.is_active
+    WHERE f.organization_id=$1::uuid AND f.active GROUP BY f.id ORDER BY count(a.id) DESC, f.id LIMIT 1`, [organizationId]);
+  if (!result.rows[0]) throw new NotFoundError('No hospital facility is available to receive the request.');
+  return result.rows[0].id;
+}
+
+export async function createPatientAppRequest(identity: PatientAppIdentity, key: string, raw: unknown) {
+  const body = object(raw);
+  if (Object.keys(body).some((field) => !['reason','pickupLocation','pickupLatitude','pickupLongitude','callerPhone','priority','notes'].includes(field))) throw new ValidationError('The ambulance request contains unsupported fields.');
+  const reason = text(body.reason, 'reason', 1000)!;
+  const pickupLocation = nullableText(body.pickupLocation, 'pickupLocation', 500);
+  const details = callerDetails({ callerPhone: body.callerPhone, pickupLatitude: body.pickupLatitude, pickupLongitude: body.pickupLongitude });
+  if (!pickupLocation && details.pickupLatitude === null) throw new ValidationError('Give a pickup address or share the phone location.');
+  const priority = nullableText(body.priority, 'priority', 30) ?? 'emergency';
+  if (!['emergency', 'urgent', 'routine'].includes(priority)) throw new ValidationError('priority must be emergency, urgent or routine.');
+  const notes = nullableText(body.notes, 'notes', 2000);
+  return transaction(async (client) => {
+    const facilityId = await ambulanceFacility(client, identity.organizationId);
+    const scope = { organizationId: identity.organizationId, authUserId: '' };
+    const action = await beginAction(client, scope, { appUserId: identity.appUserId, staffId: '' }, facilityId, 'ambulance_request.patient_app', key, body);
+    if (action.replay) return action.replay;
+    const patient = await client.query<{ name: string | null; phone: string | null }>(`
+      SELECT NULLIF(concat_ws(' ',p.first_name,p.middle_name,p.last_name),'') AS name,
+        (SELECT pc.contact_value FROM hms.patient_contacts pc WHERE pc.patient_id=p.id AND pc.active AND pc.contact_type='phone' ORDER BY pc.is_primary DESC LIMIT 1) AS phone
+      FROM hms.patients p WHERE p.id=$1::uuid AND p.organization_id=$2::uuid`, [identity.patientId, identity.organizationId]);
+    if (!patient.rows[0]) throw new NotFoundError('The patient record linked to this account could not be found.');
+    const requestNumber = await nextNumber(client, identity.organizationId, facilityId, 'AMBULANCE-REQUEST', 'AMB-');
+    const inserted = await client.query<{ id: string; status: string }>(`
+      INSERT INTO hms.ambulance_requests(facility_id,patient_id,request_number,requested_by,request_source,transport_type,priority,reason,
+        pickup_location,special_requirements,status,caller_name,caller_phone,pickup_latitude,pickup_longitude)
+      VALUES($1::uuid,$2::uuid,$3,$4::uuid,'patient_app','emergency',$5,$6,$7,$8,'requested',$9,$10,$11,$12) RETURNING id,status`,
+    [facilityId, identity.patientId, requestNumber, identity.appUserId, priority, reason, pickupLocation, notes,
+      patient.rows[0].name, details.callerPhone ?? patient.rows[0].phone, details.pickupLatitude, details.pickupLongitude]);
+    const result: MutationResult = { id: inserted.rows[0].id, resourceType: 'ambulance_request', status: inserted.rows[0].status };
+    // The patient has no staff record, so the audit row is written directly with their app user.
+    await client.query(`INSERT INTO hms.audit_logs(organization_id,user_id,patient_id,action,entity_type,entity_id,new_values)
+      VALUES($1::uuid,$2::uuid,$3::uuid,'ambulance_request.patient_app','ambulance_request',$4::uuid,$5::jsonb)`,
+    [identity.organizationId, identity.appUserId, identity.patientId, result.id, JSON.stringify({ requestNumber, priority, source: 'patient_app' })]);
+    await completeAction(client, action.id, result);
+    return { ...result, requestNumber };
+  });
+}
+
+/** The patient's own requests with dispatch and trip times, newest first. */
+export async function listPatientAppRequests(identity: PatientAppIdentity) {
+  const result = await query<DbRow>(`
+    SELECT r.id,r.request_number AS "requestNumber",r.status,r.priority,r.reason,r.pickup_location AS "pickupLocation",
+      r.requested_at AS "requestedAt",d.dispatched_at AS "dispatchedAt",a.registration_number AS "vehiclePlate",
+      t.pickup_arrival_at AS "arrivedAtPickupAt",t.arrived_destination_at AS "arrivedAtHospitalAt",t.completed_at AS "completedAt"
+    FROM hms.ambulance_requests r JOIN hms.facilities f ON f.id=r.facility_id
+    LEFT JOIN LATERAL (SELECT * FROM hms.ambulance_dispatches d WHERE d.ambulance_request_id=r.id ORDER BY d.dispatched_at DESC LIMIT 1) d ON true
+    LEFT JOIN hms.ambulances a ON a.id=d.ambulance_id
+    LEFT JOIN LATERAL (SELECT * FROM hms.ambulance_transports t WHERE t.ambulance_dispatch_id=d.id ORDER BY t.created_at DESC LIMIT 1) t ON true
+    WHERE r.patient_id=$1::uuid AND f.organization_id=$2::uuid
+    ORDER BY r.requested_at DESC LIMIT 20
+  `, [identity.patientId, identity.organizationId]);
+  return result.rows;
+}

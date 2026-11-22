@@ -17,6 +17,7 @@ export type TransportRequest = {
   patientTransferId: string | null; patientTransferStatus: string | null;
   patientName: string | null; medicalRecordNumber: string | null; dispatchId: string | null; ambulanceCode: string | null;
   tripId: string | null; tripStatus: string | null;
+  callerName: string | null; callerPhone: string | null; pickupLatitude: number | null; pickupLongitude: number | null;
 };
 export type Dispatch = {
   id: string; requestId: string; ambulanceId: string; dispatchNumber: string; status: string; version: number; requestNumber: string;
@@ -31,7 +32,10 @@ export type Trip = {
   startedAt: string | null; pickupArrivalAt: string | null; patientLoadedAt: string | null; departedPickupAt: string | null;
   arrivedDestinationAt: string | null; completedAt: string | null;
 };
-export type CrewMember = { id: string; version: number; ambulanceId: string; staffId: string; staffName: string | null; employeeNumber: string | null; role: string; isLead: boolean; assignedUntil: string | null };
+export type CrewMember = { id: string; version: number; ambulanceId: string; staffId: string; staffName: string | null; employeeNumber: string | null; role: string; isLead: boolean; assignedUntil: string | null;
+  phone: string | null; title: string | null; licenseNumber: string | null; licenseExpiryDate: string | null; onDuty: boolean };
+export type UsageEntry = { id: string; recordedAt: string; odometerKm: number | null; fuelAdded: number | null; fuelUnit: string | null; reason: string | null; notes: string | null; recordedByName: string | null };
+export type EquipmentItem = { id: string; name: string; code: string | null; quantity: number; condition: string | null; lastCheckedAt: string | null; nextCheckAt: string | null; notes: string | null };
 export type Handover = { id: string; tripId: string; patientId: string | null; handoverDatetime: string; handedOverBy: string | null; receivedBy: string | null; receivingDepartmentId: string | null; receivingFacilityId: string | null; clinicalSummary: string | null; condition: string | null; vitalSummary: string | null; medicationsGiven: string | null; interventions: string | null; devicesTransferred: string | null; pendingActions: string | null; documentsTransferred: string | null; acknowledgement: boolean; version: number; notes: string | null; createdAt: string };
 export type StaffOption = { id: string; employeeNumber: string | null; professionalTitle: string | null; displayName: string | null };
 export type PatientOption = { id: string; medicalRecordNumber: string | null; displayName: string | null };
@@ -138,6 +142,7 @@ function normalizeAmbulance(row: Row): Ambulance {
 
 function normalizeRequest(row: Row): TransportRequest {
   return {
+    callerName: string(row.callerName), callerPhone: string(row.callerPhone), pickupLatitude: number(row.pickupLatitude), pickupLongitude: number(row.pickupLongitude),
     id: requiredText(row.id,'id'), facilityId: requiredText(row.facilityId,'facilityId'), requestNumber: requiredText(row.requestNumber,'requestNumber'),
     requestedAt: requiredText(row.requestedAt,'requestedAt'), requestSource: string(row.requestSource), transportType: string(row.transportType),
     priority: string(row.priority), reason: requiredText(row.reason,'reason'), clinicalInformation: string(row.clinicalInformation),
@@ -201,7 +206,7 @@ export async function getTrips(token: string, organizationId: string, facilityId
 
 export async function getCrew(token: string, organizationId: string, ambulanceId: string, signal?: AbortSignal): Promise<CrewMember[]> {
   const result = await request<unknown>(token, organizationId, `/api/v1/ambulances/${encodeURIComponent(ambulanceId)}/crew`, { method: 'GET', signal });
-  return normalizeList(result.data, (row) => ({ id: requiredText(row.id,'id'), version: number(row.version) ?? 0, ambulanceId: requiredText(row.ambulanceId,'ambulanceId'), staffId: requiredText(row.staffId,'staffId'), staffName: string(row.staffName), employeeNumber: string(row.employeeNumber), role: requiredText(row.role,'role'), isLead: requiredBoolean(row.isLead,'isLead'), assignedUntil: string(row.assignedUntil) }));
+  return normalizeList(result.data, (row) => ({ id: requiredText(row.id,'id'), version: number(row.version) ?? 0, ambulanceId: requiredText(row.ambulanceId,'ambulanceId'), staffId: requiredText(row.staffId,'staffId'), staffName: string(row.staffName), employeeNumber: string(row.employeeNumber), phone: string(row.phone), title: string(row.title), licenseNumber: string(row.licenseNumber), licenseExpiryDate: string(row.licenseExpiryDate), onDuty: row.onDuty !== false, role: requiredText(row.role,'role'), isLead: requiredBoolean(row.isLead,'isLead'), assignedUntil: string(row.assignedUntil) }));
 }
 
 export async function searchStaff(token: string, organizationId: string, facilityId: string, search: string, signal?: AbortSignal): Promise<StaffOption[]> {
@@ -238,3 +243,15 @@ export function endCrew(token: string, organizationId: string, assignmentId: str
 export function recordCheck(token: string, organizationId: string, ambulanceId: string, body: Record<string, unknown>) { return mutation(token, organizationId, `/api/v1/ambulances/${encodeURIComponent(ambulanceId)}/checks`, 'POST', body); }
 export function createHandover(token: string, organizationId: string, tripId: string, body: Record<string, unknown>) { return mutation(token, organizationId, `/api/v1/ambulance-transports/${encodeURIComponent(tripId)}/handovers`, 'POST', body); }
 export function acknowledgeHandover(token: string, organizationId: string, tripId: string, handoverId: string, expectedVersion: number) { return mutation(token, organizationId, `/api/v1/ambulance-transports/${encodeURIComponent(tripId)}/handovers/${encodeURIComponent(handoverId)}/acknowledge`, 'POST', { expectedVersion }); }
+
+// Fuel / trip log and equipment (backlog 2026-11-21 item 8).
+export async function getUsage(token: string, organizationId: string, ambulanceId: string, signal?: AbortSignal): Promise<UsageEntry[]> {
+  const result = await request<unknown>(token, organizationId, `/api/v1/ambulances/${encodeURIComponent(ambulanceId)}/usage?limit=20`, { method: 'GET', signal });
+  return normalizeList(result.data, (row) => ({ id: requiredText(row.id,'id'), recordedAt: requiredText(row.recordedAt,'recordedAt'), odometerKm: number(row.odometerKm), fuelAdded: number(row.fuelAdded), fuelUnit: string(row.fuelUnit), reason: string(row.reason), notes: string(row.notes), recordedByName: string(row.recordedByName) }));
+}
+export function recordUsage(token: string, organizationId: string, ambulanceId: string, body: Record<string, unknown>) { return mutation(token, organizationId, `/api/v1/ambulances/${encodeURIComponent(ambulanceId)}/usage`, 'POST', body); }
+export async function getEquipment(token: string, organizationId: string, ambulanceId: string, signal?: AbortSignal): Promise<EquipmentItem[]> {
+  const result = await request<unknown>(token, organizationId, `/api/v1/ambulances/${encodeURIComponent(ambulanceId)}/equipment`, { method: 'GET', signal });
+  return normalizeList(result.data, (row) => ({ id: requiredText(row.id,'id'), name: requiredText(row.name,'name'), code: string(row.code), quantity: number(row.quantity) ?? 1, condition: string(row.condition), lastCheckedAt: string(row.lastCheckedAt), nextCheckAt: string(row.nextCheckAt), notes: string(row.notes) }));
+}
+export function saveEquipment(token: string, organizationId: string, ambulanceId: string, body: Record<string, unknown>) { return mutation(token, organizationId, `/api/v1/ambulances/${encodeURIComponent(ambulanceId)}/equipment`, 'POST', body); }

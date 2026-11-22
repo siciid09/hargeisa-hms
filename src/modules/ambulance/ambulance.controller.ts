@@ -214,3 +214,31 @@ export async function ambulanceHandoverAcknowledgeHandler(req: NextRequest, trip
     return successResponse(await service.acknowledgeHandover(scope(auth), tripId, handoverId, facility.facility_id, idempotencyKey(req), await json(req)));
   } catch (error) { return errorResponse(error); }
 }
+
+// Fuel / trip log and equipment per ambulance (backlog 2026-11-21 item 8).
+export async function ambulanceUsageHandler(req: NextRequest, ambulanceId: string) {
+  try {
+    if (req.method === 'GET') {
+      const auth = await resourceFacility(req, service.getAmbulanceScope, ambulanceId, PERMISSIONS.AMBULANCE.READ);
+      const result = await service.listUsage(auth, ambulanceId, req.nextUrl.searchParams);
+      return successResponse(result.data, 200, result.meta);
+    }
+    const auth = await resourceFacility(req, service.getAmbulanceScope, ambulanceId, PERMISSIONS.AMBULANCE.UPDATE);
+    const facility = await service.getAmbulanceScope(auth.organizationId, ambulanceId);
+    if (!facility) throw new NotFoundError('Ambulance was not found in this organization.');
+    return successResponse(await service.recordUsage(scope(auth), ambulanceId, facility.facility_id, idempotencyKey(req), await json(req)), 201);
+  } catch (error) { return errorResponse(error); }
+}
+
+export async function ambulanceEquipmentHandler(req: NextRequest, ambulanceId: string) {
+  try {
+    if (req.method === 'GET') {
+      const auth = await resourceFacility(req, service.getAmbulanceScope, ambulanceId, PERMISSIONS.AMBULANCE.READ);
+      return successResponse(await service.listEquipment(auth, ambulanceId));
+    }
+    const auth = await resourceFacility(req, service.getAmbulanceScope, ambulanceId, PERMISSIONS.AMBULANCE.UPDATE);
+    const facility = await service.getAmbulanceScope(auth.organizationId, ambulanceId);
+    if (!facility) throw new NotFoundError('Ambulance was not found in this organization.');
+    return successResponse(await service.saveEquipment(scope(auth), ambulanceId, facility.facility_id, idempotencyKey(req), await json(req)), 201);
+  } catch (error) { return errorResponse(error); }
+}
