@@ -238,6 +238,7 @@ export function QueueWorkScreen() {
       </Column>
       <Column title={isConsultQueue ? 'In consultation' : 'Being served'} subtitle="Called or with you now" count={serving.length} tone="border-t-amber-500">
         {serving.map((entry) => <EntryCard key={entry.id} entry={entry} now={now}>
+          {queue?.servicePoint === 'pharmacy' && <Link href={`/pharmacy?tab=orders&patientId=${encodeURIComponent(entry.patientId)}`} className={`${btn} btn-view`}>Prescriptions</Link>}
           {canUpdate && <>
             {entry.status === 'called' && <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'start', isConsultQueue ? 'is with the doctor' : 'is being served')} className={`${btn} btn-view`}>{isConsultQueue ? 'Patient arrived' : 'Start'}</button>}
             {isConsultQueue

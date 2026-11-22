@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { ClinicalFormDialog, type ClinicalField } from '@/components/modules/clinical-form-dialog';
+import { isActiveAllergy, matchingAllergies, type AllergyRecord } from '@/lib/allergy-check';
 import { Icon } from '@/components/ui/icon';
 import { isMedicationRequestEligibleForDispense } from '@/modules/medication-dispenses/medication-dispense.rules';
 import { humanizeLabel } from '@/lib/labels';
@@ -165,7 +166,7 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
   const [detail, setDetail] = useState<DetailState>({ status: initialRecordId ? 'loading' : 'idle', row: null, message: '' });
   const [detailRefreshKey, setDetailRefreshKey] = useState(0);
   const [catalogDialog, setCatalogDialog] = useState<{ mode: 'create' | 'edit'; row?: Row } | null>(null);
-  const [dispenseDialog, setDispenseDialog] = useState<{ row: Row; options: DispensingOptions | null; error: string } | null>(null);
+  const [dispenseDialog, setDispenseDialog] = useState<{ row: Row; options: DispensingOptions | null; error: string; allergies?: AllergyRecord[]; allergyError?: string } | null>(null);
   const [transitionDialog, setTransitionDialog] = useState<{ status: 'cancelled' | 'stopped'; row: Row } | null>(null);
   const [dialogBusy, setDialogBusy] = useState(false);
   const [toast, setToast] = useState('');
@@ -298,8 +299,15 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     setDialogBusy(true);
     setDispenseDialog({ row, options: null, error: '' });
     try {
-      const options = await apiRequest<DispensingOptions>(`/api/v1/inventory/dispensing-options?medicationId=${encodeURIComponent(medicationId)}`, token);
-      setDispenseDialog({ row, options, error: '' });
+      const patient = text(row, 'patientId', 'patient_id');
+      // Allergy check before dispensing: load the patient's recorded allergies with the stock options.
+      const [options, allergyResult] = await Promise.all([
+        apiRequest<DispensingOptions>(`/api/v1/inventory/dispensing-options?medicationId=${encodeURIComponent(medicationId)}`, token),
+        patient && permissions.has('allergies.read')
+          ? apiRequest<AllergyRecord[]>(`/api/v1/patients/${encodeURIComponent(patient)}/allergies?page=1&limit=100`, token).then((list) => ({ list: Array.isArray(list) ? list : [], error: '' }), (cause: unknown) => ({ list: [] as AllergyRecord[], error: cause instanceof Error ? cause.message : 'Allergies could not be loaded.' }))
+          : Promise.resolve({ list: [] as AllergyRecord[], error: 'You cannot read allergies, so check them with the prescriber.' }),
+      ]);
+      setDispenseDialog({ row, options, error: '', allergies: allergyResult.list.filter(isActiveAllergy), allergyError: allergyResult.error });
     } catch (error) {
       setDispenseDialog({ row, options: null, error: error instanceof Error ? error.message : 'Inventory availability could not be loaded.' });
     } finally { setDialogBusy(false); }
@@ -351,7 +359,15 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     { name: 'active', label: 'Active in this organization', type: 'checkbox' },
   ];
 
+  const allergyList = dispenseDialog?.allergies ?? [];
+  const allergyMatches = dispenseDialog ? matchingAllergies(allergyList, [text(dispenseDialog.row, 'medicationGenericName', 'medication_generic_name'), text(dispenseDialog.row, 'medicationBrandName', 'medication_brand_name')]) : [];
+  const allergyText = (a: AllergyRecord) => [a.substanceName, a.reactionSummary, a.criticality === 'high' ? 'HIGH RISK' : ''].filter(Boolean).join(' – ');
+  const allergyNote = !dispenseDialog ? '' : dispenseDialog.allergyError
+    ? `Allergies: ${dispenseDialog.allergyError}`
+    : allergyMatches.length ? `ALLERGY WARNING: this patient is allergic to ${allergyMatches.map(allergyText).join('; ')}. Check with the prescriber before dispensing.`
+    : allergyList.length ? `Allergies on record: ${allergyList.map(allergyText).join('; ')}.` : 'No allergies recorded for this patient.';
   const dispensingFields: ClinicalField[] = dispenseDialog?.options ? [
+    ...(allergyMatches.length || dispenseDialog.allergyError ? [{ name: 'allergyConfirmed', label: allergyMatches.length ? 'I checked this allergy with the prescriber and it is safe to dispense' : 'I checked the patient’s allergies', type: 'checkbox' as const, required: true }] : []),
     { name: 'quantity', label: 'Quantity dispensed', type: 'number', required: true, min: '0.000001', step: 'any' },
     { name: 'unit', label: 'Unit', type: 'select', options: optionsFor(DISPENSE_UNITS, 'unit'), help: 'For linked inventory, this must match the inventory item unit.' },
     { name: 'daysSupply', label: 'Days supply', type: 'number', min: '1', step: '1' },
@@ -484,7 +500,8 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     {dispenseDialog?.options && dispenseDialog.options.hasLinkedItem && dispenseDialog.options.inventoryReadable !== false && dispenseDialog.options.items.length === 0 && <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-3 sm:p-6"><section role="dialog" aria-modal="true" className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-2xl"><h2 className="text-lg font-semibold text-slate-950">Inventory link is inactive</h2><p className="mt-2 text-sm text-slate-600">This medication is linked to inventory, but it has no active inventory item. Activate an item before dispensing.</p><div className="mt-4 flex justify-end"><button type="button" onClick={() => setDispenseDialog(null)} className="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold btn-tone btn-secondary">Close</button></div></section></div>}
     {dispenseDialog?.options && (!dispenseDialog.options.hasLinkedItem || (dispenseDialog.options.inventoryReadable !== false && dispenseDialog.options.items.length > 0)) && <ClinicalFormDialog
       title="Record medication dispense"
-      description={dispenseDialog.options.hasLinkedItem ? 'Stock deduction, dispense record, transaction, and audit entry commit together.' : 'This medication has no linked inventory item, so the clinical dispense is recorded without a stock movement.'}
+      alert={allergyMatches.length || dispenseDialog.allergyError ? allergyNote : undefined}
+      description={`${allergyMatches.length || dispenseDialog.allergyError ? '' : `${allergyNote} `}${dispenseDialog.options.hasLinkedItem ? 'Stock is taken from the chosen batch when you save.' : 'This medicine is not linked to stock, so no stock is taken.'}`}
       fields={dispensingFields}
       initialValues={{ quantity: value(dispenseDialog.row, 'quantityPrescribed', 'quantity_prescribed') ?? '', unit: value(dispenseDialog.row, 'doseUnit', 'dose_unit') ?? '' }}
       submitLabel="Record dispense"

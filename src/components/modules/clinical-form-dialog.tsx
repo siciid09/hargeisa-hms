@@ -17,6 +17,8 @@ export type ClinicalField = {
 type ClinicalFormDialogProps = {
   title: string;
   description?: string;
+  /** A safety warning shown in red at the top of the form (e.g. an allergy match). */
+  alert?: string;
   fields: ClinicalField[];
   initialValues?: Record<string, unknown>;
   submitLabel: string;
@@ -41,7 +43,7 @@ function initialInputValue(value: unknown, fieldType: ClinicalField['type']): st
   return text;
 }
 
-export function ClinicalFormDialog({ title, description, fields, initialValues = {}, submitLabel, busy = false, error = '', onClose, onSubmit }: ClinicalFormDialogProps) {
+export function ClinicalFormDialog({ title, description, alert, fields, initialValues = {}, submitLabel, busy = false, error = '', onClose, onSubmit }: ClinicalFormDialogProps) {
   const [values, setValues] = useState<Record<string, string | boolean>>(() => Object.fromEntries(fields.map((field) => [field.name, initialInputValue(initialValues[field.name], field.type)])));
   const [formError, setFormError] = useState('');
 
@@ -94,7 +96,7 @@ export function ClinicalFormDialog({ title, description, fields, initialValues =
 
   return <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
     <section role="dialog" aria-modal="true" aria-labelledby="clinical-form-title" className="max-h-[min(92vh,900px)] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl">
-      <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-6"><div><h2 id="clinical-form-title" className="text-lg font-semibold text-slate-950">{title}</h2>{description && <p className="mt-1 text-sm text-slate-600">{description}</p>}</div><button type="button" onClick={onClose} disabled={busy} aria-label="Close form" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-xl text-slate-500 hover:bg-slate-100 disabled:opacity-50">×</button></header>
+      <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-6"><div><h2 id="clinical-form-title" className="text-lg font-semibold text-slate-950">{title}</h2>{description && <p className="mt-1 text-sm text-slate-600">{description}</p>}{alert && <p role="alert" className="mt-2 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-semibold text-rose-900">{alert}</p>}</div><button type="button" onClick={onClose} disabled={busy} aria-label="Close form" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-xl text-slate-500 hover:bg-slate-100 disabled:opacity-50">×</button></header>
       <form onSubmit={(event) => void submit(event)} className="space-y-4 px-5 py-5 sm:px-6">
         {fields.map((field) => {
           const baseClass = 'mt-1.5 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
