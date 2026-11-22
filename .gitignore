@@ -137,3 +137,8 @@ id_rsa*
 /playwright-report/
 /test-results/
 /blob-report/
+
+# Extra copies of the site icon; the app uses src/app/favicon.ico (Next.js file convention).
+/favicon.ico
+/public/favicon.ico
+/src/favicon.ico
