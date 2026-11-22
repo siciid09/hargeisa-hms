@@ -108,7 +108,7 @@ test('proxy: /api/v1 without a Bearer token gets 401 before any handler; public 
   for (const [m, u] of [['GET', 'http://h/api/v1/patients/search'], ['POST', 'http://h/api/v1/documents/x/actions/retract'], ['GET', 'http://h/api/v1/staff-directory'], ['DELETE', 'http://h/api/v1/inventory/items/1']]) {
     const r = call(m, u);
     assert.equal(r.status, 401, `${m} ${u}`);
-    assert.equal((await r.json()).error.code, 'UNAUTHORIZED');
+    assert.equal((await r.json()).error.code, 'UnauthorizedError'); // same code as every other 401 (error-codes contract)
   }
   assert.equal(call('GET', 'http://h/api/v1/patients/search', { authorization: 'Basic abc' }).status, 401);
   assert.notEqual(call('GET', 'http://h/api/v1/patients/search', { authorization: 'Bearer abc.def' }).status, 401);

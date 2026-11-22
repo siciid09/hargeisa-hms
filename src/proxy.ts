@@ -25,7 +25,7 @@ export function proxy(request: NextRequest) {
   const header = request.headers.get('authorization') ?? '';
   if (!/^Bearer\s+\S+/.test(header)) {
     return NextResponse.json(
-      { success: false, data: null, error: { code: 'UNAUTHORIZED', message: 'Missing or invalid Authorization header. Token required.' } },
+      { success: false, data: null, error: { code: 'UnauthorizedError', message: 'Missing or invalid Authorization header. Token required.' } },
       { status: 401, headers: { 'Cache-Control': 'no-store', 'WWW-Authenticate': 'Bearer' } },
     );
   }
