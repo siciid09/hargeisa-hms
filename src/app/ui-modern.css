@@ -97,3 +97,15 @@
   background-position: 12px center;
   background-size: 18px 18px;
 }
+
+/* ---- Row actions never hide off the right edge (backlog 2026-11-22 item 10) ---------------
+   When a table is wider than its box, the last column (View / Edit / Open …) stays pinned to the
+   right so its buttons are always visible without scrolling sideways. No effect when it fits. */
+.hospital-content table:has(> tbody > tr > td:last-child :is(button, a)) > :is(thead, tbody) > tr > :is(th, td):last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background-color: #fff;
+  box-shadow: -10px 0 12px -10px rgb(15 23 42 / .18);
+}
+.hospital-content table:has(> tbody > tr > td:last-child :is(button, a)) > thead > tr > th:last-child { background-color: #f8fafc; }

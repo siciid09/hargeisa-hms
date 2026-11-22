@@ -297,19 +297,13 @@
   color: #172740;
 }
 
-.patients-profile > header {
-  border-color: #e0e8f2;
-  border-radius: 19px;
-  background: linear-gradient(112deg, #f1f6ff 0%, #fff 68%, #f8fbff 100%);
-  box-shadow: 0 5px 18px #1d3b6009;
-}
-
+/* The patient banner (backlog 2026-11-22 item 10) carries its own colours. */
 .patients-profile > header h1 {
-  color: #142640;
+  color: #fff;
 }
 
 .patients-profile > header a {
-  border-radius: 10px;
+  border-radius: 12px;
 }
 
 .patients-profile section.rounded-2xl {
