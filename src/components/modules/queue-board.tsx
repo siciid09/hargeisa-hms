@@ -180,7 +180,7 @@ function AddToQueue({ api, queueId, onAdded }: { api: Api; queueId: string; onAd
   return <form onSubmit={submit} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
     {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
     {patient ? <p className="text-sm"><span className="font-semibold">{patientLabel(patient)}</span> <span className="text-slate-500">MRN {patient.medical_record_number}</span> <button type="button" onClick={() => { setPatient(null); setTerm(''); }} className="ml-2 font-semibold text-blue-700">Change</button></p>
-      : <><input className={inputClass} value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Search patient by name or MRN" aria-label="Patient search" autoFocus />
+      : <><input className={inputClass} value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Search patient by name, phone or MRN" aria-label="Patient search" autoFocus />
         {visible.length > 0 && <ul className="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 bg-white">{visible.map((match) => <li key={match.id}><button type="button" onClick={() => setPatient(match)} className="w-full px-3 py-2 text-left text-sm hover:bg-slate-50">{patientLabel(match)} <span className="text-slate-500">MRN {match.medical_record_number}</span></button></li>)}</ul>}</>}
     <div className="flex flex-wrap items-center gap-2">
       <select className={`${inputClass} w-44`} value={priority} onChange={(event) => setPriority(event.target.value as QueuePriority)} aria-label="Priority">

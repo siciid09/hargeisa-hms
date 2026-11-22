@@ -86,3 +86,14 @@
 :is(.hospital-content, .hms-page-container, body) :is(button, a, label, [role="button"]):is(.btn-confirm, .btn-view, .btn-warn, .btn-danger),
 :is(.hospital-content, .hms-page-container, body) :is(button, a, label, [role="button"]):is(.btn-confirm, .btn-view, .btn-warn, .btn-danger):hover,
 :is(.hospital-content, .hms-page-container, body) :is(button, a, [role="button"]).text-white { color: #fff; }
+
+/* ---- Search boxes always show a search icon (backlog 2026-11-22 item 6) ------------------
+   Any search-type box (type=search, or a placeholder/label that says search, MRN, medical
+   record or phone) gets a magnifier on the left, unless its wrapper already draws an icon. */
+.hospital-content :is(div, label, form, span):not(:has(> svg, > span > svg, > i > svg, > [aria-hidden="true"] > svg)) > input:is([type="search"], [role="searchbox"], [placeholder*="search" i], [placeholder*="MRN"], [placeholder*="medical record" i], [placeholder*="phone digits" i], [aria-label*="search" i]):not([type="checkbox"], [type="radio"], [type="date"]) {
+  padding-left: 38px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 12px center;
+  background-size: 18px 18px;
+}

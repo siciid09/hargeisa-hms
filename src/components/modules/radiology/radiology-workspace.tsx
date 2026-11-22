@@ -285,7 +285,7 @@ function CreateImagingRequest({ api, canReadEncounters, busy, onCreate }: {
         <input id="patientId" aria-invalid={Boolean(fieldErrors.patientId)} aria-describedby={fieldErrors.patientId ? 'patientId-error' : undefined} required autoComplete="off" value={patientSearch} onFocus={() => setPatientResultsOpen(true)}
           onBlur={() => window.setTimeout(() => setPatientResultsOpen(false), 120)}
           onChange={(event) => { setPatientSearch(event.target.value); setSelectedPatient(null); setEncounterId(''); setLookupError(''); clearField('patientId'); setPatientResultsOpen(true); }}
-          placeholder="Search by patient name or MRN" className="mt-1 block h-10 w-full rounded-lg border border-slate-300 px-3" />
+          placeholder="Search by patient name, phone or MRN" className="mt-1 block h-10 w-full rounded-lg border border-slate-300 px-3" />
         {patientResultsOpen && patientSearch.trim().length >= 2 && <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg" role="listbox" aria-label="Patient search results">
           {patientLoading ? <p className="p-3 text-sm text-slate-500" role="status">Searching patients…</p>
             : patientResults.length === 0 ? <p className="p-3 text-sm text-slate-500">No matching patients.</p>

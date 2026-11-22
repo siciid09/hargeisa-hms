@@ -178,7 +178,7 @@ function RequestDialog({ api, onClose, onDone }: { api: Api; onClose: () => void
   return <Modal title="Request surgery" onClose={onClose} busy={busy}><form onSubmit={submit} className="space-y-3">
     {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
     <Field label="Patient">{patient ? <p>{patientLabel(patient)} <span className="text-slate-500">MRN {patient.medical_record_number}</span> <button type="button" className="ml-2 font-semibold text-blue-700" onClick={() => { setPatient(null); setTerm(''); setEncounters([]); }}>Change</button></p>
-      : <><input className={inputClass} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search by name or MRN" autoFocus />
+      : <><input className={inputClass} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search by name, phone or MRN" autoFocus />
         {visible.length > 0 && <ul className="mt-1 max-h-44 divide-y overflow-y-auto rounded-lg border">{visible.map((m) => <li key={m.id}><button type="button" className="w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => setPatient(m)}>{patientLabel(m)} <span className="text-slate-500">MRN {m.medical_record_number}</span></button></li>)}</ul>}</>}</Field>
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label="Encounter"><select className={inputClass} value={form.encounterId} onChange={set('encounterId')} disabled={!patient}><option value="">Choose encounter</option>{encounters.map((e) => <option key={e.id} value={e.id}>{e.encounterNumber ?? 'Encounter'} · {human(e.encounterType)} · {human(e.status)}</option>)}</select></Field>

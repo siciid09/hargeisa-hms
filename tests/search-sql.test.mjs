@@ -17,7 +17,9 @@ test('patient search SQL: words, digits, wildcards and clan', () => {
   assert.ok(sql.includes(`concat_ws(' ', p.first_name, p.middle_name, p.last_name, p.preferred_name, p.metadata->>'clan')`));
   assert.ok(sql.includes(String.raw`regexp_replace(spc.contact_value, '\D', '', 'g') LIKE`));
   assert.ok(sql.includes(String.raw`replace(replace(replace(sw.term, '\', '\\'), '%', '\%'), '_', '\_')`), 'LIKE wildcards typed by the user are escaped');
-  assert.equal((sql.match(/\$2/g) || []).length, 1, 'the placeholder appears once, so $? style builders work');
+  // The placeholder appears several times; every builder substitutes it with replaceAll or a fixed $N.
+  assert.ok((sql.match(/\$2/g) || []).length > 1);
+  assert.ok(sql.includes(String.raw`regexp_replace(regexp_replace(regexp_replace($2::text, '\D', '', 'g'), '^(00252|252)', ''), '^0+', '')`), 'whole-number search drops 00252 / 252 / leading 0');
   assert.match(wordsMatchSql("concat_ws(' ', s.first_name)", '$3'), /NOT EXISTS[\s\S]*concat_ws\(' ', s\.first_name\) ILIKE/);
 });
 

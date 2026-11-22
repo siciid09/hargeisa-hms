@@ -12,13 +12,24 @@ export function patientSearchSql(p: string, param: string): string {
   const words = `regexp_split_to_table(btrim(${param}::text, '% '), '\\s+')`;
   const term = `replace(replace(replace(sw.term, '\\', '\\\\'), '%', '\\%'), '_', '\\_')`;
   const digits = `regexp_replace(sw.term, '\\D', '', 'g')`;
-  return `NOT EXISTS (SELECT 1 FROM ${words} AS sw(term) WHERE sw.term <> '' AND NOT (
+  // Whole-number search (backlog 2026-11-22 item 6): when the text is only digits, spaces, "+",
+  // dashes, dots or brackets, read it as one number, so "063 412 3456", "0634123456", "63 412",
+  // "+252 63 412 3456" and "252 63 412" all find +252 63 412 3456. Both sides drop a leading
+  // 00252 / 252 and then a leading 0 before comparing; the raw digits still match MRNs.
+  const all = `regexp_replace(${param}::text, '\\D', '', 'g')`;
+  const local = (value: string) => `regexp_replace(regexp_replace(${value}, '^(00252|252)', ''), '^0+', '')`;
+  const numberMatch = `(btrim(${param}::text, '% ') ~ '^[0-9+()./ -]+$' AND ${all} <> '' AND (
+    regexp_replace(coalesce(${p}.medical_record_number, ''), '\\D', '', 'g') LIKE '%' || ${all} || '%'
+    OR EXISTS (SELECT 1 FROM hms.patient_contacts npc WHERE npc.patient_id = ${p}.id AND npc.active AND npc.contact_type = 'phone'
+      AND (regexp_replace(npc.contact_value, '\\D', '', 'g') LIKE '%' || ${all} || '%'
+        OR (${local(all)} <> '' AND ${local(`regexp_replace(npc.contact_value, '\\D', '', 'g')`)} LIKE '%' || ${local(all)} || '%')))))`;
+  return `(${numberMatch} OR NOT EXISTS (SELECT 1 FROM ${words} AS sw(term) WHERE sw.term <> '' AND NOT (
     concat_ws(' ', ${p}.first_name, ${p}.middle_name, ${p}.last_name, ${p}.preferred_name, ${p}.metadata->>'clan') ILIKE '%' || ${term} || '%'
     OR ${p}.medical_record_number ILIKE '%' || ${term} || '%'
     OR (${digits} <> '' AND (
       regexp_replace(coalesce(${p}.medical_record_number, ''), '\\D', '', 'g') LIKE '%' || ${digits} || '%'
       OR EXISTS (SELECT 1 FROM hms.patient_contacts spc WHERE spc.patient_id = ${p}.id AND spc.active AND spc.contact_type = 'phone'
-        AND regexp_replace(spc.contact_value, '\\D', '', 'g') LIKE '%' || ${digits} || '%')))))`;
+        AND regexp_replace(spc.contact_value, '\\D', '', 'g') LIKE '%' || ${digits} || '%'))))))`;
 }
 
 /** SQL boolean: every word of the search appears somewhere in `text` (an SQL expression such as
