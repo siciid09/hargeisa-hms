@@ -27,6 +27,20 @@ test('admitted TEST- patient: bed day charged, stay shown, deposit kept as credi
   await expect(charges.getByRole('row').filter({ hasText: 'Bed day' })).toHaveCount(1);
   await page.reload(); await settle(page);
   await expect(page.getByRole('region', { name: 'Charges' }).getByRole('row').filter({ hasText: 'Bed day' })).toHaveCount(1); // never twice
+
+  // Step 6: discharge with a balance is refused until Billing approves it (owner decision 3).
+  const admission = (await admin('GET', `/admissions?patientId=${patient.id}&limit=5`))[0];
+  const discharge = { dischargedAt: new Date().toISOString(), disposition: 'home', finalDiagnosisSummary: 'TEST- observation complete' };
+  await expect(doctor('POST', `/admissions/${admission.id}/discharge`, discharge)).rejects.toThrow(/approve discharge with a balance/);
+  await page.goto(`/admissions/${admission.id}`); await settle(page);
+  await page.getByRole('button', { name: 'Record discharge' }).click();
+  const panel = page.getByRole('region', { name: 'Stay bill' });
+  await expect(panel).toContainText(/Balance owed|need a price/);
+  await panel.getByRole('button', { name: 'Approve discharge with balance' }).click();
+  await panel.getByLabel('Reason').fill('TEST- family will pay next week');
+  await panel.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(panel).toContainText('discharge approved');
+  await doctor('POST', `/admissions/${admission.id}/discharge`, discharge);
   expect(await visibleErrors(page)).toEqual([]);
   expect(problems.filter((p) => !/favicon/.test(p))).toEqual([]);
 });

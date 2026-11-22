@@ -149,6 +149,10 @@ mock.module(sourceUrl('src/modules/patient-transfers/patient-transfer.repository
   },
 });
 
+// Billing decision 3 (discharge with a balance) is tested in the billing specs; here the stay is settled.
+mock.module(sourceUrl('src/modules/billing/stay-settlement.ts'), {
+  namedExports: { assertDischargeAllowed: async () => undefined },
+});
 mock.module(sourceUrl('src/modules/audit/audit.writer.ts'), {
   namedExports: {
     resolveActorStaffId: async (requestedOrganizationId, requestedAuthUserId) => {

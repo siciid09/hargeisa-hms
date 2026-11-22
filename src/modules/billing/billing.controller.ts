@@ -1,3 +1,4 @@
+import { approveDischargeWithBalance, issueStayInvoice, staySettlement } from './stay-settlement';
 import { getDepositSetting, setDepositSetting } from './billing-settings';
 import { allowUnpaid, prescriptionPayStatus } from './pay-first';
 import { setTodayRate, todayRate } from './exchange-rates';
@@ -59,6 +60,12 @@ export async function handleBillingRequest(req: NextRequest, context?: RouteCont
       permission = perm.overview; execute = (auth) => billing.billingOverview(auth);
     } else if (resource === 'reports' && method === 'GET') {
       permission = perm.reportsRead; execute = (auth) => billing.billingReports(auth);
+    } else if (resource === 'admissions' && first && second === 'settlement' && !third && method === 'GET') {
+      permission = 'admissions.read'; execute = (auth) => staySettlement(auth.organizationId, first);
+    } else if (resource === 'admissions' && first && second === 'stay-invoice' && !third && method === 'POST') {
+      permission = perm.invoicesCreate; execute = (auth) => issueStayInvoice(auth, first, req.headers.get('Idempotency-Key'));
+    } else if (resource === 'admissions' && first && second === 'approve-discharge' && !third && method === 'POST') {
+      permission = 'billing.clearance.discharge'; execute = async (auth) => approveDischargeWithBalance(auth, first, await body(req));
     } else if (resource === 'settings' && first === 'deposit' && !second && method === 'GET') {
       permission = perm.overview; execute = (auth) => getDepositSetting(auth.organizationId);
     } else if (resource === 'settings' && first === 'deposit' && !second && method === 'PUT') {

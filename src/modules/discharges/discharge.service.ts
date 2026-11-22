@@ -1,3 +1,4 @@
+import { assertDischargeAllowed } from '@/modules/billing/stay-settlement';
 import {
   ConflictError,
   NotFoundError,
@@ -53,6 +54,8 @@ export async function createDischargeService(
     );
   }
   if (admission.status !== 'admitted') throw new ConflictError('Only an admitted patient can be discharged.');
+  // Owner decision 3: discharge with a balance needs approval from a billing officer or finance manager.
+  await assertDischargeAllowed(organizationId, admissionId);
 
   const existing =
     await repository.findDischargeByAdmissionId(
