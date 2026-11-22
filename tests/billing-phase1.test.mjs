@@ -20,3 +20,10 @@ test('Zaad and eDahab are named methods that need a transaction ID; SLSH convert
   assert.match(migration, /billing_payment_mobile_reference_check/);
   assert.match(migration, /needs_price boolean NOT NULL DEFAULT false/);
 });
+
+test('cash-up: a cashier sees only their own takings; finance, billing officers and admins see all', () => {
+  const source = fs.readFileSync('src/modules/billing/cash-up.ts', 'utf8');
+  assert.match(source, /r\.code IN \('admin', 'finance-manager', 'billing-officer'\)/);
+  assert.match(source, /\$3::uuid IS NULL OR p\.received_by_user_id = \$3/);
+  assert.match(source, /'billing\.cashup\.read'|billing\.cashup\.read/);
+});

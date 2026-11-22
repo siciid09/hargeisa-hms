@@ -1,3 +1,4 @@
+import { cashUp } from './cash-up';
 import { approveDischargeWithBalance, issueStayInvoice, staySettlement } from './stay-settlement';
 import { getDepositSetting, setDepositSetting } from './billing-settings';
 import { allowUnpaid, prescriptionPayStatus } from './pay-first';
@@ -60,6 +61,8 @@ export async function handleBillingRequest(req: NextRequest, context?: RouteCont
       permission = perm.overview; execute = (auth) => billing.billingOverview(auth);
     } else if (resource === 'reports' && method === 'GET') {
       permission = perm.reportsRead; execute = (auth) => billing.billingReports(auth);
+    } else if (resource === 'cash-up' && !first && method === 'GET') {
+      permission = 'billing.cashup.read'; execute = (auth) => cashUp(auth, req.nextUrl.searchParams);
     } else if (resource === 'admissions' && first && second === 'settlement' && !third && method === 'GET') {
       permission = 'admissions.read'; execute = (auth) => staySettlement(auth.organizationId, first);
     } else if (resource === 'admissions' && first && second === 'stay-invoice' && !third && method === 'POST') {
