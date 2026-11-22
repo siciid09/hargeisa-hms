@@ -394,8 +394,10 @@ async function transition(
     const expense = asExpense(updated.rows[0] as DbRow);
     const oldValues = snapshot(current);
     const newValues = snapshot(expense);
-    if (reason) await recordExpenseEvent(client, auth, actor, { expenseId: id, eventType: action === 'void' ? 'voided' : action, reason, oldValues, newValues });
-    else await recordExpenseEvent(client, auth, actor, { expenseId: id, eventType: action, oldValues, newValues });
+    // The history table records what happened (past tense), not the action name: 'submit' → 'submitted'.
+    const eventType = EXPENSE_EVENT_FOR_ACTION[action] ?? action;
+    if (reason) await recordExpenseEvent(client, auth, actor, { expenseId: id, eventType, reason, oldValues, newValues });
+    else await recordExpenseEvent(client, auth, actor, { expenseId: id, eventType, oldValues, newValues });
     await writeExpenseAudit(client, auth, {
       action: 'expense.' + (action === 'void' ? 'voided' : action),
       expenseId: id,
@@ -406,6 +408,9 @@ async function transition(
     return expense;
   });
 }
+
+/** expense_events.event_type allows past-tense events only (see its check constraint). */
+export const EXPENSE_EVENT_FOR_ACTION: Record<string, string> = { submit: 'submitted', approve: 'approved', reject: 'rejected', cancel: 'cancelled', pay: 'paid', void: 'voided', correct: 'corrected' };
 
 export async function submitExpense(auth: AuthContext, id: string) {
   return transition(auth, id, 'submit', (actor) => ({ submitted_by: actor.userId, submitted_at: new Date() }));

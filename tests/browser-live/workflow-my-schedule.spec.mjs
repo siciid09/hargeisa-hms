@@ -20,7 +20,9 @@ test('doctor requests and cancels leave on My Schedule', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Clinic hours' })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Shifts/ })).toBeVisible();
 
+  // The leave form opens from the Request leave button (header or the leave panel).
   const form = page.getByRole('form', { name: 'Request leave' });
+  if (!(await form.count())) await page.getByRole('region', { name: 'My Schedule' }).getByRole('button', { name: 'Request leave' }).click();
   await form.getByLabel('Type of leave').selectOption('Annual leave');
   await form.getByLabel('First day').fill('2027-03-01');
   await form.getByLabel('Last day').fill('2027-03-03');

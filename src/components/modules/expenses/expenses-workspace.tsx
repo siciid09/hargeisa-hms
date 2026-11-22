@@ -1,15 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
-import { toneClassFor } from '@/lib/button-tone';
+import { ClinicalFormDialog } from '@/components/modules/clinical-form-dialog';
+import { DsAlert, DsBadge, DsButton, DsChips, DsEmpty, DsField, DsPage, DsPageHeader, DsPanel, DsSearch, DsSkeletonRows, DsStats, DsSubHeader, type DsTone } from '@/components/ui/ds';
 
 type Row = Record<string, unknown>;
 type Envelope<T> = { success?: boolean; data?: T; error?: { message?: string } };
 type ListData = { items: Row[]; total: number; limit: number; offset: number };
 type Lookups = { facilities: Row[]; departments: Row[]; suppliers: Row[] };
 
-const statuses = ['draft','submitted','approved','rejected','cancelled','paid','voided'];
+const STATUS_LABEL: Record<string,string> = { draft:'Draft', submitted:'Waiting for approval', approved:'Approved', rejected:'Rejected', cancelled:'Cancelled', paid:'Paid', voided:'Voided' };
+const STATUS_TONE: Record<string,DsTone> = { draft:'neutral', submitted:'warn', approved:'info', rejected:'bad', cancelled:'neutral', paid:'good', voided:'bad' };
+const ACTION_DONE: Record<string,string> = { submit:'Sent for approval.', approve:'Expense approved.', reject:'Expense rejected.', cancel:'Expense cancelled.', pay:'Payment recorded.', void:'Expense voided.' };
 const categories = ['Utilities','Rent','Supplies','Maintenance','Transport','Equipment','Services','Other'];
 const paymentMethods = [
   ['CASH','Cash'],['BANK_TRANSFER','Bank transfer'],['MOBILE_MONEY','Mobile money'],['CARD','Card'],['OTHER','Other'],
@@ -50,32 +53,6 @@ async function api<T>(token: string, url: string, init?: RequestInit): Promise<T
   return result.data;
 }
 
-function Button({children,onClick,type='button',disabled=false,tone='primary'}:{children:ReactNode;onClick?:()=>void;type?:'button'|'submit';disabled?:boolean;tone?:'primary'|'quiet'|'danger'}) {
-  const style=tone==='primary'?'bg-blue-700 text-white hover:bg-blue-800':tone==='danger'?'border border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100':'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50';
-  return <button type={type} disabled={disabled} onClick={onClick} className={`min-h-9 rounded-md px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${style} ${toneClassFor(children, tone)}`}>{children}</button>;
-}
-
-function Panel({title,action,children}:{title:string;action?:ReactNode;children:ReactNode}) {
-  return <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"><header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3"><h2 className="text-sm font-semibold text-slate-900">{title}</h2>{action}</header><div className="p-4">{children}</div></section>;
-}
-
-function Field({label,name,type='text',required=false,defaultValue,placeholder,children}:{label:string;name:string;type?:string;required?:boolean;defaultValue?:string;placeholder?:string;children?:ReactNode}) {
-  return <label className="grid gap-1 text-xs font-medium text-slate-700"><span>{label}</span>{children||<input className="min-h-10 rounded-md border border-slate-300 px-3 text-sm font-normal text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" name={name} type={type} required={required} defaultValue={defaultValue} placeholder={placeholder}/>}</label>;
-}
-
-function Status({value}:{value:string}) {
-  const color=value==='paid'?'bg-emerald-50 text-emerald-800':value==='rejected'||value==='voided'?'bg-rose-50 text-rose-800':value==='approved'?'bg-blue-50 text-blue-800':'bg-slate-100 text-slate-700';
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${color}`}>{value.replaceAll('_',' ')}</span>;
-}
-
-function Rows({rows,onSelect}:{rows:Row[];onSelect?:(row:Row)=>void}) {
-  if(!rows.length)return <div className="rounded-lg border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">No Expense records match these filters.</div>;
-  const columns:[string,string][]=[['expense_number','Expense #'],['expense_date','Date'],['category','Category'],['supplier_name','Supplier'],['department_name','Department'],['amount','Amount'],['currency','Currency'],['status','Status'],['created_by_name','Created by'],['approved_by_name','Approved by']];
-  return <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead><tr className="border-b text-xs uppercase tracking-wide text-slate-500">{columns.map(([,label])=><th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead><tbody>{rows.map((row)=> <tr key={text(row,'id')} onClick={()=>onSelect?.(row)} className={`border-b border-slate-100 ${onSelect?'cursor-pointer hover:bg-blue-50':''}`}>
-    {columns.map(([key])=><td key={key} className="max-w-64 truncate px-3 py-3 text-slate-700">{key==='status'?<Status value={text(row,key,'unknown')}/>:key==='expense_date'?date(row[key]):key==='amount'?money(row.amount,text(row,'currency','USD')):text(row,key)}</td>)}
-  </tr>)}</tbody></table></div>;
-}
-
 export function ExpensesWorkspace() {
   const shell=useHospitalContext();
   const token=shell?.token||'';
@@ -100,6 +77,7 @@ export function ExpensesWorkspace() {
   const [facilityForForm,setFacilityForForm]=useState('');
   const [departmentForForm,setDepartmentForForm]=useState('');
   const reload=useCallback(()=>setRefresh(v=>v+1),[]);
+  const [dialog,setDialog]=useState<{name:string;title:string;submit:string;description?:string;reason?:string;pay?:boolean}|null>(null);
 
   useEffect(()=>{
     if(!token||!hasRead)return;
@@ -147,79 +125,99 @@ export function ExpensesWorkspace() {
     finally{setBusy(false);}
   };
 
-  const action=async(name:string,payload:Row={},confirmation:string)=>{
-    if(!selected||!confirm(confirmation))return;
+  const action=async(name:string,payload:Row={})=>{
+    if(!selected)return;
     setBusy(true);setActionError('');setNotice('');
     try{
       const updated=await api<Row>(token,`/api/v1/expenses/${text(selected,'id')}/actions/${name}`,{method:'POST',body:JSON.stringify(payload)});
       const detail=await api<{expense:Row;history:Row[]}>(token,`/api/v1/expenses/${text(selected,'id')}`);
-      setSelected(detail.expense||updated);setHistory(detail.history);setNotice(`Expense ${name} action completed.`);reload();
+      setSelected(detail.expense||updated);setHistory(detail.history);setNotice(ACTION_DONE[name]??'Expense updated.');reload();
     }catch(cause){setActionError(cause instanceof Error?cause.message:'Expense action failed.');}
     finally{setBusy(false);}
   };
 
-  const requestReason=(name:string,label:string)=>{const reason=prompt(label);if(reason?.trim())void action(name,{reason:reason.trim()},`Confirm ${name} for ${text(selected||undefined,'expense_number')}?`);};
   const page=Math.floor(offset/25)+1;const totalPages=Math.max(1,Math.ceil(list.total/25));
+  // Filters apply as you type (search waits a moment).
+  useEffect(()=>{const timer=window.setTimeout(()=>{setOffset(0);setApplied(filters);},filters.search!==applied.search?300:0);return()=>window.clearTimeout(timer);},[filters]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if(!can('expenses.read'))return <main className="mx-auto max-w-5xl p-6"><div className="rounded-xl border border-amber-200 bg-amber-50 p-6"><h1 className="text-xl font-semibold text-slate-900">Expenses access required</h1><p className="mt-2 text-sm text-amber-900">Your current role does not have permission to read operating Expenses.</p></div></main>;
+  if(!can('expenses.read'))return <DsPage area="finance" label="Expenses"><DsPageHeader icon="building" title="Expenses" /><DsAlert tone="warning" title="Expenses are restricted.">Your role cannot read operating expenses. Ask the finance manager if you need access.</DsAlert></DsPage>;
+  const totals=Array.isArray(summary?.totals)?summary!.totals as Row[]:[];
+  const counts=Array.isArray(summary?.counts)?summary!.counts as Row[]:[];
+  const countOf=(status:string)=>Number(text(counts.find(c=>text(c,'status')===status),'count','0'));
+  const status=text(selected||undefined,'status','');
 
-  return <main className="mx-auto max-w-[1500px] space-y-5 p-4 sm:p-6 lg:p-8">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-blue-700">Finance · Operations</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">Operating expenses</h1><p className="mt-1 text-sm text-slate-600">Draft, review, approve, disburse and retain an auditable history for organization expenses.</p></div>{can('expenses.create')&&<Button onClick={()=>{setFacilityForForm('');setDepartmentForForm('');setEditMode('create');}}>New expense draft</Button>}</header>
+  return <DsPage area="finance" label="Expenses">
+    <DsPageHeader icon="building" title="Expenses" description="Record what the hospital spends, send it for approval and keep the history."
+      meta={totals.length?<>{totals.map(row=><span key={text(row,'currency')}>{money(row.total,text(row,'currency'))} recorded</span>)}</>:undefined}
+      actions={can('expenses.create')?<DsButton variant="on-band" icon="plus" onClick={()=>{setFacilityForForm('');setDepartmentForForm('');setEditMode('create');}}>New expense</DsButton>:undefined}/>
+    {summary&&<DsStats label="Expenses by status" items={[{label:'Waiting for approval',value:countOf('submitted')},{label:'Approved, not paid',value:countOf('approved')},{label:'Paid',value:countOf('paid')},{label:'Drafts',value:countOf('draft')}]}/>}
+    {actionError&&<DsAlert tone="error">{actionError}</DsAlert>}{notice&&<DsAlert tone="success">{notice}</DsAlert>}
 
-    {summary&&<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{(Array.isArray(summary.totals)?summary.totals as Row[]:[]).map(row=><article key={`total-${text(row,'currency')}`} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Recorded expenses · {text(row,'currency')}</p><p className="mt-2 text-2xl font-bold text-slate-900">{money(row.total,text(row,'currency'))}</p><p className="mt-1 text-xs text-slate-500">{text(row,'count','0')} non-cancelled records</p></article>)}{(Array.isArray(summary.counts)?summary.counts as Row[]:[]).map(row=><article key={text(row,'status')} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{text(row,'status','Unknown').replaceAll('_',' ')}</p><p className="mt-2 text-2xl font-bold text-slate-900">{text(row,'count','0')}</p><p className="mt-1 text-xs text-slate-500">Expense records</p></article>)}{(!Array.isArray(summary.totals)||(summary.totals as Row[]).length===0)&&(!Array.isArray(summary.counts)||(summary.counts as Row[]).length===0)?<article className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500 sm:col-span-2 xl:col-span-4">No expense activity has been recorded for this organization.</article>:null}</div>}
-
-    {actionError&&<div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{actionError}</div>}{notice&&<div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
-
-    {editMode&&<Panel title={editMode==='create'?'Create Expense draft':editMode==='edit'?'Edit draft Expense':'Create correction draft'} action={<Button tone="quiet" onClick={()=>setEditMode(null)}>Close</Button>}>
+    {editMode&&<DsPanel title={editMode==='create'?'New expense':editMode==='edit'?'Edit draft expense':'Correct a recorded expense'} description={editMode==='correct'?'The original is voided and a new draft is created with your corrections.':'Saved as a draft until you submit it for approval.'} actions={<DsButton variant="ghost" onClick={()=>setEditMode(null)}>Close</DsButton>}>
       <form onSubmit={submitForm} className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <Field label="Category" name="category" required><select className="min-h-10 rounded-md border border-slate-300 px-3 text-sm" name="category" defaultValue={editMode==='create'?'':text(selected||undefined,'category','')} required><option value="" disabled>Select category</option>{categories.map(item=><option key={item}>{item}</option>)}</select></Field>
-        <Field label="Amount" name="amount" required type="text" placeholder="0.00" defaultValue={editMode==='create'?'':text(selected||undefined,'amount','')}/>
-        <Field label="Currency" name="currency" required defaultValue={editMode==='create'?'USD':text(selected||undefined,'currency','USD')}/>
-        <Field label="Expense date" name="expenseDate" required type="date" defaultValue={editMode==='create'?new Date().toISOString().slice(0,10):text(selected||undefined,'expense_date','')}/>
-        <Field label="Facility" name="facilityId"><select className="min-h-10 rounded-md border border-slate-300 px-3 text-sm" name="facilityId" value={facilityForForm} onChange={e=>{setFacilityForForm(e.target.value);setDepartmentForForm('');}}><option value="">No facility</option>{lookups.facilities.map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select></Field>
-        <Field label="Department" name="departmentId"><select className="min-h-10 rounded-md border border-slate-300 px-3 text-sm" name="departmentId" value={departmentForForm} onChange={e=>setDepartmentForForm(e.target.value)}><option value="">No department</option>{lookups.departments.filter(item=>!facilityForForm||text(item,'facility_id')===facilityForForm).map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'facility_name')} · {text(item,'name')}</option>)}</select></Field>
-        <Field label="Supplier" name="supplierId"><select className="min-h-10 rounded-md border border-slate-300 px-3 text-sm" name="supplierId" defaultValue={editMode==='create'?'':text(selected||undefined,'supplier_id','')}><option value="">No supplier</option>{lookups.suppliers.map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select></Field>
-        <Field label="Payment method" name="paymentMethod"><select className="min-h-10 rounded-md border border-slate-300 px-3 text-sm" name="paymentMethod" defaultValue={editMode==='create'?'':text(selected||undefined,'payment_method','')}><option value="">Not specified</option>{paymentMethods.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></Field>
-        <Field label="Reference number" name="referenceNumber" defaultValue={editMode==='create'?'':text(selected||undefined,'reference_number','')}/>
-        <label className="grid gap-1 text-xs font-medium text-slate-700 md:col-span-2 xl:col-span-3"><span>Description</span><textarea name="description" required maxLength={2000} defaultValue={editMode==='create'?'':text(selected||undefined,'description','')} className="min-h-20 rounded-md border border-slate-300 px-3 py-2 text-sm font-normal"/></label>
-        {editMode==='correct'&&<Field label="Correction reason" name="reason" required/>}
-        <div className="flex items-end gap-2"><Button type="submit" disabled={busy}>{busy?'Saving…':editMode==='create'?'Save draft':editMode==='edit'?'Update draft':'Create correction draft'}</Button><span className="text-xs text-slate-500">Money is validated as a decimal string to two places.</span></div>
+        <DsField label="Category"><select className="ds-select" name="category" defaultValue={editMode==='create'?'':text(selected||undefined,'category','')} required><option value="" disabled>Choose…</option>{categories.map(item=><option key={item}>{item}</option>)}</select></DsField>
+        <DsField label="Amount"><input className="ds-input" name="amount" required inputMode="decimal" placeholder="0.00" defaultValue={editMode==='create'?'':text(selected||undefined,'amount','')}/></DsField>
+        <DsField label="Currency"><input className="ds-input" name="currency" required defaultValue={editMode==='create'?'USD':text(selected||undefined,'currency','USD')}/></DsField>
+        <DsField label="Date"><input className="ds-input" name="expenseDate" required type="date" defaultValue={editMode==='create'?new Date().toISOString().slice(0,10):text(selected||undefined,'expense_date','')}/></DsField>
+        <DsField label="Facility"><select className="ds-select" name="facilityId" value={facilityForForm} onChange={e=>{setFacilityForForm(e.target.value);setDepartmentForForm('');}}><option value="">No facility</option>{lookups.facilities.map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select></DsField>
+        <DsField label="Department"><select className="ds-select" name="departmentId" value={departmentForForm} onChange={e=>setDepartmentForForm(e.target.value)}><option value="">No department</option>{lookups.departments.filter(item=>!facilityForForm||text(item,'facility_id')===facilityForForm).map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select></DsField>
+        <DsField label="Supplier"><select className="ds-select" name="supplierId" defaultValue={editMode==='create'?'':text(selected||undefined,'supplier_id','')}><option value="">No supplier</option>{lookups.suppliers.map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select></DsField>
+        <DsField label="Payment method"><select className="ds-select" name="paymentMethod" defaultValue={editMode==='create'?'':text(selected||undefined,'payment_method','')}><option value="">Not decided</option>{paymentMethods.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></DsField>
+        <DsField label="Reference number"><input className="ds-input" name="referenceNumber" defaultValue={editMode==='create'?'':text(selected||undefined,'reference_number','')}/></DsField>
+        <div className="md:col-span-2 xl:col-span-3"><DsField label="What was it for?"><textarea className="ds-input" name="description" required maxLength={2000} defaultValue={editMode==='create'?'':text(selected||undefined,'description','')}/></DsField></div>
+        {editMode==='correct'&&<DsField label="Reason for the correction"><input className="ds-input" name="reason" required/></DsField>}
+        <div className="flex items-end md:col-span-2 xl:col-span-4"><DsButton type="submit" disabled={busy}>{busy?'Saving…':editMode==='create'?'Save draft':editMode==='edit'?'Save changes':'Create correction'}</DsButton></div>
       </form>
-    </Panel>}
+    </DsPanel>}
 
-    <div className="grid gap-5 xl:grid-cols-[1.35fr_.65fr]">
-      <div className="space-y-4"><Panel title="Expense register" action={<span className="text-xs text-slate-500">{list.total} records</span>}>
-        <form className="mb-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-8" onSubmit={event=>{event.preventDefault();setOffset(0);setApplied({...filters});}}>
-          <input className="min-h-10 rounded-md border border-slate-300 px-3 text-sm xl:col-span-2" aria-label="Search expenses" placeholder="Expense number, description or reference" value={filters.search} onChange={e=>setFilters({...filters,search:e.target.value})}/>
-          <select className="min-h-10 rounded-md border border-slate-300 px-3 text-sm" aria-label="Filter by status" value={filters.status} onChange={e=>setFilters({...filters,status:e.target.value})}><option value="">All statuses</option>{statuses.map(item=><option key={item} value={item}>{item.replaceAll('_',' ')}</option>)}</select>
-          <select className="min-h-10 rounded-md border border-slate-300 px-3 text-sm" aria-label="Filter by category" value={filters.category} onChange={e=>setFilters({...filters,category:e.target.value})}><option value="">All categories</option>{categories.map(item=><option key={item}>{item}</option>)}</select>
-          <select className="min-h-10 rounded-md border border-slate-300 px-3 text-sm" aria-label="Filter by supplier" value={filters.supplierId||''} onChange={e=>setFilters({...filters,supplierId:e.target.value})}><option value="">All suppliers</option>{lookups.suppliers.map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select>
-          <select className="min-h-10 rounded-md border border-slate-300 px-3 text-sm" aria-label="Filter by department" value={filters.departmentId||''} onChange={e=>setFilters({...filters,departmentId:e.target.value})}><option value="">All departments</option>{lookups.departments.map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select>
-          <input className="min-h-10 rounded-md border border-slate-300 px-3 text-sm" aria-label="Start date" type="date" value={filters.dateFrom} onChange={e=>setFilters({...filters,dateFrom:e.target.value})}/>
-          <div className="flex gap-2"><input className="min-h-10 min-w-0 flex-1 rounded-md border border-slate-300 px-2 text-sm" aria-label="End date" type="date" value={filters.dateTo} onChange={e=>setFilters({...filters,dateTo:e.target.value})}/><Button type="submit" tone="quiet">Filter</Button></div>
-        </form>
-        {state==='loading'?<div className="p-8 text-center text-sm text-slate-500">Loading Expenses…</div>:state==='error'?<div role="alert" className="rounded-lg bg-rose-50 p-4 text-sm text-rose-800">{error}<button className="ml-3 underline" onClick={reload}>Retry</button></div>:<Rows rows={list.items} onSelect={row=>void openExpense(row)}/>}
-        <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-sm"><span className="text-slate-500">Page {page} of {totalPages}</span><div className="flex gap-2"><Button tone="quiet" disabled={offset===0} onClick={()=>setOffset(Math.max(0,offset-25))}>Previous</Button><Button tone="quiet" disabled={offset+25>=list.total} onClick={()=>setOffset(offset+25)}>Next</Button></div></div>
-      </Panel></div>
+    <DsSearch label="Search expenses" value={filters.search} onChange={value=>setFilters({...filters,search:value})} placeholder="Expense number, what it was for, or reference"/>
+    <DsSubHeader>
+      <DsChips label="Status" value={(filters.status||'all') as string} onChange={value=>setFilters({...filters,status:value==='all'?'':value})} options={[{value:'all',label:'All'},{value:'draft',label:'Drafts'},{value:'submitted',label:'Waiting for approval'},{value:'approved',label:'Approved'},{value:'paid',label:'Paid'},{value:'rejected',label:'Rejected'}]}/>
+      <div className="flex flex-wrap gap-2">
+        <select className="ds-select" style={{width:'auto'}} aria-label="Filter by category" value={filters.category} onChange={e=>setFilters({...filters,category:e.target.value})}><option value="">All categories</option>{categories.map(item=><option key={item}>{item}</option>)}</select>
+        <select className="ds-select" style={{width:'auto'}} aria-label="Filter by supplier" value={filters.supplierId||''} onChange={e=>setFilters({...filters,supplierId:e.target.value})}><option value="">All suppliers</option>{lookups.suppliers.map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select>
+        <select className="ds-select" style={{width:'auto'}} aria-label="Filter by department" value={filters.departmentId||''} onChange={e=>setFilters({...filters,departmentId:e.target.value})}><option value="">All departments</option>{lookups.departments.map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select>
+        <label className="flex items-center gap-2 text-sm font-semibold text-[var(--ds-ink-2)]">From<input className="ds-input" style={{width:'auto'}} aria-label="From date" type="date" value={filters.dateFrom} onChange={e=>setFilters({...filters,dateFrom:e.target.value})}/></label>
+        <label className="flex items-center gap-2 text-sm font-semibold text-[var(--ds-ink-2)]">To<input className="ds-input" style={{width:'auto'}} aria-label="To date" type="date" value={filters.dateTo} onChange={e=>setFilters({...filters,dateTo:e.target.value})}/></label>
+      </div>
+    </DsSubHeader>
 
-      <Panel title={selected?`Expense ${text(selected,'expense_number')}`:'Expense detail'}>
-        {!selected?<div className="rounded-lg border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">Select an Expense row to view its details, workflow and audit history.</div>:<div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2"><Status value={text(selected,'status','unknown')}/><span className="text-xs text-slate-500">Created {date(selected.created_at)}</span></div>
-          <dl className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-sm"><div><dt className="text-xs text-slate-500">Amount</dt><dd className="mt-1 font-semibold">{money(selected.amount,text(selected,'currency','USD'))}</dd></div><div><dt className="text-xs text-slate-500">Category</dt><dd className="mt-1 font-medium">{text(selected,'category')}</dd></div><div><dt className="text-xs text-slate-500">Expense date</dt><dd className="mt-1">{date(selected.expense_date)}</dd></div><div><dt className="text-xs text-slate-500">Created by</dt><dd className="mt-1">{text(selected,'created_by_name')}</dd></div><div><dt className="text-xs text-slate-500">Facility</dt><dd className="mt-1">{text(selected,'facility_name')}</dd></div><div><dt className="text-xs text-slate-500">Department</dt><dd className="mt-1">{text(selected,'department_name')}</dd></div><div className="col-span-2"><dt className="text-xs text-slate-500">Description</dt><dd className="mt-1 whitespace-pre-wrap">{text(selected,'description')}</dd></div><div><dt className="text-xs text-slate-500">Supplier</dt><dd className="mt-1">{text(selected,'supplier_name')}</dd></div><div><dt className="text-xs text-slate-500">Reference</dt><dd className="mt-1">{text(selected,'reference_number')}</dd></div></dl>
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
+      <DsPanel title="Expense register" description={state==='loading'?'Updating…':`${list.total.toLocaleString()} expense${list.total===1?'':'s'}`} flush label="Expense register">
+        {state==='loading'&&!list.items.length?<DsSkeletonRows rows={6} label="Loading expenses"/>:state==='error'?<div className="p-4"><DsAlert tone="error" title="Expenses could not be loaded.">{error} <button type="button" className="font-semibold underline" onClick={reload}>Try again</button></DsAlert></div>
+          :!list.items.length?<DsEmpty icon="building" title="No expenses match these filters" action={can('expenses.create')?<DsButton icon="plus" onClick={()=>{setFacilityForForm('');setDepartmentForForm('');setEditMode('create');}}>New expense</DsButton>:undefined}>Clear a filter, or record a new expense.</DsEmpty>
+          :<div className="ds-table-wrap"><table className="ds-table"><thead><tr><th>Expense</th><th className="ds-num">Amount</th><th>Status</th><th>Date</th><th>Category</th><th>Supplier</th></tr></thead><tbody>{list.items.map(row=><tr key={text(row,'id')} data-clickable="" aria-selected={selected?text(selected,'id')===text(row,'id'):false} onClick={()=>void openExpense(row)}>
+            <td><button type="button" className="font-bold text-[var(--ds-area)] hover:underline" onClick={e=>{e.stopPropagation();void openExpense(row);}}>{text(row,'expense_number')}</button><span className="block max-w-72 truncate text-[13px] text-[var(--ds-ink-3)]">{text(row,'description','')}</span></td>
+            <td className="ds-num font-semibold whitespace-nowrap">{money(row.amount,text(row,'currency','USD'))}</td><td><DsBadge tone={STATUS_TONE[text(row,'status')]??'neutral'} dot>{STATUS_LABEL[text(row,'status')]??text(row,'status')}</DsBadge></td>
+            <td className="whitespace-nowrap">{date(row.expense_date)}</td><td>{text(row,'category')}</td><td>{text(row,'supplier_name')}</td></tr>)}</tbody></table></div>}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ds-line)] px-4 py-3"><span className="text-sm text-[var(--ds-ink-3)]">Page {page} of {totalPages}</span><div className="flex gap-2"><DsButton variant="secondary" size="sm" disabled={offset===0} onClick={()=>setOffset(Math.max(0,offset-25))}>Previous</DsButton><DsButton variant="secondary" size="sm" disabled={offset+25>=list.total} onClick={()=>setOffset(offset+25)}>Next</DsButton></div></div>
+      </DsPanel>
+
+      <DsPanel title={selected?`Expense ${text(selected,'expense_number')}`:'Expense details'} label="Expense details">
+        {!selected?<DsEmpty icon="list" title="Choose an expense">Its details, approval steps and history appear here.</DsEmpty>:<div className="grid gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><DsBadge tone={STATUS_TONE[status]??'neutral'} dot>{STATUS_LABEL[status]??status}</DsBadge><span className="text-sm text-[var(--ds-ink-3)]">Created {date(selected.created_at)} by {text(selected,'created_by_name')}</span></div>
+          <p className="m-0 text-3xl font-bold">{money(selected.amount,text(selected,'currency','USD'))}</p>
+          <dl className="grid grid-cols-2 gap-3 text-sm">{([['Category',text(selected,'category')],['Date',date(selected.expense_date)],['Supplier',text(selected,'supplier_name')],['Department',text(selected,'department_name')],['Facility',text(selected,'facility_name')],['Reference',text(selected,'reference_number')]] as [string,string][]).map(([label,value])=><div key={label}><dt className="text-[var(--ds-ink-3)]">{label}</dt><dd className="m-0 font-semibold">{value}</dd></div>)}
+            <div className="col-span-2"><dt className="text-[var(--ds-ink-3)]">What it was for</dt><dd className="m-0 whitespace-pre-wrap">{text(selected,'description')}</dd></div></dl>
           <div className="flex flex-wrap gap-2">
-            {selected.status==='draft'&&can('expenses.update')&&<Button tone="quiet" disabled={busy} onClick={()=>{setFacilityForForm(text(selected,'facility_id',''));setDepartmentForForm(text(selected,'department_id',''));setEditMode('edit');}}>Edit draft</Button>}
-            {selected.status==='draft'&&can('expenses.submit')&&<Button disabled={busy} onClick={()=>void action('submit',{},'Submit this draft for approval?')}>Submit</Button>}
-            {selected.status==='submitted'&&can('expenses.approve')&&<Button disabled={busy} onClick={()=>void action('approve',{},'Approve this submitted Expense?')}>Approve</Button>}
-            {selected.status==='submitted'&&can('expenses.reject')&&<Button tone="danger" disabled={busy} onClick={()=>requestReason('reject','Rejection reason')}>Reject</Button>}
-            {['draft','submitted'].includes(text(selected,'status'))&&can('expenses.cancel')&&<Button tone="quiet" disabled={busy} onClick={()=>requestReason('cancel','Cancellation reason')}>Cancel</Button>}
-            {selected.status==='approved'&&can('expenses.pay')&&<Button disabled={busy} onClick={()=>{const method=prompt('Disbursement method: CASH, BANK_TRANSFER, MOBILE_MONEY, CARD, or OTHER');if(!method)return;const ref=prompt('Payment reference (optional)')||'';void action('pay',{paymentMethod:method,referenceNumber:ref},'Record this Expense as paid? Confirm the external disbursement has occurred.');}}>Record disbursement</Button>}
-            {['approved','paid'].includes(text(selected,'status'))&&can('expenses.void')&&<Button tone="danger" disabled={busy} onClick={()=>requestReason('void','Void reason')}>Void</Button>}
-            {['approved','paid'].includes(text(selected,'status'))&&can('expenses.correct')&&<Button tone="quiet" disabled={busy} onClick={()=>{setFacilityForForm(text(selected,'facility_id',''));setDepartmentForForm(text(selected,'department_id',''));setEditMode('correct');}}>Correct</Button>}
+            {status==='draft'&&can('expenses.submit')&&<DsButton disabled={busy} onClick={()=>setDialog({name:'submit',title:'Send for approval',submit:'Send for approval',description:'The finance manager will approve or reject it.'})}>Send for approval</DsButton>}
+            {status==='submitted'&&can('expenses.approve')&&<DsButton disabled={busy} onClick={()=>setDialog({name:'approve',title:'Approve expense',submit:'Approve',description:'Approved expenses can then be paid out.'})}>Approve</DsButton>}
+            {status==='approved'&&can('expenses.pay')&&<DsButton disabled={busy} onClick={()=>setDialog({name:'pay',title:'Record payment out',submit:'Record payment',description:'Confirm the money has been paid to the supplier.',pay:true})}>Record payment</DsButton>}
+            {status==='draft'&&can('expenses.update')&&<DsButton variant="secondary" disabled={busy} onClick={()=>{setFacilityForForm(text(selected,'facility_id',''));setDepartmentForForm(text(selected,'department_id',''));setEditMode('edit');}}>Edit draft</DsButton>}
+            {['approved','paid'].includes(status)&&can('expenses.correct')&&<DsButton variant="secondary" disabled={busy} onClick={()=>{setFacilityForForm(text(selected,'facility_id',''));setDepartmentForForm(text(selected,'department_id',''));setEditMode('correct');}}>Correct</DsButton>}
+            {status==='submitted'&&can('expenses.reject')&&<DsButton variant="danger" disabled={busy} onClick={()=>setDialog({name:'reject',title:'Reject expense',submit:'Reject',reason:'Why is it rejected?'})}>Reject</DsButton>}
+            {['draft','submitted'].includes(status)&&can('expenses.cancel')&&<DsButton variant="secondary" disabled={busy} onClick={()=>setDialog({name:'cancel',title:'Cancel expense',submit:'Cancel expense',reason:'Why is it cancelled?'})}>Cancel</DsButton>}
+            {['approved','paid'].includes(status)&&can('expenses.void')&&<DsButton variant="danger" disabled={busy} onClick={()=>setDialog({name:'void',title:'Void expense',submit:'Void',reason:'Why is it voided?'})}>Void</DsButton>}
           </div>
-          {selected.status==='paid'&&<p className="text-xs leading-5 text-amber-800">Disbursement status is recorded for workflow/audit only. Cash and bank movement must be reconciled in the organization’s external finance process.</p>}
-          <div className="border-t border-slate-100 pt-3"><h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Workflow history</h3>{history.length?<ol className="space-y-2">{history.map(item=><li key={text(item,'id')} className="rounded-md border border-slate-100 px-3 py-2"><div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold capitalize text-slate-800">{text(item,'event_type').replaceAll('_',' ')}</span><time className="text-xs text-slate-500">{date(item.occurred_at)}</time></div><p className="mt-1 text-xs text-slate-600">{text(item,'actor_name','Staff')}{item.reason?` · ${text(item,'reason')}`:''}</p></li>)}</ol>:<p className="text-sm text-slate-500">No workflow history is available.</p>}</div>
+          {status==='paid'&&<DsAlert tone="info">Recorded as paid for the approval history. Match it against the cash book or bank statement.</DsAlert>}
+          <div><h3 className="m-0 mb-2 text-base font-bold">History</h3>{history.length?<ol className="m-0 grid list-none gap-2 p-0">{history.map(item=><li key={text(item,'id')} className="rounded-[10px] border border-[var(--ds-line)] px-3 py-2"><div className="flex items-center justify-between gap-2"><span className="font-semibold capitalize">{text(item,'event_type').replaceAll('_',' ')}</span><time className="text-[13px] text-[var(--ds-ink-3)]">{date(item.occurred_at)}</time></div><p className="m-0 text-[13px] text-[var(--ds-ink-3)]">{text(item,'actor_name','Staff')}{item.reason?`: ${text(item,'reason')}`:''}</p></li>)}</ol>:<p className="m-0 text-[var(--ds-ink-3)]">No history yet.</p>}</div>
         </div>}
-      </Panel>
+      </DsPanel>
     </div>
-  </main>;
+
+    {dialog&&selected&&<ClinicalFormDialog title={dialog.title} description={dialog.description ?? `Expense ${text(selected,'expense_number')}, ${money(selected.amount,text(selected,'currency','USD'))}.`}
+      fields={dialog.pay?[{name:'paymentMethod',label:'Paid by',type:'select',required:true,options:paymentMethods.map(([value,label])=>({value,label}))},{name:'referenceNumber',label:'Payment reference (optional)'}]:dialog.reason?[{name:'reason',label:dialog.reason,type:'textarea',required:true}]:[]}
+      submitLabel={dialog.submit} onClose={()=>setDialog(null)}
+      onSubmit={async values=>{const name=dialog.name;setDialog(null);await action(name,dialog.pay?{paymentMethod:String(values.paymentMethod),referenceNumber:String(values.referenceNumber??'')}:dialog.reason?{reason:String(values.reason).trim()}:{});}}/>}
+  </DsPage>;
 }

@@ -31,18 +31,17 @@ test('Patients directory keeps its authenticated API, permission gates, and exis
   assert.match(component, /context\.organizationName/);
 });
 
-test('Patients directory has a fitted desktop table and a separate mobile record-card list', () => {
+test('Patients list uses the design system: big search, rows with a visible Open record button', () => {
   const component = read('src/components/modules/patient-management.tsx');
-  const styles = read('src/app/module-route.css');
+  const styles = read('src/app/ds.css');
 
-  assert.match(component, /className="module-table-wrap patients-table-wrap"/);
-  assert.match(component, /className="patients-mobile-list"/);
-  assert.match(component, /patient-mobile-open/);
-  assert.match(styles, /\.patients-table-wrap\s*\{\s*overflow:\s*visible/);
-  assert.match(styles, /@media\s*\(max-width:\s*760px\)/);
-  assert.match(styles, /\.patients-table-wrap\s*\{\s*display:\s*none/);
-  assert.match(styles, /\.patients-mobile-list\s*\{\s*display:\s*grid/);
-  assert.match(styles, /@media\s*\(max-width:\s*1150px\)/);
+  assert.match(component, /<DsPage area="clinical"/);
+  assert.match(component, /<DsSearch label="Search patients"/);
+  assert.match(component, /className="ds-rows" aria-label="Patient list"/);
+  assert.match(component, /<DsLinkButton href=\{`\/patients\/\$\{encodeURIComponent\(patient\.id\)\}`\} size="sm">Open record<\/DsLinkButton>/);
+  // Row actions sit in their own grid column (never clipped) and move under the row on phones.
+  assert.match(styles, /\.ds-row \{\s*display: grid; grid-template-columns: auto minmax\(0, 1fr\) auto;/);
+  assert.match(styles, /@media \(max-width: 900px\)[\s\S]*\.ds-row-actions \{ grid-column: 1 \/ -1;/);
 });
 
 test('Patient profile continues to use existing patient-scoped clinical sections', () => {

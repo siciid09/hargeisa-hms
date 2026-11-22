@@ -2,7 +2,8 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Icon } from '@/components/ui/icon';
+
+import { DsAlert, DsBadge, DsButton, DsEmpty, DsLinkButton, DsPage, DsPageHeader, DsPanel, DsSearch, DsSkeletonRows, initialsOf } from '@/components/ui/ds';
 import { PatientRegistrationFields, type AddressRegion, type PatientFormValues, type RegistrationExtrasValues } from './patient-registration-fields';
 import { formatSomalilandPhone, isValidLocalPhone } from '@/lib/somaliland';
 
@@ -95,6 +96,16 @@ function validationFields(details: unknown): Record<string, string> {
     }
   }
   return output;
+}
+
+function ageYears(dob: string | null): number | null {
+  if (!dob) return null;
+  const born = new Date(`${dob.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(born.valueOf())) return null;
+  const now = new Date();
+  let years = now.getUTCFullYear() - born.getUTCFullYear();
+  if (now.getUTCMonth() < born.getUTCMonth() || (now.getUTCMonth() === born.getUTCMonth() && now.getUTCDate() < born.getUTCDate())) years -= 1;
+  return years >= 0 ? years : null;
 }
 
 function displayDate(value: string | null) {
@@ -383,26 +394,44 @@ export function PatientManagement({ token }: { token: string }) {
     } finally { setSaving(false); }
   }
 
-  if (contextLoading) return <section className="module-view patients-page"><div className="module-heading"><div><div className="eyebrow"><span className="live-dot"/> MANAGEMENT</div><h1>Patients</h1><p>Organization-scoped patient records.</p></div></div><div className="module-panel module-skeleton" aria-label="Loading account permissions"><div className="module-skeleton-row"><i/><i/><i/><i/></div></div></section>;
-  if (contextError || !context) return <section className="module-view patients-page"><div className="module-heading"><div><div className="eyebrow"><span className="live-dot"/> MANAGEMENT</div><h1>Patients</h1><p>Organization-scoped patient records.</p></div></div><div className="module-panel module-message module-error"><div><strong>Patient access could not be loaded</strong><span>{contextError || 'Sign in again to continue.'}</span></div></div></section>;
+  if (contextLoading) return <DsPage area="clinical" label="Patients"><DsPageHeader icon="users" title="Patients" description="Find a patient by name, phone number or MRN, then open their record." /><DsPanel flush label="Loading"><DsSkeletonRows rows={6} label="Loading patient records" /></DsPanel></DsPage>;
+  if (contextError || !context) return <DsPage area="clinical" label="Patients"><DsPageHeader icon="users" title="Patients" /><DsAlert tone="error" title="Your access could not be checked.">{contextError || 'Sign in again and retry.'}</DsAlert></DsPage>;
 
-  return <section className="module-view patients-page" aria-labelledby="patients-title">
-    <div className="module-heading patients-heading"><div><div className="eyebrow"><span className="live-dot"/> PATIENT SERVICES <span className="patients-scope-label"><Icon name="shield" size={13}/>{context.organizationName}</span></div><h1 id="patients-title">Patient directory</h1><p>Find and manage patient records for your organization.</p></div><div className="patient-heading-actions"><span className="module-total"><Icon name="users" size={14}/>{canRead ? `${total.toLocaleString()} patients` : 'Access restricted'}</span>{canCreate && <button className="patient-primary-button btn-tone btn-confirm" onClick={startCreate}><Icon name="plus" size={15}/>Register patient</button>}</div></div>
-    {success && <div className="patient-success" role="status"><span>{success}</span><button onClick={() => setSuccess('')} aria-label="Dismiss">×</button></div>}
-    {!canRead ? <div className="module-panel module-unavailable"><div className="empty-symbol"><Icon name="shield" size={21}/></div><strong>Patient reading access is restricted</strong><span>Your role does not include patients.read, so patient records cannot be listed or opened.</span></div> : <div className="module-panel patients-directory-panel">
-      <div className="patients-directory-heading"><div><h2>Patient records</h2><p>Search by name, medical record number, phone, or email.</p></div><span>{loading ? 'Refreshing records' : `${rows.length} shown on this page`}</span></div>
-      <div className="module-toolbar patients-toolbar"><label className="module-search"><Icon name="search" size={17}/><input value={searchDraft} onChange={(event) => { setPage(1); setSearchDraft(event.target.value); }} placeholder="Search name, MRN, phone, or email…" aria-label="Search patients"/>{searchDraft && <button type="button" onClick={() => { setPage(1); setSearchDraft(''); }} aria-label="Clear search">×</button>}</label><div className="module-toolbar-meta"><span><Icon name="shield" size={13}/>{context.organizationName} · organization scoped</span><button className="module-refresh" onClick={() => setReload((value) => value + 1)} aria-label="Refresh patient records"><Icon name="arrow" size={15}/></button></div></div>
-      {listError ? <div className="module-message module-error"><div><strong>Patient records could not be loaded</strong><span>{listError}</span></div></div> : loading ? <div className="module-skeleton" aria-label="Loading patient records">{Array.from({ length: 5 }, (_, index) => <div className="module-skeleton-row" key={index}><i/><i/><i/><i/></div>)}</div> : rows.length === 0 ? <div className="module-empty"><div className="empty-symbol"><Icon name="users" size={21}/></div><strong>{search ? 'No matching patients' : 'No patient records yet'}</strong><span>{search ? 'Try a different name, MRN, phone, or email.' : 'There are no patient records to display in this organization.'}</span>{!search && canCreate && <button className="patient-secondary-button btn-tone btn-confirm" onClick={startCreate}>Register first patient</button>}</div> : <>
-        <div className="module-table-wrap patients-table-wrap"><table className="module-table patients-table"><thead><tr><th>Medical record no.</th><th>Patient</th><th>Sex</th><th>Date of birth</th><th>Status</th><th>Registered</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{rows.map((patient) => <tr key={patient.id}><td><span className="patient-mrn">{patient.medical_record_number}</span></td><td><span className="patient-table-name">{displayName(patient)}</span></td><td>{patient.sex_at_birth || 'Not recorded'}</td><td>{displayDate(patient.date_of_birth)}{patient.date_of_birth_estimated && <span className="patient-estimated"> estimated</span>}</td><td><span className={`status-pill ${patient.status.toLowerCase() === 'active' ? 'status-good' : 'status-neutral'}`}>{patient.status.replaceAll('_', ' ')}</span></td><td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(patient.created_at))}</td><td><a className="patient-row-action" href={`/patients/${encodeURIComponent(patient.id)}`}>View record <Icon name="arrow" size={13}/></a></td></tr>)}</tbody></table></div>
-        <div className="patients-mobile-list" aria-label="Patient records">{rows.map((patient) => <article className="patient-mobile-card" key={patient.id}>
-          <div className="patient-mobile-card-head"><div className="patient-mobile-identity"><span className="patient-mobile-avatar"><Icon name="users" size={17}/></span><div><h3>{displayName(patient)}</h3><span className="patient-mrn">{patient.medical_record_number}</span></div></div><span className={`status-pill ${patient.status.toLowerCase() === 'active' ? 'status-good' : 'status-neutral'}`}>{patient.status.replaceAll('_', ' ')}</span></div>
-          <dl className="patient-mobile-facts"><div><dt>Sex</dt><dd>{patient.sex_at_birth || 'Not recorded'}</dd></div><div><dt>Date of birth</dt><dd>{displayDate(patient.date_of_birth)}{patient.date_of_birth_estimated && <span className="patient-estimated"> · estimated</span>}</dd></div><div><dt>Registered</dt><dd>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(patient.created_at))}</dd></div></dl>
-          <a className="patient-mobile-open" href={`/patients/${encodeURIComponent(patient.id)}`}>Open patient record <Icon name="arrow" size={14}/></a>
-        </article>)}</div>
-      </>}
-      <div className="module-pagination"><span>{total === 0 ? 'No records' : `Showing ${(page - 1) * 10 + 1}–${Math.min(page * 10, total)} of ${total}`}</span><div><button disabled={page <= 1 || loading} onClick={() => setPage((value) => Math.max(1, value - 1))}>Previous</button><span>Page {page} of {Math.max(totalPages, 1)}</span><button disabled={page >= totalPages || loading} onClick={() => setPage((value) => value + 1)}>Next</button></div></div>
-    </div>}
-
+  // Design system (backlog 2026-11-22c item 4a): clinical area band, a big search that finds as you
+  // type, and list rows whose "Open record" button is always visible.
+  return <DsPage area="clinical" label="Patients">
+    <DsPageHeader icon="users" title="Patients" description="Find a patient by name, phone number or MRN, then open their record."
+      meta={<><span>{canRead ? `${total.toLocaleString()} patients` : 'Access restricted'}</span><span>{context.organizationName}</span></>}
+      actions={canCreate ? <DsButton variant="on-band" icon="plus" onClick={startCreate}>Register patient</DsButton> : undefined} />
+    {success && <DsAlert tone="success">{success} <button type="button" className="ml-2 font-semibold underline" onClick={() => setSuccess('')}>Dismiss</button></DsAlert>}
+    {!canRead ? <DsPanel title="Patient records are restricted"><DsEmpty icon="shield" title="Your role cannot list patients">Ask an administrator if you need to look up patient records.</DsEmpty></DsPanel> : <>
+      <DsSearch label="Search patients" value={searchDraft} onChange={(value) => { setPage(1); setSearchDraft(value); }} placeholder="Search name, MRN, phone, or email…"
+        hint="Results update as you type. Phone numbers work in any form: 063 412 3456, +252 63 412 3456 or the last digits." />
+      <DsPanel title={search ? `Results for “${search}”` : 'Patient record list'} description={loading ? 'Updating…' : total === 0 ? 'No records' : `Showing ${(page - 1) * 10 + 1}–${Math.min(page * 10, total)} of ${total.toLocaleString()}`}
+        actions={<DsButton variant="secondary" size="sm" onClick={() => setReload((value) => value + 1)} aria-label="Refresh patient records">Refresh</DsButton>} flush label="Patient records">
+        {listError ? <div className="p-4"><DsAlert tone="error" title="Patient records could not be loaded.">{listError}</DsAlert></div>
+          : loading && rows.length === 0 ? <DsSkeletonRows rows={6} label="Loading patient records" />
+          : rows.length === 0 ? <DsEmpty icon="users" title={search ? `No patient matches “${search}”` : 'No patient records yet'}
+              action={canCreate ? <DsButton icon="plus" onClick={startCreate}>{search ? 'Register a new patient' : 'Register first patient'}</DsButton> : undefined}>
+              {search ? 'Check the spelling, try part of the name, or search by phone or MRN.' : 'Registered patients will be listed here.'}</DsEmpty>
+          : <ul className="ds-rows" aria-label="Patient list">{rows.map((patient) => { const name = displayName(patient); const years = ageYears(patient.date_of_birth); return <li key={patient.id} className="ds-row">
+              <span className="ds-avatar" aria-hidden="true">{initialsOf(name)}</span>
+              <div className="min-w-0"><p className="ds-row-title"><a href={`/patients/${encodeURIComponent(patient.id)}`} className="hover:underline">{name}</a></p>
+                <p className="ds-row-meta"><span className="ds-mono">{patient.medical_record_number}</span>
+                  {years !== null && <span>{patient.date_of_birth_estimated ? '~' : ''}{years} years</span>}
+                  <span>{patient.sex_at_birth ? patient.sex_at_birth.replace(/^./, (c) => c.toUpperCase()) : 'Sex not recorded'}</span>
+                  <span>Registered {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(patient.created_at))}</span></p></div>
+              <div className="ds-row-actions">
+                {patient.status.toLowerCase() !== 'active' && <DsBadge tone="neutral">{patient.status.replaceAll('_', ' ')}</DsBadge>}
+                <DsLinkButton href={`/patients/${encodeURIComponent(patient.id)}`} size="sm">Open record</DsLinkButton>
+              </div>
+            </li>; })}</ul>}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ds-line)] px-4 py-3">
+          <span className="text-sm text-[var(--ds-ink-3)]">Page {page} of {Math.max(totalPages, 1)}</span>
+          <div className="flex gap-2"><DsButton variant="secondary" size="sm" disabled={page <= 1 || loading} onClick={() => setPage((value) => Math.max(1, value - 1))}>Previous</DsButton><DsButton variant="secondary" size="sm" disabled={page >= totalPages || loading} onClick={() => setPage((value) => value + 1)}>Next</DsButton></div>
+        </div>
+      </DsPanel>
+    </>}
     {(detailLoading || selected || detailError) && <div className="patient-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !detailLoading) { setSelected(null); setDetailError(''); } }}><section className="patient-dialog patient-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="patient-detail-title"><header><div><div className="eyebrow"><span className="live-dot"/> PATIENT RECORD</div><h2 id="patient-detail-title">{selected ? displayName(selected) : 'Patient details'}</h2></div><button className="patient-close" onClick={() => { setSelected(null); setDetailError(''); }} aria-label="Close patient details">×</button></header>{detailLoading ? <div className="module-skeleton" aria-label="Loading patient details"><div className="module-skeleton-row"><i/><i/><i/></div><div className="module-skeleton-row"><i/><i/><i/></div></div> : detailError ? <div className="module-message module-error"><div><strong>Patient details could not be loaded</strong><span>{detailError}</span></div></div> : selected && <><div className="patient-detail-meta"><span>MRN <strong>{selected.medical_record_number}</strong></span><span className={`status-pill ${selected.status.toLowerCase() === 'active' ? 'status-good' : 'status-neutral'}`}>{selected.status.replaceAll('_', ' ')}</span>{canUpdate && <button className="patient-secondary-button btn-tone btn-view" onClick={startEdit}>Edit patient</button>}</div>{relatedError && <div className="patient-form-error patient-related-error" role="alert">{relatedError}</div>}<div className="patient-detail-grid">{[
       ['First name', selected.first_name], ["Father's name", selected.middle_name], ["Grandfather's name", selected.last_name], ['Clan', selected.clan ?? null], ['Preferred name', selected.preferred_name],
       ['Sex', selected.sex_at_birth], ['Gender identity', selected.gender_identity], ['Date of birth', selected.date_of_birth ? `${displayDate(selected.date_of_birth)}${selected.date_of_birth_estimated ? ' (estimated)' : ''}` : null],
@@ -420,5 +449,5 @@ export function PatientManagement({ token }: { token: string }) {
       </li>)}</ul>
       <footer><button type="button" className="btn-tone btn-secondary" onClick={() => setShowDuplicates(false)}>Back to the form</button><button type="button" className="btn-tone btn-warn" onClick={() => { ignoreDuplicates.current = true; setShowDuplicates(false); patientFormRef.current?.requestSubmit(); }}>Ignore and continue</button></footer>
     </section></div>}
-  </section>;
+  </DsPage>;
 }

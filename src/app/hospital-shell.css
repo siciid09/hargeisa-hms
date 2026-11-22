@@ -1063,14 +1063,14 @@
   padding: 0 13px;
   border: 0;
   border-radius: 10px;
-  background: #1d4ed8;
+  background: #0b6b3a;
   color: #fff;
   font-size: 13px;
   font-weight: 700;
-  box-shadow: 0 2px 8px rgb(29 78 216 / .25);
+  box-shadow: 0 2px 8px rgb(11 107 58 / .28);
   cursor: pointer;
 }
-.hospital-app-launcher:hover { background: #1e40af; }
+.hospital-app-launcher:hover { background: #084f2b; }
 .hospital-app-launcher:focus-visible { outline: 3px solid rgb(37 99 235 / .45); outline-offset: 2px; }
 .hospital-header-menu-trigger { display: grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #64748b; cursor: pointer; }
 .hospital-header-menu-trigger:hover { background: #f1f5f9; color: #0f172a; }

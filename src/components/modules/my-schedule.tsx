@@ -1,23 +1,30 @@
 'use client';
 
-// My Schedule (owner request 2026-11-22): the signed-in staff member's own clinic hours (view only;
-// the department head edits them), upcoming shifts with clock in / clock out, and leave requests
-// with a form to ask for leave and cancel a pending request.
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+// My Schedule (design system, backlog 2026-11-22c item 4a): the signed-in staff member's week at a
+// glance — clinic hours, shifts, appointments and leave on a week calendar — with clock in / out
+// for the current shift and leave requests. Clinic hours are view only (the department head edits
+// them); only your own records are shown.
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { appointmentTypeLabel } from '@/lib/appointment-types';
+import { DsAlert, DsBadge, DsButton, DsEmpty, DsField, DsPage, DsPageHeader, DsPanel, DsSkeletonRows, DsSubHeader, type DsTone } from '@/components/ui/ds';
 
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
 type Row = Record<string, unknown> & { id: string };
 type Schedule = { staff: { id: string; name: string; title: string | null }; facilities: { id: string; name: string }[]; clinicHours: Row[]; shifts: Row[]; leave: Row[]; appointments?: Row[] };
+type Item = { kind: 'clinic' | 'shift' | 'appt' | 'leave'; key: string; title: string; detail: string };
 
 const LEAVE_TYPES = ['Annual leave', 'Sick leave', 'Maternity leave', 'Paternity leave', 'Study leave', 'Compassionate leave', 'Unpaid leave', 'Time off (hours)'];
-const LEAVE_STATE: Record<string, string> = { requested: 'Waiting for approval', under_review: 'Being reviewed', approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled' };
-const LEAVE_TONE: Record<string, string> = { requested: 'bg-amber-100 text-amber-900', under_review: 'bg-sky-100 text-sky-900', approved: 'bg-emerald-100 text-emerald-900', rejected: 'bg-rose-100 text-rose-900', cancelled: 'bg-slate-200 text-slate-700' };
+const LEAVE_STATE: Record<string, [string, DsTone]> = { requested: ['Waiting for approval', 'warn'], under_review: ['Being reviewed', 'info'], approved: ['Approved', 'good'], rejected: ['Rejected', 'bad'], cancelled: ['Cancelled', 'neutral'] };
 const SHIFT_STATE: Record<string, string> = { scheduled: 'Scheduled', in_progress: 'On shift now', completed: 'Completed', missed: 'Missed' };
-const input = 'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100';
-const btn = 'inline-flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-bold btn-tone';
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const str = (row: Row, key: string) => (row[key] === null || row[key] === undefined ? '' : String(row[key]));
+const hospitalToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(new Date());
+const addDays = (date: string, n: number) => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+// The working week in Somaliland starts on Saturday.
+const weekStart = (date: string) => addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 1) % 7));
+const dayLabel = (date: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
 export function MySchedule() {
   const shell = useHospitalContext();
@@ -28,6 +35,9 @@ export function MySchedule() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  const [offset, setOffset] = useState(0); // weeks from this week
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [today] = useState(hospitalToday);
 
   const api = useCallback(async <T,>(path: string, init?: RequestInit): Promise<T> => {
     const headers = new Headers(init?.headers);
@@ -63,69 +73,109 @@ export function MySchedule() {
     if (values.endDate < values.startDate) { setError('The last day cannot be before the first day.'); return; }
     void run('Leave requested. Your department head will review it.', () => api('/api/v1/leave-requests', { method: 'POST', body: JSON.stringify({
       facilityId: values.facilityId, leaveType: values.leaveType, startDate: values.startDate, endDate: values.endDate, reason: values.reason?.trim() || null,
-    }) })).then((ok) => { if (ok) form.reset(); });
+    }) })).then((ok) => { if (ok) { form.reset(); setLeaveOpen(false); } });
   }
 
+  const days = useMemo(() => { const start = addDays(weekStart(today), offset * 7); return Array.from({ length: 7 }, (_, i) => addDays(start, i)); }, [offset, today]);
+  const byDay = useMemo(() => {
+    const map = new Map<string, Item[]>();
+    if (!data) return map;
+    for (const date of days) {
+      const items: Item[] = [];
+      for (const l of data.leave) if (['approved', 'requested', 'under_review'].includes(str(l, 'workflowStatus')) && str(l, 'startDate') <= date && date <= str(l, 'endDate'))
+        items.push({ kind: 'leave', key: `l${l.id}`, title: str(l, 'leaveType'), detail: LEAVE_STATE[str(l, 'workflowStatus')]?.[0] ?? '' });
+      for (const s of data.shifts) if (str(s, 'startsAt').slice(0, 10) === date)
+        items.push({ kind: 'shift', key: `s${s.id}`, title: `${str(s, 'startsAt').slice(11)}–${str(s, 'endsAt').slice(11)} shift`, detail: [str(s, 'departmentName'), SHIFT_STATE[str(s, 'workflowStatus')]].filter(Boolean).join(', ') });
+      for (const c of data.clinicHours) if (Number(c.weekday) === weekday(date))
+        items.push({ kind: 'clinic', key: `c${c.id}${date}`, title: `Clinic ${str(c, 'startsAt')}–${str(c, 'endsAt')}`, detail: str(c, 'departmentName') });
+      for (const a of data.appointments ?? []) if (str(a, 'startsAt').slice(0, 10) === date)
+        items.push({ kind: 'appt', key: `a${a.id}`, title: `${str(a, 'startsAt').slice(11)} ${str(a, 'patientName')}`, detail: appointmentTypeLabel(str(a, 'appointmentType')) || str(a, 'reason') });
+      map.set(date, items);
+    }
+    return map;
+  }, [data, days]);
+
   if (!shell) return <main className="p-6">Loading…</main>;
-  return <main className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6 lg:p-8">
-    <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-sm font-bold uppercase tracking-wider text-blue-700">{shell.context.organizationName}</p>
-      <h1 className="mt-1 text-3xl font-bold text-slate-950">My Schedule</h1>
-      <p className="mt-1 text-base text-slate-600">{data ? `${data.staff.name}${data.staff.title ? ` · ${data.staff.title}` : ''}. ` : ''}Your clinic hours, shifts and leave. Only you can see this page&rsquo;s details.</p>
-    </header>
-    {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-base font-semibold text-emerald-900">{notice}</p>}
-    {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-base text-rose-800">{error}</p>}
-    {!data && !error && <p className="text-base text-slate-500">Loading…</p>}
+  const current = data?.shifts.find((s) => str(s, 'workflowStatus') === 'in_progress') ?? data?.shifts.find((s) => str(s, 'workflowStatus') === 'scheduled');
+  const onShift = current && str(current, 'workflowStatus') === 'in_progress';
+  const todaysAppointments = (data?.appointments ?? []).filter((a) => str(a, 'startsAt').slice(0, 10) === today);
+  const canRequest = permissions.has('leave_requests.create');
+
+  return <DsPage area="overview" label="My Schedule">
+    <DsPageHeader icon="calendar" title="My Schedule" description="Your clinic hours, shifts, appointments and leave. Only you can see these details."
+      meta={data ? <><span>{data.staff.name}{data.staff.title ? `, ${data.staff.title}` : ''}</span><span>{todaysAppointments.length} appointment{todaysAppointments.length === 1 ? '' : 's'} today</span></> : undefined}
+      actions={canRequest ? <DsButton variant="on-band" icon="plus" onClick={() => { setLeaveOpen(true); window.setTimeout(() => document.getElementById('leave-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0); }}>Request leave</DsButton> : undefined} />
+    {notice && <DsAlert tone="success">{notice}</DsAlert>}
+    {error && <DsAlert tone="error">{error}</DsAlert>}
+    {!data && !error && <DsPanel flush label="Loading"><DsSkeletonRows rows={4} label="Loading your schedule" /></DsPanel>}
 
     {data && <>
-      <section aria-label="Clinic hours" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-xl font-bold text-slate-900">Clinic hours</h2>
-        <p className="text-sm text-slate-600">The hours when patients can book appointments with you. To change them, ask your department head.</p>
-        {data.clinicHours.length ? <ul className="mt-3 grid gap-2 sm:grid-cols-2">{data.clinicHours.map((row) => <li key={row.id} className="rounded-xl border border-slate-200 p-3">
-          <p className="text-base font-bold text-slate-900">{str(row, 'day')} · {str(row, 'startsAt')}–{str(row, 'endsAt')}</p>
-          <p className="text-sm text-slate-600">{[str(row, 'departmentName'), str(row, 'locationName'), row.slotMinutes ? `${str(row, 'slotMinutes')}-minute appointments` : ''].filter(Boolean).join(' · ')}</p>
-        </li>)}</ul> : <p className="mt-3 rounded-lg bg-slate-50 p-4 text-base text-slate-600">No clinic hours are set for you.</p>}
+      <section aria-label="My shifts" className="ds-panel">
+        <div className="ds-panel-head"><div><h2>Shifts</h2><p>{current ? (onShift ? 'You are on shift now.' : 'Your next shift.') : 'No shifts are planned for you in the next 30 days.'}</p></div></div>
+        {current && <div className="ds-panel-body flex flex-wrap items-center justify-between gap-4">
+          <div><p className="m-0 text-2xl font-bold">{str(current, 'startsAt').slice(0, 10) === today ? 'Today' : dayLabel(str(current, 'startsAt').slice(0, 10))}, {str(current, 'startsAt').slice(11)}–{str(current, 'endsAt').slice(11)}</p>
+            <p className="m-0 text-[var(--ds-ink-3)]">{[str(current, 'departmentName'), str(current, 'shiftType')].filter(Boolean).join(', ')}</p></div>
+          {permissions.has('attendance.clock') && <DsButton size="lg" variant={onShift ? 'danger' : 'primary'} disabled={busy}
+            onClick={() => void run(onShift ? 'Clocked out.' : 'Clocked in.', () => api(`/api/v1/attendance/${onShift ? 'clock-out' : 'clock-in'}`, { method: 'POST', body: JSON.stringify({ shiftId: current.id, expectedVersion: Number(current.version) }) }))}>
+            {onShift ? 'Clock out' : 'Clock in'}</DsButton>}
+        </div>}
       </section>
 
-      {data.appointments && data.appointments.length > 0 && <section aria-label="My appointments" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-xl font-bold text-slate-900">My appointments (next 7 days)</h2>
-        <ul className="mt-3 divide-y divide-slate-100">{data.appointments.map((row) => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5"><div><p className="font-bold text-slate-900">{str(row, 'startsAt')}–{str(row, 'endsAt')} · {str(row, 'patientName')}</p><p className="text-sm text-slate-600">{[str(row, 'mrn'), appointmentTypeLabel(str(row, 'appointmentType')), str(row, 'departmentName'), str(row, 'reference')].filter(Boolean).join(' · ')}</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold capitalize text-slate-700">{str(row, 'status').replace(/_/g, ' ')}</span></li>)}</ul>
-      </section>}
-
-      <section aria-label="My shifts" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-xl font-bold text-slate-900">Shifts (next 30 days)</h2>
-        {data.shifts.length ? <ul className="mt-3 divide-y divide-slate-100">{data.shifts.map((row) => {
-          const state = str(row, 'workflowStatus');
-          return <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div><p className="text-base font-bold text-slate-900">{str(row, 'startsAt')} → {str(row, 'endsAt').slice(11)}</p>
-              <p className="text-sm text-slate-600">{[str(row, 'departmentName'), str(row, 'shiftType'), SHIFT_STATE[state] ?? state].filter(Boolean).join(' · ')}</p></div>
-            {permissions.has('attendance.clock') && (state === 'scheduled' || state === 'in_progress') && <button type="button" disabled={busy}
-              onClick={() => void run(state === 'scheduled' ? 'Clocked in.' : 'Clocked out.', () => api(`/api/v1/attendance/${state === 'scheduled' ? 'clock-in' : 'clock-out'}`, { method: 'POST', body: JSON.stringify({ shiftId: row.id, expectedVersion: Number(row.version) }) }))}
-              className={`${btn} ${state === 'scheduled' ? 'btn-confirm' : 'btn-warn'}`}>{state === 'scheduled' ? 'Clock in' : 'Clock out'}</button>}
-          </li>;
-        })}</ul> : <p className="mt-3 rounded-lg bg-slate-50 p-4 text-base text-slate-600">No shifts are planned for you in the next 30 days.</p>}
+      <section aria-label="Week" className="grid gap-3">
+        <DsSubHeader>
+          <div className="flex flex-wrap items-center gap-2">
+            <DsButton variant="secondary" size="sm" disabled={offset <= 0} onClick={() => setOffset((o) => o - 1)} aria-label="Previous week">Previous</DsButton>
+            <DsButton variant={offset === 0 ? 'primary' : 'secondary'} size="sm" onClick={() => setOffset(0)}>This week</DsButton>
+            <DsButton variant="secondary" size="sm" disabled={offset >= 3} onClick={() => setOffset((o) => o + 1)} aria-label="Next week">Next</DsButton>
+            <strong className="ml-2 text-lg">{dayLabel(days[0])} – {dayLabel(days[6])}</strong>
+          </div>
+          <div className="flex flex-wrap gap-2 text-sm" aria-label="Colour key"><span className="ds-ev ds-ev-clinic">Clinic hours</span><span className="ds-ev ds-ev-shift">Shift</span><span className="ds-ev ds-ev-appt">Appointment</span><span className="ds-ev ds-ev-leave">Leave</span></div>
+        </DsSubHeader>
+        <div className="ds-week">{days.map((date) => { const items = byDay.get(date) ?? []; return <div key={date} className="ds-week-day" data-today={date === today ? '' : undefined} aria-label={`${DAY_NAMES[weekday(date)]} ${dayLabel(date)}`}>
+          <header><span>{DAY_NAMES[weekday(date)]}{date === today ? ', today' : ''}</span><b>{Number(date.slice(8))}</b></header>
+          <div className="ds-week-items">{items.length ? items.map((item) => <span key={item.key} className={`ds-ev ds-ev-${item.kind}`}><b>{item.title}</b>{item.detail}</span>) : <span className="text-sm text-[var(--ds-ink-3)]">Free</span>}</div>
+        </div>; })}</div>
       </section>
 
-      <section aria-label="My leave" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-xl font-bold text-slate-900">Leave and time off</h2>
-        {permissions.has('leave_requests.create') && (data.facilities.length ? <form onSubmit={requestLeave} aria-label="Request leave" className="mt-3 grid gap-3 rounded-xl border border-blue-100 bg-blue-50/60 p-4 sm:grid-cols-2">
-          <label className="text-sm font-semibold text-slate-700">Type of leave<select name="leaveType" required className={`${input} mt-1`}><option value="">Choose…</option>{LEAVE_TYPES.map((type) => <option key={type}>{type}</option>)}</select></label>
-          <label className="text-sm font-semibold text-slate-700">Where you work<select name="facilityId" required className={`${input} mt-1`} defaultValue={data.facilities[0]?.id}>{data.facilities.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
-          <label className="text-sm font-semibold text-slate-700">First day<input name="startDate" type="date" required className={`${input} mt-1`} /></label>
-          <label className="text-sm font-semibold text-slate-700">Last day<input name="endDate" type="date" required className={`${input} mt-1`} /></label>
-          <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Reason (optional)<input name="reason" maxLength={2000} placeholder="e.g. Family wedding" className={`${input} mt-1`} /></label>
-          <div className="sm:col-span-2"><button type="submit" disabled={busy} className={`${btn} btn-confirm`}>Request leave</button></div>
-        </form> : <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">You are not assigned to a department yet, so leave cannot be requested here. Ask an administrator to add you to your department.</p>)}
-        {data.leave.length ? <ul className="mt-4 divide-y divide-slate-100">{data.leave.map((row) => {
-          const state = str(row, 'workflowStatus');
-          return <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div><p className="text-base font-bold text-slate-900">{str(row, 'leaveType')} · {str(row, 'startDate')} to {str(row, 'endDate')}</p>
-              <p className="text-sm text-slate-600">{str(row, 'reason')}{state === 'rejected' && row.rejectionReason ? ` · Reason for refusal: ${str(row, 'rejectionReason')}` : ''}</p></div>
-            <div className="flex items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${LEAVE_TONE[state] ?? 'bg-slate-100'}`}>{LEAVE_STATE[state] ?? state}</span>
-              {state === 'requested' && permissions.has('leave_requests.cancel') && <button type="button" disabled={busy} onClick={() => void run('Leave request cancelled.', () => api(`/api/v1/leave-requests/${row.id}/cancel`, { method: 'POST', body: JSON.stringify({ expectedVersion: Number(row.version) }) }))} className={`${btn} btn-secondary min-h-9`}>Cancel</button>}</div>
-          </li>;
-        })}</ul> : <p className="mt-3 text-base text-slate-600">No leave requests yet.</p>}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section aria-label="Clinic hours" className="ds-panel">
+          <div className="ds-panel-head"><div><h2>Clinic hours</h2><p>When patients can book with you. Your department head changes them.</p></div></div>
+          {data.clinicHours.length ? <ul className="ds-rows">{data.clinicHours.map((row) => <li key={row.id} className="ds-row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}>
+            <div><p className="ds-row-title">{str(row, 'day')}</p><p className="ds-row-meta">{[str(row, 'departmentName'), str(row, 'locationName')].filter(Boolean).join(', ')}</p></div>
+            <span className="text-right"><b>{str(row, 'startsAt')}–{str(row, 'endsAt')}</b><br /><span className="text-sm text-[var(--ds-ink-3)]">{row.slotMinutes ? `${str(row, 'slotMinutes')}-minute appointments` : ''}</span></span>
+          </li>)}</ul> : <DsEmpty icon="clock" title="No clinic hours are set for you">Your department head sets clinic hours when you see patients by appointment.</DsEmpty>}
+        </section>
+
+        <section aria-label="My appointments" className="ds-panel">
+          <div className="ds-panel-head"><div><h2>My appointments</h2><p>Today and the next four weeks.</p></div></div>
+          {(data.appointments ?? []).length ? <ul className="ds-rows">{(data.appointments ?? []).slice(0, 12).map((row) => <li key={row.id} className="ds-row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}>
+            <div className="min-w-0"><p className="ds-row-title">{str(row, 'startsAt').slice(0, 10) === today ? 'Today' : dayLabel(str(row, 'startsAt').slice(0, 10))} {str(row, 'startsAt').slice(11)}, {str(row, 'patientName')}</p>
+              <p className="ds-row-meta"><span className="ds-mono">{str(row, 'mrn')}</span><span>{appointmentTypeLabel(str(row, 'appointmentType'))}</span><span>{str(row, 'departmentName')}</span></p></div>
+            <DsBadge tone="info">{str(row, 'status').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())}</DsBadge>
+          </li>)}</ul> : <DsEmpty icon="calendar" title="No appointments booked with you">Appointments booked with you will appear here and on the week view.</DsEmpty>}
+        </section>
+      </div>
+
+      <section aria-label="My leave" className="ds-panel">
+        <div className="ds-panel-head"><div><h2>Leave and time off</h2><p>Your requests and their answers.</p></div>
+          {canRequest && !leaveOpen && data.leave.length > 0 && <DsButton variant="secondary" size="sm" icon="plus" onClick={() => setLeaveOpen(true)}>Request leave</DsButton>}</div>
+        {canRequest && (leaveOpen || data.leave.length === 0) && (data.facilities.length
+          ? <form id="leave-form" onSubmit={requestLeave} aria-label="Request leave" className="grid gap-3 border-b border-[var(--ds-line)] p-[18px] sm:grid-cols-2">
+              <DsField label="Type of leave"><select name="leaveType" required className="ds-select" defaultValue=""><option value="">Choose…</option>{LEAVE_TYPES.map((type) => <option key={type}>{type}</option>)}</select></DsField>
+              <DsField label="Where you work"><select name="facilityId" required className="ds-select" defaultValue={data.facilities[0]?.id}>{data.facilities.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></DsField>
+              <DsField label="First day"><input name="startDate" type="date" required className="ds-input" /></DsField>
+              <DsField label="Last day"><input name="endDate" type="date" required className="ds-input" /></DsField>
+              <div className="sm:col-span-2"><DsField label="Reason (optional)"><input name="reason" maxLength={2000} placeholder="e.g. Family wedding" className="ds-input" /></DsField></div>
+              <div className="flex gap-2 sm:col-span-2"><DsButton type="submit" disabled={busy}>Request leave</DsButton>{data.leave.length > 0 && <DsButton variant="ghost" onClick={() => setLeaveOpen(false)}>Close</DsButton>}</div>
+            </form>
+          : <div className="p-4"><DsAlert tone="warning" title="You are not in a department yet.">Leave cannot be requested here until an administrator adds you to your department.</DsAlert></div>)}
+        {data.leave.length ? <ul className="ds-rows">{data.leave.map((row) => { const state = str(row, 'workflowStatus'); const [label, tone] = LEAVE_STATE[state] ?? [state, 'neutral' as DsTone]; return <li key={row.id} className="ds-row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}>
+          <div className="min-w-0"><p className="ds-row-title">{str(row, 'leaveType')}: {dayLabel(str(row, 'startDate'))} to {dayLabel(str(row, 'endDate'))}</p>
+            <p className="ds-row-meta"><span>{str(row, 'reason')}</span>{state === 'rejected' && row.rejectionReason ? <span>Reason for refusal: {str(row, 'rejectionReason')}</span> : null}</p></div>
+          <div className="ds-row-actions"><DsBadge tone={tone} dot>{label}</DsBadge>
+            {state === 'requested' && permissions.has('leave_requests.cancel') && <DsButton variant="secondary" size="sm" disabled={busy} onClick={() => void run('Leave request cancelled.', () => api(`/api/v1/leave-requests/${row.id}/cancel`, { method: 'POST', body: JSON.stringify({ expectedVersion: Number(row.version) }) }))}>Cancel</DsButton>}</div>
+        </li>; })}</ul> : <DsEmpty icon="calendar" title="No leave requests yet">When you ask for leave, it shows here with your department head’s answer.</DsEmpty>}
       </section>
     </>}
-  </main>;
+  </DsPage>;
 }

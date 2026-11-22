@@ -1,0 +1,108 @@
+'use client';
+
+// Hargeisa Group Hospital design system components (backlog 2026-11-22c item 4). Styles: src/app/ds.css.
+// Wrap a page in <DsPage area="…"> and build it from these pieces so every module looks the same.
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import Link from 'next/link';
+import { Icon } from '@/components/ui/icon';
+
+export type DsArea = 'overview' | 'clinical' | 'finance' | 'operations' | 'people' | 'organization' | 'system';
+
+/** Page root: sets the area colour and the design-system typeface. */
+export function DsPage({ area, children, label }: { area: DsArea; children: ReactNode; label?: string }) {
+  return <main className="ds" data-area={area} aria-label={label}>{children}</main>;
+}
+
+/** Area header band: the coloured opening of every page. */
+export function DsPageHeader({ title, description, icon, actions, meta }: { title: string; description?: string; icon?: string; actions?: ReactNode; meta?: ReactNode }) {
+  return <section className="ds-band" aria-label={title}>
+    <div className="ds-band-title">
+      {icon && <span className="ds-band-icon" aria-hidden="true"><Icon name={icon} size={26} /></span>}
+      <div className="min-w-0"><h1>{title}</h1>{description && <p>{description}</p>}{meta && <div className="ds-band-meta">{meta}</div>}</div>
+    </div>
+    {actions && <div className="ds-band-actions">{actions}</div>}
+  </section>;
+}
+
+/** Sub-header: breadcrumbs on the left, filters or tabs on the right. */
+export function DsSubHeader({ crumbs, children }: { crumbs?: { label: string; href?: string }[]; children?: ReactNode }) {
+  return <div className="ds-subheader">
+    {crumbs && <nav aria-label="Breadcrumb"><ol className="ds-crumbs">{crumbs.map((c, i) => <li key={c.label} className="flex items-center gap-1.5">
+      {i > 0 && <span aria-hidden="true">/</span>}
+      {c.href && i < crumbs.length - 1 ? <Link href={c.href}>{c.label}</Link> : <span aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c.label}</span>}
+    </li>)}</ol></nav>}
+    {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+  </div>;
+}
+
+type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'on-band' | 'on-band-outline';
+const btnClass = (variant: Variant, size: 'sm' | 'md' | 'lg' = 'md') => `ds-btn ds-btn-${variant}${size === 'md' ? '' : ` ds-btn-${size}`}`;
+
+export function DsButton({ variant = 'primary', size = 'md', icon, children, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md' | 'lg'; icon?: string }) {
+  return <button type="button" {...props} className={`${btnClass(variant, size)} ${className}`}>{icon && <Icon name={icon} size={size === 'sm' ? 15 : 17} />}{children}</button>;
+}
+
+export function DsLinkButton({ href, variant = 'primary', size = 'md', icon, children, className = '' }: { href: string; variant?: Variant; size?: 'sm' | 'md' | 'lg'; icon?: string; children: ReactNode; className?: string }) {
+  return <Link href={href} className={`${btnClass(variant, size)} ${className}`}>{icon && <Icon name={icon} size={size === 'sm' ? 15 : 17} />}{children}</Link>;
+}
+
+/** The big, obvious search box. Results should update as the person types. */
+export function DsSearch({ value, onChange, label, placeholder, hint, onClear, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> & { value: string; onChange: (value: string) => void; label: string; hint?: string; onClear?: () => void }) {
+  return <div>
+    <label className="ds-search"><span className="sr-only">{label}</span>
+      <Icon name="search" size={22} />
+      <input type="search" {...props} value={value} placeholder={placeholder} aria-label={label} onChange={(e) => onChange(e.target.value)} />
+      {value && <button type="button" className="ds-search-clear" aria-label="Clear search" onClick={() => (onClear ? onClear() : onChange(''))}><Icon name="close" size={18} /></button>}
+    </label>
+    {hint && <p className="ds-search-hint">{hint}</p>}
+  </div>;
+}
+
+export function DsTabs<T extends string>({ tabs, value, onChange, label }: { tabs: { value: T; label: string; count?: number }[]; value: T; onChange: (value: T) => void; label: string }) {
+  return <div role="tablist" aria-label={label} className="ds-tabs">{tabs.map((t) => <button key={t.value} role="tab" type="button" aria-selected={value === t.value} onClick={() => onChange(t.value)}>
+    {t.label}{t.count !== undefined && <span className="ds-tab-count">{t.count}</span>}
+  </button>)}</div>;
+}
+
+export function DsChips<T extends string>({ options, value, onChange, label }: { options: { value: T; label: string }[]; value: T; onChange: (value: T) => void; label: string }) {
+  return <div role="group" aria-label={label} className="ds-chips">{options.map((o) => <button key={o.value} type="button" className="ds-chip" aria-pressed={value === o.value} onClick={() => onChange(o.value)}>{o.label}</button>)}</div>;
+}
+
+export function DsField({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  return <label className="ds-field"><span>{label}</span>{children}{hint && <small className="font-normal text-[13px] text-[var(--ds-ink-3)]">{hint}</small>}</label>;
+}
+
+export function DsPanel({ title, description, actions, children, flush, label }: { title?: string; description?: string; actions?: ReactNode; children: ReactNode; flush?: boolean; label?: string }) {
+  return <section className="ds-panel" aria-label={label ?? title}>
+    {(title || actions) && <div className="ds-panel-head"><div>{title && <h2>{title}</h2>}{description && <p>{description}</p>}</div>{actions && <div className="flex flex-wrap gap-2">{actions}</div>}</div>}
+    {flush ? children : <div className="ds-panel-body">{children}</div>}
+  </section>;
+}
+
+export type DsTone = 'neutral' | 'good' | 'warn' | 'bad' | 'info';
+export function DsBadge({ tone = 'neutral', dot, children }: { tone?: DsTone; dot?: boolean; children: ReactNode }) {
+  return <span className={`ds-badge ds-badge-${tone}${dot ? ' ds-badge-dot' : ''}`}>{children}</span>;
+}
+
+export function DsAlert({ tone, title, children }: { tone: 'error' | 'warning' | 'info' | 'success'; title?: string; children?: ReactNode }) {
+  return <div role={tone === 'error' || tone === 'warning' ? 'alert' : 'status'} className={`ds-alert ds-alert-${tone}`}><div>{title && <strong>{title}</strong>}{children}</div></div>;
+}
+
+export function DsEmpty({ icon = 'list', title, children, action }: { icon?: string; title: string; children?: ReactNode; action?: ReactNode }) {
+  return <div className="ds-empty"><span className="ds-empty-mark" aria-hidden="true"><Icon name={icon} size={26} /></span><h3>{title}</h3>{children && <p>{children}</p>}{action}</div>;
+}
+
+export function DsSkeletonRows({ rows = 5, label = 'Loading' }: { rows?: number; label?: string }) {
+  return <div aria-label={label} role="status" className="grid gap-4 p-5">{Array.from({ length: rows }, (_, i) => <div key={i} className="grid grid-cols-[44px_1fr_120px] items-center gap-4">
+    <span className="ds-skeleton" style={{ height: 44, borderRadius: 12 }} /><span className="grid gap-2"><span className="ds-skeleton" style={{ width: `${60 - (i % 3) * 12}%` }} /><span className="ds-skeleton" style={{ width: '35%', height: 10 }} /></span><span className="ds-skeleton" style={{ height: 34, borderRadius: 10 }} />
+  </div>)}</div>;
+}
+
+/** Numbers that matter for the page, in one strip. */
+export function DsStats({ items, label }: { items: { label: string; value: ReactNode }[]; label: string }) {
+  return <dl className="ds-stats" aria-label={label}>{items.map((s) => <div key={s.label} className="ds-stat"><dt>{s.label}</dt><dd>{s.value}</dd></div>)}</dl>;
+}
+
+export function initialsOf(name: string) {
+  return name.split(/\s+/).filter(Boolean).map((p) => p.replace(/^TEST-/i, '')).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?';
+}
