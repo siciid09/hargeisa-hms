@@ -39,6 +39,13 @@ test('admin onboards a staff login; first sign-in forces a password change', asy
   await fresh.getByLabel('Temporary password').fill(temporary);
   await fresh.getByLabel('New password', { exact: true }).fill(newPassword);
   await fresh.getByLabel('Repeat new password').fill(newPassword);
+  // Backlog 2026-11-22 item 12: every password field has a show/hide (eye) button.
+  const eyes = fresh.getByRole('button', { name: 'Show password' });
+  await expect(eyes).toHaveCount(3);
+  await eyes.nth(1).click();
+  await expect(fresh.getByLabel('New password', { exact: true })).toHaveAttribute('type', 'text');
+  await fresh.getByRole('button', { name: 'Hide password' }).click();
+  await expect(fresh.getByLabel('New password', { exact: true })).toHaveAttribute('type', 'password');
   await fresh.getByRole('button', { name: 'Save and continue' }).click();
   await fresh.waitForURL(/\/dashboard/);
   await expect(fresh.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();

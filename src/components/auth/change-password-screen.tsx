@@ -4,6 +4,7 @@
 // chooses their own password. After the change the session is refreshed so the new token no
 // longer carries the must-change flag.
 import { useRouter } from 'next/navigation';
+import { PasswordInput } from '@/components/ui/password-input';
 import { useEffect, useState } from 'react';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null; mustChangePassword?: boolean };
@@ -61,11 +62,11 @@ export function ChangePasswordScreen() {
       <div><h1 id="change-password-title" className="text-xl font-semibold text-slate-950">Choose your password</h1>
         <p className="mt-1 text-sm text-slate-600">You signed in with a temporary password. Choose your own to continue. Use at least 10 characters with letters and digits.</p></div>
       <label className="block text-sm"><span className="mb-1 block font-medium text-slate-700">Temporary password</span>
-        <input type="password" autoComplete="current-password" className={inputClass} value={current} onChange={(e) => setCurrent(e.target.value)} required /></label>
+        <PasswordInput label="Temporary password" autoComplete="current-password" className={inputClass} value={current} onChange={(e) => setCurrent(e.target.value)} required /></label>
       <label className="block text-sm"><span className="mb-1 block font-medium text-slate-700">New password</span>
-        <input type="password" autoComplete="new-password" className={inputClass} value={next} onChange={(e) => setNext(e.target.value)} required /></label>
+        <PasswordInput label="New password" autoComplete="new-password" className={inputClass} value={next} onChange={(e) => setNext(e.target.value)} required /></label>
       <label className="block text-sm"><span className="mb-1 block font-medium text-slate-700">Repeat new password</span>
-        <input type="password" autoComplete="new-password" className={inputClass} value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></label>
+        <PasswordInput label="Repeat new password" autoComplete="new-password" className={inputClass} value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></label>
       {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
       <button type="submit" disabled={busy} className="min-h-11 w-full rounded-lg bg-blue-700 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save and continue'}</button>
     </form>
