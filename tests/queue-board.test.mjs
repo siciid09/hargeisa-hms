@@ -35,6 +35,8 @@ const client = {
     if (/FROM hms\.queues q/.test(text)) return { rows: values[1] === ORG ? [{ id: QUEUE, facility_id: 'f1', department_id: 'd1', name: 'TEST-Queue', active: state.queueActive }] : [] };
     if (/FROM hms\.patients WHERE id/.test(text)) return { rowCount: 1, rows: [{}] };
     if (/pg_advisory_xact_lock/.test(text)) return { rows: [] };
+    // Pay first: these test queues have no pay-first service point.
+    if (/SELECT service_point FROM hms\.queues WHERE id = \$1/.test(text)) return { rows: [{ service_point: null }] };
     if (/status IN \('waiting','called','in_service'\) LIMIT 1/.test(text)) return { rows: state.duplicate ? [entryRow({ ticket_number: 'R-001' })] : [] };
     if (/count\(\*\) \+ 1 AS n/.test(text)) return { rows: [{ n: '7' }] };
     if (/INSERT INTO hms\.queue_entries/.test(text)) { const row = entryRow({ id: `c3000000-0000-4000-8000-00000000000${state.inserts.length}`, queue_id: values[0], ticket_number: values[4], priority: values[5], metadata: JSON.parse(values[7]), assigned_staff_id: values[8] }); state.inserts.push(row); state.last = row; state.byId[row.id] = row; return { rows: [row] }; }

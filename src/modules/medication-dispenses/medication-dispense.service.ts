@@ -1,3 +1,4 @@
+import { assertDispenseAllowed } from '@/modules/billing/pay-first';
 import {
   ConflictError,
   NotFoundError,
@@ -189,6 +190,8 @@ export async function createMedicationDispenseService(
         `, [data.medicationRequestId, organizationId]);
         const request = requestResult.rows[0];
         if (!request) throw new NotFoundError('Medication request was not found in this organization.');
+        // Pharmacy is pay-first (owner decision 1); emergency, inpatients and allowed-unpaid are exempt.
+        await assertDispenseAllowed(client, organizationId, data.medicationRequestId);
         if (request.patient_id !== data.patientId || request.medication_id !== data.medicationId) {
           throw new ValidationError('The medication request does not match the selected patient and medication.');
         }

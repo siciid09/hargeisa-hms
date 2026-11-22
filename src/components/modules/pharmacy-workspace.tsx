@@ -166,7 +166,8 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
   const [detail, setDetail] = useState<DetailState>({ status: initialRecordId ? 'loading' : 'idle', row: null, message: '' });
   const [detailRefreshKey, setDetailRefreshKey] = useState(0);
   const [catalogDialog, setCatalogDialog] = useState<{ mode: 'create' | 'edit'; row?: Row } | null>(null);
-  const [dispenseDialog, setDispenseDialog] = useState<{ row: Row; options: DispensingOptions | null; error: string; allergies?: AllergyRecord[]; allergyError?: string } | null>(null);
+  const [dispenseDialog, setDispenseDialog] = useState<{ row: Row; options: DispensingOptions | null; error: string; allergies?: AllergyRecord[]; allergyError?: string; payMessage?: string } | null>(null);
+  const [allowFor, setAllowFor] = useState<Row | null>(null);
   const [transitionDialog, setTransitionDialog] = useState<{ status: 'cancelled' | 'stopped'; row: Row } | null>(null);
   const [dialogBusy, setDialogBusy] = useState(false);
   const [toast, setToast] = useState('');
@@ -307,7 +308,9 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
           ? apiRequest<AllergyRecord[]>(`/api/v1/patients/${encodeURIComponent(patient)}/allergies?page=1&limit=100`, token).then((list) => ({ list: Array.isArray(list) ? list : [], error: '' }), (cause: unknown) => ({ list: [] as AllergyRecord[], error: cause instanceof Error ? cause.message : 'Allergies could not be loaded.' }))
           : Promise.resolve({ list: [] as AllergyRecord[], error: 'You cannot read allergies, so check them with the prescriber.' }),
       ]);
-      setDispenseDialog({ row, options, error: '', allergies: allergyResult.list.filter(isActiveAllergy), allergyError: allergyResult.error });
+      // Pharmacy is pay-first: tell the pharmacist before they fill in the form.
+      const pay = await apiRequest<{ state: string; message?: string }>(`/api/v1/billing/prescriptions/${encodeURIComponent(text(row, 'id'))}/pay-status`, token).catch(() => null);
+      setDispenseDialog({ row, options, error: '', allergies: allergyResult.list.filter(isActiveAllergy), allergyError: allergyResult.error, payMessage: pay?.state === 'not_paid' ? pay.message : undefined });
     } catch (error) {
       setDispenseDialog({ row, options: null, error: error instanceof Error ? error.message : 'Inventory availability could not be loaded.' });
     } finally { setDialogBusy(false); }
@@ -378,6 +381,14 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
       { name: 'fefoOverrideReason', label: 'FEFO override reason', type: 'textarea' as const, help: 'Required if you select a later expiry than the earliest available batch.' },
     ] : []),
   ] : [];
+
+  async function submitAllow(reason: string) {
+    if (!allowFor) return;
+    try {
+      await apiRequest('/api/v1/billing/clearances', token, { method: 'POST', body: JSON.stringify({ entityType: 'medication_request', entityId: text(allowFor, 'id'), reason: reason.trim() }) });
+      setToast('This prescription may be dispensed without payment. The reason is recorded.'); setAllowFor(null);
+    } catch (error) { setToast(error instanceof Error ? error.message : 'Could not allow dispensing without payment.'); }
+  }
 
   return <main className="mx-auto max-w-7xl space-y-5 p-4 pb-12 sm:p-6 lg:p-8">
     <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
@@ -466,6 +477,7 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
                     {recordEncounterId && permissions.has('admissions.read') && <Link href={`/admissions?encounterId=${encodeURIComponent(recordEncounterId)}`} className="min-h-9 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Admissions</Link>}
                   </div>}
                   {activeTab === 'orders' && permissions.has('medication_dispenses.create') && isMedicationRequestEligibleForDispense({ status: value(record, 'status'), intent: value(record, 'intent') }) && <div className="mt-4 border-t border-slate-100 pt-4"><button type="button" onClick={() => void openDispenseDialog(record)} className="min-h-9 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">Record dispense</button></div>}
+                  {activeTab === 'orders' && isMedicationRequestEligibleForDispense({ status: value(record, 'status'), intent: value(record, 'intent') }) && <div className="mt-2"><button type="button" onClick={() => setAllowFor(record)} className="min-h-9 rounded-lg px-3 text-xs btn-tone btn-warn">Allow without payment</button></div>}
                   {activeTab === 'orders' && canEndOrder && (permissions.has('medication_requests.cancel') || permissions.has('medication_requests.discontinue')) && <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                     {permissions.has('medication_requests.cancel') && <button type="button" onClick={() => setTransitionDialog({ status: 'cancelled', row: record })} className="min-h-9 rounded-lg border border-amber-300 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-50 btn-tone btn-danger">Cancel order</button>}
                     {permissions.has('medication_requests.discontinue') && <button type="button" onClick={() => setTransitionDialog({ status: 'stopped', row: record })} className="min-h-9 rounded-lg border border-rose-300 px-3 text-xs font-semibold text-rose-800 hover:bg-rose-50 btn-tone btn-danger">Discontinue order</button>}
@@ -500,7 +512,7 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     {dispenseDialog?.options && dispenseDialog.options.hasLinkedItem && dispenseDialog.options.inventoryReadable !== false && dispenseDialog.options.items.length === 0 && <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-3 sm:p-6"><section role="dialog" aria-modal="true" className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-2xl"><h2 className="text-lg font-semibold text-slate-950">Inventory link is inactive</h2><p className="mt-2 text-sm text-slate-600">This medication is linked to inventory, but it has no active inventory item. Activate an item before dispensing.</p><div className="mt-4 flex justify-end"><button type="button" onClick={() => setDispenseDialog(null)} className="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold btn-tone btn-secondary">Close</button></div></section></div>}
     {dispenseDialog?.options && (!dispenseDialog.options.hasLinkedItem || (dispenseDialog.options.inventoryReadable !== false && dispenseDialog.options.items.length > 0)) && <ClinicalFormDialog
       title="Record medication dispense"
-      alert={allergyMatches.length || dispenseDialog.allergyError ? allergyNote : undefined}
+      alert={[dispenseDialog.payMessage ? `NOT PAID: ${dispenseDialog.payMessage}` : '', allergyMatches.length || dispenseDialog.allergyError ? allergyNote : ''].filter(Boolean).join(' ') || undefined}
       description={`${allergyMatches.length || dispenseDialog.allergyError ? '' : `${allergyNote} `}${dispenseDialog.options.hasLinkedItem ? 'Stock is taken from the chosen batch when you save.' : 'This medicine is not linked to stock, so no stock is taken.'}`}
       fields={dispensingFields}
       initialValues={{ quantity: value(dispenseDialog.row, 'quantityPrescribed', 'quantity_prescribed') ?? '', unit: value(dispenseDialog.row, 'doseUnit', 'dose_unit') ?? '' }}
@@ -509,5 +521,8 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
       onClose={() => setDispenseDialog(null)}
       onSubmit={submitDispense}
     />}
+    {allowFor && <ClinicalFormDialog title="Allow without payment" description="Only the prescribing doctor, the department head or an administrator can allow this. The reason is recorded."
+      fields={[{ name: 'reason', label: 'Reason', type: 'textarea', required: true }]} submitLabel="Allow" onClose={() => setAllowFor(null)}
+      onSubmit={async (values) => { await submitAllow(String(values.reason ?? '')); }} />}
   </main>;
 }

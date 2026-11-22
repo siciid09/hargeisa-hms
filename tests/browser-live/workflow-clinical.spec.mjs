@@ -1,6 +1,7 @@
 // Front-desk and clinical workflows in the browser, one role each. TEST- data only.
 import { test, expect } from '@playwright/test';
 import { FACILITY, apiAs, hasCredentials, login, settle, tag, testPatientWithVisit, visibleErrors, watch } from './roles-lib.mjs';
+import { allowUnpaid } from './roles-lib.mjs';
 
 async function fillField(scope, label, value) {
   // Labels may carry a 'Required' badge, e.g. 'First name Required'.
@@ -64,6 +65,7 @@ test('pharmacist: dispenses a prescription', async ({ page }) => {
   const med = (meds.items ?? meds)[0];
   const rx = await doctor('POST', '/medication-requests', { patientId: patient.id, encounterId: encounter.id, medicationId: med.id, status: 'active', intent: 'order', priority: 'routine',
     authoredAt: new Date().toISOString(), doseText: 'TEST- 1 tab', doseQuantity: 1, doseUnit: 'tab', route: 'oral', frequencyText: 'three times daily', frequencyPerDay: 3, durationDays: 5, quantityPrescribed: 15, refillsAllowed: 0 });
+  await allowUnpaid('medication_request', rx.id); // pay first: payment is not part of this test
   const problems = watch(page);
   await login(page, 'PHARMACY');
   await page.goto('/pharmacy'); await settle(page);

@@ -26,6 +26,7 @@ import { PERMISSIONS } from '@/lib/permission-codes';
 import { errorResponse, successResponse } from '@/lib/response';
 import { patientSearchSql } from '@/lib/search-sql';
 import { HOSPITAL_TIME_ZONE } from '@/lib/staff-access';
+import { assertMayServe, queuePayStatuses } from '@/modules/billing/pay-first';
 import { writeAuditEvent } from '@/modules/audit/audit.writer';
 
 import {
@@ -146,7 +147,10 @@ export async function getQueueBoard(organizationId: string, queue: QueueScope, o
     ORDER BY CASE qe.status WHEN 'in_service' THEN 0 WHEN 'called' THEN 1 WHEN 'waiting' THEN 2 ELSE 3 END, ${QUEUE_ORDER_SQL}
     LIMIT 400
   `, values);
-  const entries = result.rows.map(mapEntry);
+  // Pay first (owner decision 1): Paid / Not paid on every active entry.
+  const active = result.rows.filter((r) => ['waiting', 'called', 'in_service'].includes(r.status));
+  const pay = await queuePayStatuses(organizationId, queue.service_point, active).catch((error) => { console.error('[queue] pay status failed', error); return {} as Awaited<ReturnType<typeof queuePayStatuses>>; });
+  const entries = result.rows.map((row) => ({ ...mapEntry(row), payStatus: pay[row.id] ?? null }));
   const count = (status: string) => entries.filter((e) => e.status === status).length;
   const waiting = entries.filter((e) => e.status === 'waiting' && e.joinedAt);
   const oldestWaitingAt = waiting.reduce<string | null>((oldest, e) => (!oldest || (e.joinedAt as string) < oldest ? e.joinedAt : oldest), null);
@@ -344,6 +348,12 @@ export async function callNext(auth: Auth, queueId: string, body: unknown = {}, 
 
 const actionBody = z.object({ reason: z.string().trim().max(500).nullable().optional() }).strict();
 
+/** Pay first (owner decision 1): service may not begin for an unpaid outpatient unless allowed. */
+async function checkPayFirst(client: PoolClient, auth: { organizationId: string }, current: EntryRow) {
+  const point = (await client.query<{ service_point: string | null }>('SELECT service_point FROM hms.queues WHERE id = $1', [current.queue_id])).rows[0]?.service_point ?? null;
+  await assertMayServe(client, auth, current, point);
+}
+
 async function lockEntry(client: PoolClient, organizationId: string, entryId: string) {
   const locked = await client.query<EntryRow & { q_facility_id: string }>(`
     SELECT ${ENTRY_COLUMNS}, q.facility_id AS q_facility_id FROM hms.queue_entries qe
@@ -384,6 +394,7 @@ export async function actOnQueueEntry(auth: Auth, entryId: string, action: Queue
   return transaction(async (client) => {
     const current = await lockEntry(client, auth.organizationId, entryId);
     const staffId = action === 'call' || action === 'start' ? await callerStaffId(auth, client) : null;
+    if (action === 'start' || (action === 'complete' && current.status !== 'in_service')) await checkPayFirst(client, auth, current);
     const row = await applyTransition(client, auth, current, action, parsed.data.reason?.trim() || null, now, { assignStaffId: staffId });
     // Lab/radiology "Done" when the doctor asked to see the results: back to the doctor's queue.
     const returnTo = action === 'complete' ? current.metadata?.returnTo as ReturnTo | undefined : undefined;
@@ -461,6 +472,7 @@ export async function finishConsult(auth: Auth, entryId: string, body: unknown, 
   const note = parsed.data.note?.trim() || null;
   return transaction(async (client) => {
     const current = await lockEntry(client, auth.organizationId, entryId);
+    if (current.status !== 'in_service') await checkPayFirst(client, auth, current);
     // Resolve every destination queue before changing anything, so a missing queue fails cleanly.
     const destinations: { outcome: string; queue: QueueScope }[] = [];
     for (const outcome of checked.outcomes) {

@@ -32,6 +32,7 @@ type Entry = {
   ticketNumber: string | null; priority: QueuePriority; status: string; assignedStaffId: string | null; assignedStaffName: string | null;
   joinedAt: string | null; calledAt: string | null; serviceStartedAt: string | null; completedAt: string | null;
   outcomes: string[]; note: string | null; fromEntryId: string | null; priorityReason: string | null; returnToDoctor: boolean;
+  payStatus?: { state: 'paid' | 'not_paid' | 'needs_price' | 'cleared' | 'exempt' | 'no_charge'; owed: string; label: string; clearedBy?: string | null; reason?: string | null } | null;
   returned?: { returned: boolean; queueName?: string; ticketNumber?: string | null; reason?: string } | null;
 };
 type Board = {
@@ -99,6 +100,8 @@ export function QueueWorkScreen() {
   const [now, setNow] = useState(() => Date.now());
   const [finishing, setFinishing] = useState<Entry | null>(null);
   const [checkInOpen, setCheckInOpen] = useState(false);
+  const [allowing, setAllowing] = useState<Entry | null>(null);
+  const [allowReason, setAllowReason] = useState('');
 
   const api = useCallback(async <T,>(path: string, init?: RequestInit, fallback = 'The queue could not be loaded.') => {
     const headers = new Headers(init?.headers);
@@ -159,6 +162,12 @@ export function QueueWorkScreen() {
     const updated = await post<Entry>(`${entry.id}:${action}`, `/api/v1/queue-entries/${encodeURIComponent(entry.id)}/actions/${action}`, {}, 'The queue could not be updated.');
     if (updated) setNotice(`${updated.ticketNumber ?? 'Patient'} ${message}.${updated.returned?.returned ? ` Sent back to the doctor: ${updated.returned.queueName} (ticket ${updated.returned.ticketNumber ?? '—'}).` : updated.returned ? ` ${updated.returned.reason}` : ''}`);
   }
+  // Pay first: the doctor in charge, department head or admin may allow an unpaid patient (reason required).
+  async function allowUnpaid() {
+    if (!allowing) return;
+    const saved = await post<{ basis: string }>(`${allowing.id}:allow`, '/api/v1/billing/clearances', { entityType: 'queue_entry', entityId: allowing.id, reason: allowReason.trim() }, 'Could not allow service without payment.');
+    if (saved) { setNotice(`${allowing.ticketNumber ?? 'Patient'} may be served without payment. The reason is recorded.`); setAllowing(null); setAllowReason(''); }
+  }
   async function sendBack(entry: Entry) {
     const updated = await post<Entry>(`${entry.id}:send-back`, `/api/v1/queue-entries/${encodeURIComponent(entry.id)}/actions/send-back`, {}, 'The patient could not be sent back.');
     if (updated?.returned?.returned) setNotice(`${updated.ticketNumber ?? 'Patient'} sent back to the doctor: ${updated.returned.queueName} (ticket ${updated.returned.ticketNumber ?? '—'}).`);
@@ -218,6 +227,14 @@ export function QueueWorkScreen() {
 
     {checkInOpen && queue && <CheckIn api={api} queue={queue} onDone={(entry) => { setCheckInOpen(false); setNotice(`${entry.patientName ?? 'Patient'} checked in — ticket ${entry.ticketNumber}${entry.assignedStaffName ? ` for ${entry.assignedStaffName}` : ''}.`); setTick((value) => value + 1); }} />}
 
+    {allowing && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/40 p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setAllowing(null); }}>
+      <form role="dialog" aria-modal="true" aria-label="Allow without payment" onSubmit={(e) => { e.preventDefault(); void allowUnpaid(); }} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
+        <h2 className="text-lg font-bold text-slate-900">Allow without payment</h2>
+        <p className="text-sm text-slate-600">{allowing.patientName} · {allowing.payStatus?.label}. Only the doctor in charge, the department head or an administrator can allow this. The reason is recorded.</p>
+        <label className="block text-sm font-semibold text-slate-700">Reason<textarea required minLength={3} maxLength={500} rows={3} value={allowReason} onChange={(e) => setAllowReason(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-base" placeholder="e.g. Severe pain; family is paying at the cashier now" /></label>
+        <div className="flex justify-end gap-2"><button type="button" onClick={() => setAllowing(null)} className={`${btn} btn-secondary`}>Cancel</button><button type="submit" disabled={Boolean(busy) || allowReason.trim().length < 3} className={`${btn} btn-warn`}>Allow</button></div>
+      </form>
+    </div>}
     {finishing && <FinishConsult api={api} entry={finishing} onCancel={() => setFinishing(null)}
       onDone={(result) => {
         setFinishing(null); setTick((value) => value + 1);
@@ -246,6 +263,7 @@ export function QueueWorkScreen() {
               : <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'complete', 'done')} className={`${btn} btn-confirm`}>Done</button>}
             {!isConsultQueue && entry.fromEntryId && !entry.returnToDoctor && <button type="button" disabled={Boolean(busy)} onClick={() => void sendBack(entry)} className={`${btn} btn-warn`}>Send back to doctor</button>}
             {entry.status === 'called' && <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'no_show', 'marked as no-show')} className={`${btn} btn-secondary`}>No-show</button>}
+            {entry.payStatus && UNPAID.has(entry.payStatus.state) && <button type="button" disabled={Boolean(busy)} onClick={() => { setAllowing(entry); setAllowReason(''); }} className={`${btn} btn-warn`}>Allow without payment</button>}
           </>}
         </EntryCard>)}
         {board && serving.length === 0 && <Empty>Press Call next to bring in the next patient.</Empty>}
@@ -283,6 +301,7 @@ function EntryCard({ entry, now, closed, children }: { entry: Entry; now: number
             ? <span className="text-slate-600">{STATUS_LABEL[entry.status] ?? entry.status} {time(entry.completedAt)}</span>
             : <span className={waitTone(waited)}>{entry.status === 'waiting' ? `Waiting ${formatWait(waited)}` : `Waited ${formatWait(waited)} · called ${time(entry.calledAt)}`}</span>}
         </p>
+        {entry.payStatus && !closed && <PayTag status={entry.payStatus} />}
         {(entry.priorityReason || entry.returnToDoctor) && <p className="mt-1 flex flex-wrap gap-1.5 text-xs">{entry.priorityReason && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">{entry.priorityReason}</span>}{entry.returnToDoctor && !closed && <span className="rounded bg-violet-100 px-1.5 py-0.5 font-bold text-violet-900">Back to the doctor when done</span>}</p>}
         {entry.note && <p className="mt-1 text-xs text-slate-700">Note: {entry.note}</p>}
         {closed && entry.outcomes.length > 0 && <p className="mt-1 text-xs font-medium text-slate-700">{entry.outcomes.map(outcomeLabel).join(' · ')}</p>}
@@ -291,6 +310,12 @@ function EntryCard({ entry, now, closed, children }: { entry: Entry; now: number
     {children && <div className="mt-3 flex flex-wrap gap-2">{children}</div>}
   </li>;
 }
+
+const PAY_TONE: Record<string, string> = { paid: 'bg-emerald-100 text-emerald-800', no_charge: 'bg-slate-100 text-slate-600', cleared: 'bg-sky-100 text-sky-900', exempt: 'bg-slate-100 text-slate-700', not_paid: 'bg-rose-100 text-rose-800', needs_price: 'bg-violet-100 text-violet-800' };
+function PayTag({ status }: { status: NonNullable<Entry['payStatus']> }) {
+  return <p className="mt-1 text-xs"><span title={status.reason ? `Reason: ${status.reason}${status.clearedBy ? ` (${status.clearedBy})` : ''}` : undefined} className={`rounded px-1.5 py-0.5 font-bold ${PAY_TONE[status.state] ?? 'bg-slate-100'}`}>{status.label}</span></p>;
+}
+const UNPAID = new Set(['not_paid', 'needs_price']);
 
 type Api = <T>(path: string, init?: RequestInit, fallback?: string) => Promise<T>;
 

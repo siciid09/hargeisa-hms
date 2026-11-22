@@ -103,3 +103,17 @@ export async function staffIdByFirstName(firstName) {
   const list = await admin('GET', `/staff?q=${encodeURIComponent(firstName)}&page=1&limit=5`);
   return (list ?? []).find((s) => (s.firstName ?? s.first_name) === firstName)?.id;
 }
+
+/** Pay first (billing decision 1): lets a workflow test serve an unpaid TEST- patient, the way an
+ *  administrator would ("Allow without payment", reason recorded). entityType: 'queue_entry' or
+ *  'medication_request'. For a queue, pass { queueId, patientId } to allow that patient's entries. */
+export async function allowUnpaid(entityType, target, reason = 'TEST- workflow test: payment not part of this test') {
+  const admin = await apiAs('ADMIN');
+  if (entityType === 'queue_entry' && typeof target === 'object') {
+    const board = await admin('GET', `/queues/${target.queueId}/board`);
+    const ids = board.entries.filter((e) => e.patientId === target.patientId && ['waiting', 'called', 'in_service'].includes(e.status)).map((e) => e.id);
+    for (const id of ids) await admin('POST', '/billing/clearances', { entityType, entityId: id, reason });
+    return ids;
+  }
+  return admin('POST', '/billing/clearances', { entityType, entityId: target, reason });
+}

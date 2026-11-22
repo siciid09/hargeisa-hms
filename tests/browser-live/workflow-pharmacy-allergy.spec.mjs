@@ -1,6 +1,7 @@
 // Backlog 2026-11-22 A2: the pharmacist sees an allergy warning before dispensing and must confirm it.
 import { test, expect } from '@playwright/test';
 import { apiAs, hasCredentials, login, settle, testPatientWithVisit, visibleErrors, watch } from './roles-lib.mjs';
+import { allowUnpaid } from './roles-lib.mjs';
 
 test('dispense dialog warns about a matching allergy and needs confirmation', async ({ page }) => {
   test.skip(!['PHARMACY', 'DOCTOR', 'RECEPTION'].every(hasCredentials), 'TEST- logins not configured');
@@ -11,6 +12,7 @@ test('dispense dialog warns about a matching allergy and needs confirmation', as
   await doctor('POST', `/patients/${patient.id}/allergies`, { patientId: patient.id, encounterId: encounter.id, substanceName: `${med.genericName} (TEST- rash)`, clinicalStatus: 'active', verificationStatus: 'confirmed', criticality: 'high', reactionSummary: 'Rash' });
   const rx = await doctor('POST', '/medication-requests', { patientId: patient.id, encounterId: encounter.id, medicationId: med.id, status: 'active', intent: 'order', priority: 'routine',
     authoredAt: new Date().toISOString(), doseText: 'TEST- 1 tab', doseQuantity: 1, doseUnit: 'tab', route: 'oral', frequencyText: 'three times daily', frequencyPerDay: 3, durationDays: 5, quantityPrescribed: 15, refillsAllowed: 0 });
+  await allowUnpaid('medication_request', rx.id); // pay first: payment is not part of this test
   const problems = watch(page);
   await login(page, 'PHARMACY');
   // Same link as the pharmacy queue's "Prescriptions" button.

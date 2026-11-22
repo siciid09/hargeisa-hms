@@ -4,6 +4,7 @@
 // where the pharmacist calls and completes them; the visit stays findable by search.
 import { test, expect } from '@playwright/test';
 import { FACILITY, apiAs, hasCredentials, login, settle, staffIdByFirstName, testPatientWithVisit, visibleErrors, watch } from './roles-lib.mjs';
+import { allowUnpaid } from './roles-lib.mjs';
 
 /** Fixed TEST- queues (found or created) so reruns reuse them. */
 async function testQueue(admin, name, servicePoint) {
@@ -24,7 +25,7 @@ test('OPD queue: check in, call next, finish with outcomes, pharmacy receives th
     for (const e of board.entries.filter((x) => ['waiting', 'called'].includes(x.status))) await admin('POST', `/queue-entries/${e.id}/actions/no_show`, {});
     for (const e of board.entries.filter((x) => x.status === 'in_service')) await admin('POST', `/queue-entries/${e.id}/actions/complete`, {});
   }
-  const { name } = await testPatientWithVisit('TEST-OPDQ');
+  const { name, patient: opdPatient } = await testPatientWithVisit('TEST-OPDQ');
   const doctorStaffId = await staffIdByFirstName('TEST-Doctor');
 
   // 1. Reception checks the patient in for the doctor.
@@ -39,6 +40,7 @@ test('OPD queue: check in, call next, finish with outcomes, pharmacy receives th
   if (doctorStaffId) await checkIn.getByLabel('Doctor').selectOption(doctorStaffId);
   await checkIn.getByRole('button', { name: 'Check in and give ticket' }).click();
   await expect(receptionPage.getByRole('status').filter({ hasText: /checked in — ticket R-\d{3}/ })).toBeVisible();
+  await allowUnpaid('queue_entry', { queueId: opd.id, patientId: opdPatient.id }); // pay first: payment is not part of this test
   expect(await visibleErrors(receptionPage)).toEqual([]);
 
   // 2. Doctor: My queue -> Call next -> arrived -> Finish consult (pharmacy + lab).
