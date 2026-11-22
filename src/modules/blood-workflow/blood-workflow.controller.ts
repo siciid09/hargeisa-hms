@@ -38,6 +38,7 @@ import {
   receiveIssue,
   returnIssue,
   manageBloodPolicy,
+  approveBloodPolicy,
   updateDonor,
 } from './blood-workflow.service';
 
@@ -202,6 +203,7 @@ export async function bloodWorkflowHandler(req: NextRequest, context: RouteConte
     else if (parts.length === 1 && parts[0] === 'grouping-results') result = await recordGroupingResult(scope, facilityId, actionKey, body);
     else if (parts.length === 1 && parts[0] === 'components') result = await createComponentType(scope, facilityId, actionKey, body);
     else if (parts.length === 1 && parts[0] === 'policies') result = await manageBloodPolicy(scope, facilityId, actionKey, body);
+    else if (parts.length === 2 && parts[0] === 'policies' && parts[1] === 'approve') result = await approveBloodPolicy(scope, facilityId, actionKey, body);
     else throw new ValidationError('Unsupported Blood Bank API operation.');
     return successResponse(result, method === 'PATCH' ? 200 : 201);
   } catch (error) {

@@ -3,19 +3,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { BloodTraceLookup } from './blood-trace-lookup';
+import { BloodDashboard, DonorMessagesPanel, PolicyStatusBanner, type PolicyApproval } from './blood-bank/blood-bank-dashboard';
 import { humanizeLabel } from '@/lib/labels';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string }; meta?: { total?: number } };
 type Row = Record<string, unknown>;
 type Facility = { id: string; name: string; code?: string };
-type Section = 'overview' | 'donors' | 'donorHistory' | 'donations' | 'screening' | 'qualificationHistory' | 'units' | 'unitReviewHistory' | 'movements' | 'requests' | 'requestDecisions' | 'crossmatches' | 'reservations' | 'issues' | 'receipts' | 'transfusions' | 'observations' | 'verifications' | 'reactions' | 'groupings' | 'components' | 'traceability' | 'settings';
+type Section = 'overview' | 'messages' | 'donors' | 'donorHistory' | 'donations' | 'screening' | 'qualificationHistory' | 'units' | 'unitReviewHistory' | 'movements' | 'requests' | 'requestDecisions' | 'crossmatches' | 'reservations' | 'issues' | 'receipts' | 'transfusions' | 'observations' | 'verifications' | 'reactions' | 'groupings' | 'components' | 'traceability' | 'settings';
 type Field = { name: string; label: string; type?: 'text' | 'number' | 'date' | 'datetime-local' | 'textarea' | 'select' | 'checkbox'; required?: boolean; options?: string[]; help?: string; defaultValue?: string };
 type Operation = { title: string; path: string; fields: Field[]; row?: Row; policyCorrection?: boolean };
 
 const sections: { id: Section; label: string; permission?: string }[] = [
   { id: 'overview', label: 'Overview', permission: 'blood_units.read' },
   { id: 'donors', label: 'Donors', permission: 'blood_donors.read' },
+  { id: 'messages', label: 'Donor messages', permission: 'blood_donors.read' },
   { id: 'donorHistory', label: 'Eligibility history', permission: 'blood_donors.read' },
   { id: 'donations', label: 'Donations & screening', permission: 'blood_donations.read' },
   { id: 'screening', label: 'Screening evidence', permission: 'blood_screening.read' },
@@ -286,13 +288,13 @@ export function BloodBankWorkspace() {
   const section = visibleSections.some((item) => item.id === requestedSection) ? requestedSection : visibleSections[0]?.id ?? 'overview';
 
   useEffect(() => {
-    if (!facilityId || section === 'traceability' || !has(sections.find((item) => item.id === section)?.permission)) return;
+    if (!facilityId || section === 'traceability' || section === 'messages' || !has(sections.find((item) => item.id === section)?.permission)) return;
     let active = true;
     const controller = new AbortController();
     const params = new URLSearchParams({ facilityId, limit: '100', offset: '0' });
     if (search.trim()) params.set('q', search.trim());
     if (status) params.set('status', status);
-    const listName: Record<Section, string> = { overview: 'overview', donors: 'donors', donorHistory: 'donor-eligibility', donations: 'donations', screening: 'donation-screening', qualificationHistory: 'donation-qualification-history', units: 'units', unitReviewHistory: 'unit-review-history', movements: 'movements', requests: 'requests', requestDecisions: 'request-decisions', crossmatches: 'crossmatches', reservations: 'reservations', issues: 'issues', receipts: 'issue-receipts', transfusions: 'transfusions', observations: 'transfusion-observations', verifications: 'transfusion-verifications', reactions: 'reactions', groupings: 'grouping-results', components: 'components', traceability: '', settings: 'policies' };
+    const listName: Record<Section, string> = { overview: 'overview', messages: '', donors: 'donors', donorHistory: 'donor-eligibility', donations: 'donations', screening: 'donation-screening', qualificationHistory: 'donation-qualification-history', units: 'units', unitReviewHistory: 'unit-review-history', movements: 'movements', requests: 'requests', requestDecisions: 'request-decisions', crossmatches: 'crossmatches', reservations: 'reservations', issues: 'issues', receipts: 'issue-receipts', transfusions: 'transfusions', observations: 'transfusion-observations', verifications: 'transfusion-verifications', reactions: 'reactions', groupings: 'grouping-results', components: 'components', traceability: '', settings: 'policies' };
     const load = async () => {
       await Promise.resolve();
       if (!active) return;
@@ -346,6 +348,27 @@ export function BloodBankWorkspace() {
   }
 
 
+  async function quickAction(label: string, path: string, body: Record<string, unknown>, workflow = false) {
+    setFormError(''); setError('');
+    try {
+      const url = workflow ? `/api/v1/blood-workflow/${path}?${new URLSearchParams({ facilityId })}` : path;
+      await read<unknown>(await apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': actionKey() }, body: JSON.stringify(body) }), `${label} could not be saved.`);
+      setReload((count) => count + 1);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : `${label} could not be saved.`); }
+  }
+
+  function extraActions(item: Row) {
+    const buttons = [];
+    if (section === 'donors' && has('blood_donors.update')) {
+      const consent = item.contactConsent === true;
+      buttons.push(<button key="consent" type="button" onClick={() => void quickAction('SMS consent', `/api/v1/blood-donors/${encodeURIComponent(String(item.id))}/contact-consent`, { consent: !consent })} className="rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-semibold btn-tone btn-secondary">{consent ? 'Withdraw SMS consent' : 'Record SMS consent'}</button>);
+    }
+    if (section === 'settings' && has('blood_policies.manage') && item.validationStatus !== 'LOCALLY_APPROVED') {
+      buttons.push(<button key="approve" type="button" onClick={() => void quickAction('Policy approval', 'policies/approve', { policyKey: item.policyKey, expectedVersion: Number(item.version) }, true)} className="rounded-md px-2.5 py-1.5 text-xs font-semibold btn-tone btn-confirm">Approve</button>);
+    }
+    return buttons;
+  }
+
   function rowActions(item: Row) {
     const state = String(item.status ?? item.eligibilityStatus ?? item.qualificationState ?? item.investigationState ?? '');
     const actions: [string, string][] = [];
@@ -372,7 +395,7 @@ export function BloodBankWorkspace() {
   }
 
   const columns: Record<Section, string[]> = {
-    overview: [], donors: ['donorNumber','fullName','sexAtBirth','dateOfBirth','donorType','phone','eligibilityStatus','lastDonationAt'], donorHistory: ['donorNumber','eligibilityStatus','reason','effectiveUntil','assessedByStaffId','assessedAt','supersedesId'], donations: ['donationNumber','donorNumber','donorId','donationType','collectedAt','screeningState','qualificationState','version'], screening: ['donationId','testCode','specimenReference','laboratoryResultId','externalResultReference','interpretation','status','performedAt','recordedAt'], qualificationHistory: ['donationNumber','decision','reason','decidedByStaffId','decidedAt'],
+    overview: [], messages: [], donors: ['donorNumber','fullName','sexAtBirth','dateOfBirth','donorType','phone','eligibilityStatus','contactConsent','lastDonationAt'], donorHistory: ['donorNumber','eligibilityStatus','reason','effectiveUntil','assessedByStaffId','assessedAt','supersedesId'], donations: ['donationNumber','donorNumber','donorId','donationType','collectedAt','screeningState','qualificationState','version'], screening: ['donationId','testCode','specimenReference','laboratoryResultId','externalResultReference','interpretation','status','performedAt','recordedAt'], qualificationHistory: ['donationNumber','decision','reason','decidedByStaffId','decidedAt'],
     units: ['unitNumber','componentType','aboGroup','rhD','volumeMl','expiresAt','storageLocationId','status','qualificationState','version'], unitReviewHistory: ['unitNumber','decision','reason','actorStaffId','decidedAt'], requests: ['requestNumber','medicalRecordNumber','patientName','componentType','quantityUnits','priority','status','requestedAt','version'], requestDecisions: ['requestNumber','decision','patientId','reason','actorStaffId','decidedAt'],
     movements: ['bloodUnitId','movementType','fromStatus','toStatus','bloodRequestId','bloodIssueId','reason','occurredAt'],
     crossmatches: ['requestNumber','unitNumber','sampleReference','methodReference','compatibilityInterpretation','validUntil','status','version'], reservations: ['unitNumber','bloodRequestId','patientId','status','expiresAt','reservedAt','version'],
@@ -396,7 +419,7 @@ export function BloodBankWorkspace() {
       </div>
     </header>
 
-    <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950"><strong>Clinical policy status:</strong> RESEARCH_BASELINE_PENDING_LOCAL_CLINICAL_VALIDATION. Facility policy values control screening, emergency issue, expiry and verification behavior.</div>
+    {(section === 'overview' || section === 'settings') && <PolicyStatusBanner approval={(overview?.policyApproval as PolicyApproval | undefined) ?? null} canManage={has('blood_policies.manage')} onOpenPolicies={() => { setRequestedSection('settings'); setError(''); setStatus(''); }} />}
     {facilityError && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{facilityError}</div>}
 
     <nav aria-label="Blood Bank sections" className="flex gap-2 overflow-x-auto border-b border-slate-200 pb-2">
@@ -422,8 +445,7 @@ export function BloodBankWorkspace() {
     {section === 'overview' && <>
       {loading && <div className="grid animate-pulse grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({ length: 8 }, (_, index) => <div key={index} className="h-24 rounded-xl bg-slate-100" />)}</div>}
       {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
-      {!loading && overview && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[['Available units','available'],['Reserved units','reserved'],['Expired units','expired'],['Quarantined units','quarantined'],['Requests pending','pending'],['Requests approved','approved'],['Active transfusions','active'],['Open reactions','open']].map(([label,key]) => <article key={key} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{valueLabel(overview[key])}</p></article>)}</div>}
-      {!loading && overview && <p className="text-sm text-slate-600">Expiring soon: {overview.expiringSoon === null ? 'Configure an expiry warning window in facility policy.' : valueLabel(overview.expiringSoon)}</p>}
+      {!loading && overview && <BloodDashboard overview={overview} onOpen={(next) => { if (visibleSections.some((item) => item.id === next)) { setRequestedSection(next as Section); setError(''); setStatus(''); } }} />}
       {!loading && !overview && !error && <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">No facility census is available.</p>}
     </>}
 
@@ -432,14 +454,16 @@ export function BloodBankWorkspace() {
       {facilityId ? <BloodTraceLookup token={token} facilityId={facilityId} canTraceDonors={has('blood_traceability.read')} /> : <p className="text-sm text-slate-600">Choose a facility first.</p>}
     </section>}
 
-    {section !== 'overview' && section !== 'traceability' && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    {section === 'messages' && <DonorMessagesPanel apiFetch={apiFetch} canUpdate={has('blood_donors.update')} hospitalName={shell.context.organizationName} />}
+
+    {section !== 'overview' && section !== 'traceability' && section !== 'messages' && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       {loading ? <div className="animate-pulse space-y-3 p-5" aria-label="Loading Blood Bank records">{Array.from({ length: 5 }, (_, index) => <div key={index} className="h-12 rounded-lg bg-slate-100" />)}</div>
         : error ? <div role="alert" className="m-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>
           : rows.length === 0 ? <div className="p-12 text-center"><div className="mx-auto mb-3 grid size-10 place-items-center rounded-full bg-slate-100 text-lg text-slate-500">—</div><h3 className="font-semibold text-slate-800">No records found</h3><p className="mt-1 text-sm text-slate-500">Change filters or create the first record for this facility.</p></div>
-            : <div className="overflow-x-auto"><table className="min-w-full divide-y divide-slate-200 text-left text-sm"><thead className="bg-slate-50"><tr>{columns[section].map((column) => <th key={column} scope="col" className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{humanizeLabel(column)}</th>)}<th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{rows.map((item) => <tr key={String(item.id)} className="align-top hover:bg-slate-50/70">{columns[section].map((column) => <td key={column} className="max-w-64 whitespace-nowrap px-4 py-3 text-slate-700">{column === 'configuration' ? <code className="block max-w-72 truncate text-xs" title={valueLabel(item[column])}>{valueLabel(item[column])}</code> : valueLabel(item[column])}</td>)}<td className="min-w-52 px-4 py-3"><div className="flex flex-wrap gap-1.5">{rowActions(item)}</div></td></tr>)}</tbody></table></div>}
+            : <div className="overflow-x-auto"><table className="min-w-full divide-y divide-slate-200 text-left text-sm"><thead className="bg-slate-50"><tr>{columns[section].map((column) => <th key={column} scope="col" className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{humanizeLabel(column)}</th>)}<th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{rows.map((item) => <tr key={String(item.id)} className="align-top hover:bg-slate-50/70">{columns[section].map((column) => <td key={column} className="max-w-64 whitespace-nowrap px-4 py-3 text-slate-700">{column === 'configuration' ? <code className="block max-w-72 truncate text-xs" title={valueLabel(item[column])}>{valueLabel(item[column])}</code> : column === 'validationStatus' ? (item[column] === 'LOCALLY_APPROVED' ? <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">Approved for this hospital</span> : <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">Waiting for approval</span>) : column === 'contactConsent' ? (item[column] === true ? 'SMS: yes' : 'No') : valueLabel(item[column])}</td>)}<td className="min-w-52 px-4 py-3"><div className="flex flex-wrap gap-1.5">{rowActions(item)}{extraActions(item)}</div></td></tr>)}</tbody></table></div>}
     </section>}
 
-    <footer className="flex flex-col gap-2 border-t border-slate-200 pt-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between"><span>{rows.length} records shown · facility scoped</span><span>Every controlled status change uses a named workflow action.</span></footer>
+    {section !== 'messages' && section !== 'overview' && <footer className="flex flex-col gap-2 border-t border-slate-200 pt-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between"><span>{rows.length} records shown · facility scoped</span><span>Every controlled status change uses a named workflow action.</span></footer>}
 
     {operation && <div role="presentation" className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-3" onMouseDown={(event) => { if (event.target === event.currentTarget && !formBusy) setOperation(null); }}><section role="dialog" aria-modal="true" aria-labelledby="blood-action-title" className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wide text-rose-700">Blood Bank action</p><h2 id="blood-action-title" className="mt-1 text-xl font-semibold text-slate-950">{operation.title}</h2></div><button type="button" onClick={() => setOperation(null)} disabled={formBusy} aria-label="Close" className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100">✕</button></div>
       <form onSubmit={submitOperation} className="mt-5 space-y-4"><div className="grid gap-4 sm:grid-cols-2">{operation.fields.map((field) => <label key={field.name} className={`grid gap-1.5 text-sm font-medium text-slate-700 ${field.type === 'textarea' ? 'sm:col-span-2' : ''}`}>{field.label}{field.type === 'textarea' ? <textarea name={field.name} required={field.required} rows={3} defaultValue={field.defaultValue} className="rounded-lg border border-slate-300 px-3 py-2 font-normal" /> : field.type === 'select' ? <select name={field.name} required={field.required} defaultValue={field.defaultValue ?? ''} className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal"><option value="">Select…</option>{field.options?.filter((option) => option !== '').map((option) => <option key={option} value={option}>{option.replaceAll('_',' ')}</option>)}</select> : <input name={field.name} type={field.type ?? 'text'} required={field.required} step={field.type === 'number' ? 'any' : undefined} defaultValue={field.name === 'expectedVersion' ? String(operation.row?.version ?? '') : field.defaultValue} className="rounded-lg border border-slate-300 px-3 py-2 font-normal" />}{field.help && <span className="text-xs font-normal text-slate-500">{field.help}</span>}</label>)}</div>
