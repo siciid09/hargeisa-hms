@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { passwordRuleProblem } from '@/lib/password-rule';
 
 const optionalNullableText = (max: number) =>
   z.string().trim().max(max).nullable().optional();
@@ -31,8 +32,13 @@ export const profileUpdateSchema = z.object({
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1).max(200),
-    newPassword: z.string().min(8).max(200),
-    confirmPassword: z.string().min(8).max(200),
+    newPassword: z.string().max(200),
+    confirmPassword: z.string().max(200),
+  })
+  .superRefine((value, ctx) => {
+    // One password rule for staff accounts (src/lib/password-rule.ts).
+    const problem = passwordRuleProblem(value.newPassword);
+    if (problem) ctx.addIssue({ code: 'custom', path: ['newPassword'], message: problem });
   })
   .refine((value) => value.newPassword === value.confirmPassword, {
     path: ['confirmPassword'],

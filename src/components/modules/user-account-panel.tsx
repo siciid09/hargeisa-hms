@@ -3,6 +3,7 @@
 // Users & Access account controls (backlog 2026-11-21 item 5): edit name and phone, suspend or
 // reactivate, set a temporary password, change a role's start/end dates, and the audit history.
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { PASSWORD_RULE_TEXT, passwordRuleProblem } from '@/lib/password-rule';
 
 type ApiFetch = (path: string, init?: RequestInit) => Promise<Response>;
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
@@ -105,8 +106,8 @@ export function UserAccountPanel({ apiFetch, userId, canUpdate, onChanged }: { a
       {mode === 'password' && <form className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3" aria-label="Set temporary password" onSubmit={(event: FormEvent) => { event.preventDefault(); void post('temporary-password', { temporaryPassword: password }, `Temporary password set. Give it to the person privately: ${password} — they must choose a new one when they next sign in.`); }}>
         <p className="text-sm text-amber-900">Use this when someone forgets their password. They must change it the next time they sign in.</p>
         <label className="mt-2 block text-sm font-semibold text-amber-900">Temporary password<span className="mt-1 flex gap-2"><input required minLength={10} maxLength={72} className={`${field} mt-0 font-mono`} value={password} onChange={(e) => setPassword(e.target.value)} /><button type="button" className={`${btn} btn-secondary`} onClick={() => setPassword(generatePassword())}>New</button></span></label>
-        <p className="mt-1 text-xs text-amber-800">At least 10 characters with letters and digits.</p>
-        <div className="mt-3 flex gap-2"><button type="submit" disabled={busy || password.length < 10} className={`${btn} btn-warn`}>{busy ? 'Saving…' : 'Set password'}</button><button type="button" className={`${btn} btn-secondary`} onClick={() => setMode('')}>Cancel</button></div>
+        <p className="mt-1 text-xs text-amber-800">{PASSWORD_RULE_TEXT}</p>
+        <div className="mt-3 flex gap-2"><button type="submit" disabled={busy || passwordRuleProblem(password) !== null} className={`${btn} btn-warn`}>{busy ? 'Saving…' : 'Set password'}</button><button type="button" className={`${btn} btn-secondary`} onClick={() => setMode('')}>Cancel</button></div>
       </form>}
     </div>}
 

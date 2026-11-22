@@ -15,14 +15,14 @@ import { PERMISSIONS } from '@/lib/permission-codes';
 import { errorResponse, successResponse } from '@/lib/response';
 import { ACTIVE_STAFF_EMPLOYMENT_SQL } from '@/lib/staff-access';
 import { writeAuditEvent } from '@/modules/audit/audit.writer';
+import { passwordRuleProblem } from '@/lib/password-rule';
 
 type Auth = { userId: string; organizationId: string };
 
 /** Temporary password rules (also shown in the UI): 10-72 chars, a letter and a digit, not the email. */
 export function temporaryPasswordProblem(password: string, email: string): string | null {
-  if (password.length < 10) return 'The temporary password must be at least 10 characters.';
-  if (password.length > 72) return 'The temporary password must be at most 72 characters.';
-  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return 'The temporary password must contain letters and digits.';
+  const problem = passwordRuleProblem(password);
+  if (problem) return `Temporary password: ${problem}`;
   const local = email.split('@')[0]?.toLowerCase() ?? '';
   if (local.length >= 3 && password.toLowerCase().includes(local)) return 'The temporary password must not contain the email name.';
   return null;

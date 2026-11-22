@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { PASSWORD_RULE_TEXT, passwordRuleProblem } from '@/lib/password-rule';
 
 type Role = { id: string; code: string; name: string; active?: boolean };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
@@ -16,8 +17,8 @@ export function generateTemporaryPassword() {
 }
 
 export function passwordHint(password: string, email: string) {
-  if (password.length < 10) return 'At least 10 characters.';
-  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return 'Use letters and digits.';
+  const problem = passwordRuleProblem(password);
+  if (problem) return problem;
   const local = email.split('@')[0]?.toLowerCase() ?? '';
   if (local.length >= 3 && password.toLowerCase().includes(local)) return 'Must not contain the email name.';
   return '';
@@ -76,7 +77,7 @@ export function StaffLoginOnboarding({ staffId, defaultEmail, token, onCreated }
     <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Temporary password</span>
       <span className="flex gap-2"><input type="text" autoComplete="new-password" spellCheck={false} className={`${inputClass} font-mono`} value={password} onChange={(e) => setPassword(e.target.value)} required aria-describedby="temp-password-hint" />
         <button type="button" onClick={() => setPassword(generateTemporaryPassword())} className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 btn-tone btn-confirm">Generate</button></span>
-      <span id="temp-password-hint" className={`mt-1 block text-xs ${hint ? 'text-amber-800' : 'text-slate-500'}`}>{hint || 'They must change it the first time they sign in.'}</span></label>
+      <span id="temp-password-hint" className={`mt-1 block text-xs ${hint ? 'text-amber-800' : 'text-slate-500'}`}>{hint || `${PASSWORD_RULE_TEXT} They must change it the first time they sign in.`}</span></label>
     <fieldset className="text-sm"><legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Roles</legend>
       {roles === null ? <p className="text-slate-500">Loading roles…</p> : <div className="grid gap-1 sm:grid-cols-2">{roles.map((r) => <label key={r.id} className="flex items-center gap-2">
         <input type="checkbox" checked={selected.includes(r.id)} onChange={(e) => setSelected((s) => e.target.checked ? [...s, r.id] : s.filter((x) => x !== r.id))} />{r.name}</label>)}</div>}

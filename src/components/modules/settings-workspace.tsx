@@ -4,6 +4,7 @@ import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react
 import { AddressListsAdmin } from './address-lists-admin';
 import { Icon } from '@/components/ui/icon';
 import { PasswordInput } from '@/components/ui/password-input';
+import { PASSWORD_RULE_TEXT, passwordRuleProblem } from '@/lib/password-rule';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { ChoiceSelect } from '@/components/ui/choice-select';
 import { CURRENCIES } from '@/lib/form-options';
@@ -263,8 +264,9 @@ export function SettingsWorkspace({ token, initialSection = 'general' }: { token
     event.preventDefault();
     setPasswordError('');
     setPasswordSuccess('');
-    if (password.newPassword.length < 8) {
-      setPasswordError('Use at least 8 characters for the new password.');
+    const ruleProblem = passwordRuleProblem(password.newPassword);
+    if (ruleProblem) {
+      setPasswordError(ruleProblem);
       return;
     }
     if (password.newPassword !== password.confirmPassword) {
@@ -363,9 +365,9 @@ export function SettingsWorkspace({ token, initialSection = 'general' }: { token
 
           {section === 'security' && <>
             <SectionTitle eyebrow="Sign-in protection" title="Security" description="Change the password used to authenticate this account. Your current password is verified before the new one is saved." />
-            <div className="mb-5"><Notice title="Password requirements">Use at least 8 characters. Your new password must differ from the current password, and both new-password fields must match.</Notice></div>
+            <div className="mb-5"><Notice title="Password requirements">{PASSWORD_RULE_TEXT} Your new password must differ from the current password, and both new-password fields must match.</Notice></div>
             <form onSubmit={changePassword} className="max-w-xl space-y-4">
-              {[['currentPassword', 'Current password', 'Enter your current password'], ['newPassword', 'New password', 'At least 8 characters'], ['confirmPassword', 'Confirm new password', 'Enter the new password again']].map(([key, label, placeholder]) => <label key={key} className="block text-sm font-medium text-slate-700">{label}<PasswordInput label={label} wrapperClassName="mt-1.5" autoComplete={key === 'currentPassword' ? 'current-password' : 'new-password'} required minLength={key === 'currentPassword' ? 1 : 8} maxLength={200} value={password[key as keyof typeof password]} onChange={(event) => setPassword((value) => ({ ...value, [key]: event.target.value }))} placeholder={placeholder} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" /></label>)}
+              {[['currentPassword', 'Current password', 'Enter your current password'], ['newPassword', 'New password', 'At least 10 characters, letters and digits'], ['confirmPassword', 'Confirm new password', 'Enter the new password again']].map(([key, label, placeholder]) => <label key={key} className="block text-sm font-medium text-slate-700">{label}<PasswordInput label={label} wrapperClassName="mt-1.5" autoComplete={key === 'currentPassword' ? 'current-password' : 'new-password'} required minLength={key === 'currentPassword' ? 1 : 10} maxLength={key === 'currentPassword' ? 200 : 72} value={password[key as keyof typeof password]} onChange={(event) => setPassword((value) => ({ ...value, [key]: event.target.value }))} placeholder={placeholder} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" /></label>)}
               {passwordError && <Notice kind="error" title="Password was not changed">{passwordError}</Notice>}
               {passwordSuccess && <Notice kind="success" title="Password updated">{passwordSuccess}</Notice>}
               <button type="submit" disabled={passwordBusy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300 btn-tone btn-confirm"><Icon name="lock" size={16} />{passwordBusy ? 'Updating password…' : 'Update password'}</button>
