@@ -100,3 +100,25 @@ export function waitMinutes(from: string | Date | null, to: number | Date = Date
   if (Number.isNaN(start)) return null;
   return Math.max(0, Math.round((end - start) / 60000));
 }
+
+// ---- Priority reasons (owner request 2026-11-22) -----------------------------------------
+/** Why a patient is moved up the line. Any of these makes the patient at least "urgent". */
+export const PRIORITY_REASONS = ['elderly', 'pregnant', 'disabled', 'child', 'other'] as const;
+export type PriorityReason = (typeof PRIORITY_REASONS)[number];
+export const PRIORITY_REASON_LABELS: Record<PriorityReason, string> = {
+  elderly: 'Elderly', pregnant: 'Pregnant', disabled: 'Disabled', child: 'Child', other: 'Other',
+};
+
+/** Priority after applying a reason: a reason lifts routine to urgent; emergency stays emergency. */
+export function priorityWithReason(priority: QueuePriority, reason: PriorityReason | null | undefined): QueuePriority {
+  return reason && priority === 'routine' ? 'urgent' : priority;
+}
+
+/** Stored description of a reason ("Elderly", or the typed text for "Other"). */
+export function priorityReasonLabel(reason: PriorityReason | null | undefined, text?: string | null): string | null {
+  if (!reason) return null;
+  return reason === 'other' ? (text?.trim() || null) : PRIORITY_REASON_LABELS[reason];
+}
+
+/** Outcomes after which the doctor can ask to see the patient again with the results. */
+export const RETURNABLE_OUTCOMES: readonly ConsultOutcome[] = ['laboratory', 'radiology'];

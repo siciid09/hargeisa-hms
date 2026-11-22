@@ -13,6 +13,10 @@ import { RecordLink } from '@/components/ui/record-link';
 import {
   CONSULT_OUTCOMES,
   CONSULT_OUTCOME_RULES,
+  PRIORITY_REASONS,
+  PRIORITY_REASON_LABELS,
+  RETURNABLE_OUTCOMES,
+  type PriorityReason,
   SERVICE_POINT_LABELS,
   validateConsultOutcomes,
   waitMinutes,
@@ -27,7 +31,8 @@ type Entry = {
   id: string; queueId: string; queueName: string | null; patientId: string; patientName: string | null; patientMrn: string | null;
   ticketNumber: string | null; priority: QueuePriority; status: string; assignedStaffId: string | null; assignedStaffName: string | null;
   joinedAt: string | null; calledAt: string | null; serviceStartedAt: string | null; completedAt: string | null;
-  outcomes: string[]; note: string | null; fromEntryId: string | null;
+  outcomes: string[]; note: string | null; fromEntryId: string | null; priorityReason: string | null; returnToDoctor: boolean;
+  returned?: { returned: boolean; queueName?: string; ticketNumber?: string | null; reason?: string } | null;
 };
 type Board = {
   queue: Queue; mine: boolean; oldestWaitingAt: string | null;
@@ -36,11 +41,12 @@ type Board = {
 };
 type Patient = { id: string; medical_record_number: string; first_name: string; middle_name: string | null; last_name: string | null; preferred_name: string | null };
 type StaffOption = { id: string; name: string; title: string | null };
-type FinishResult = { entry: Entry; sentTo: { outcome: string; queueName: string; ticketNumber: string | null; alreadyQueued: boolean }[] };
+type FinishResult = { entry: Entry; sentTo: { outcome: string; queueName: string; ticketNumber: string | null; alreadyQueued: boolean; returnsToDoctor?: boolean }[] };
 
 const REFRESH_MS = 15_000;
 const STORAGE_KEY = 'hms.workQueue';
 const CONSULT_POINTS = new Set(['opd', 'emergency']);
+const CLINICIAN_ROLES = new Set(['doctor', 'obstetrician', 'surgeon', 'anaesthetist', 'midwife']);
 const MODULE_LINKS: Partial<Record<QueueServicePoint, { href: string; label: string }>> = {
   pharmacy: { href: '/pharmacy', label: 'Open Pharmacy' },
   laboratory: { href: '/laboratory', label: 'Open Laboratory' },
@@ -83,7 +89,8 @@ export function QueueWorkScreen() {
 
   const [queues, setQueues] = useState<Queue[] | null>(null);
   const [queueId, setQueueId] = useState('');
-  const [onlyMine, setOnlyMine] = useState(true);
+  // Clinicians see their own line by default; reception and nurses see the whole clinic.
+  const [onlyMine, setOnlyMine] = useState(() => CLINICIAN_ROLES.has(shell?.context.role.code ?? ''));
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -150,7 +157,11 @@ export function QueueWorkScreen() {
   }
   async function act(entry: Entry, action: 'call' | 'start' | 'complete' | 'no_show', message: string) {
     const updated = await post<Entry>(`${entry.id}:${action}`, `/api/v1/queue-entries/${encodeURIComponent(entry.id)}/actions/${action}`, {}, 'The queue could not be updated.');
-    if (updated) setNotice(`${updated.ticketNumber ?? 'Patient'} ${message}.`);
+    if (updated) setNotice(`${updated.ticketNumber ?? 'Patient'} ${message}.${updated.returned?.returned ? ` Sent back to the doctor: ${updated.returned.queueName} (ticket ${updated.returned.ticketNumber ?? '—'}).` : updated.returned ? ` ${updated.returned.reason}` : ''}`);
+  }
+  async function sendBack(entry: Entry) {
+    const updated = await post<Entry>(`${entry.id}:send-back`, `/api/v1/queue-entries/${encodeURIComponent(entry.id)}/actions/send-back`, {}, 'The patient could not be sent back.');
+    if (updated?.returned?.returned) setNotice(`${updated.ticketNumber ?? 'Patient'} sent back to the doctor: ${updated.returned.queueName} (ticket ${updated.returned.ticketNumber ?? '—'}).`);
   }
 
   if (!shell) return <main className="p-6" role="status">Loading…</main>;
@@ -210,7 +221,7 @@ export function QueueWorkScreen() {
     {finishing && <FinishConsult api={api} entry={finishing} onCancel={() => setFinishing(null)}
       onDone={(result) => {
         setFinishing(null); setTick((value) => value + 1);
-        const sent = result.sentTo.map((t) => `${t.queueName} (ticket ${t.ticketNumber ?? '—'}${t.alreadyQueued ? ', already there' : ''})`);
+        const sent = result.sentTo.map((t) => `${t.queueName} (ticket ${t.ticketNumber ?? '—'}${t.alreadyQueued ? ', already there' : ''}${t.returnsToDoctor ? ', comes back to you after' : ''})`);
         setNotice(`${result.entry.ticketNumber ?? 'Patient'} finished. ${sent.length ? `Sent to ${sent.join(' and ')}.` : 'Visit closed.'}`);
       }} />}
 
@@ -220,6 +231,7 @@ export function QueueWorkScreen() {
           {canUpdate && <>
             <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'call', 'called')} className={`${btn} btn-view`}>Call</button>
             <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'no_show', 'marked as no-show')} className={`${btn} btn-secondary`}>No-show</button>
+            <ChangePriority api={api} entry={entry} onDone={(updated) => { setNotice(`${updated.ticketNumber ?? 'Patient'} is now ${updated.priority}${updated.priorityReason ? ` (${updated.priorityReason})` : ''}.`); setTick((value) => value + 1); }} />
           </>}
         </EntryCard>)}
         {board && waiting.length === 0 && <Empty>{mine ? 'Nobody is waiting for you.' : 'Nobody is waiting.'}</Empty>}
@@ -231,6 +243,7 @@ export function QueueWorkScreen() {
             {isConsultQueue
               ? <button type="button" disabled={Boolean(busy)} onClick={() => setFinishing(entry)} className={`${btn} btn-confirm`}>Finish consult…</button>
               : <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'complete', 'done')} className={`${btn} btn-confirm`}>Done</button>}
+            {!isConsultQueue && entry.fromEntryId && !entry.returnToDoctor && <button type="button" disabled={Boolean(busy)} onClick={() => void sendBack(entry)} className={`${btn} btn-warn`}>Send back to doctor</button>}
             {entry.status === 'called' && <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'no_show', 'marked as no-show')} className={`${btn} btn-secondary`}>No-show</button>}
           </>}
         </EntryCard>)}
@@ -269,6 +282,7 @@ function EntryCard({ entry, now, closed, children }: { entry: Entry; now: number
             ? <span className="text-slate-600">{STATUS_LABEL[entry.status] ?? entry.status} {time(entry.completedAt)}</span>
             : <span className={waitTone(waited)}>{entry.status === 'waiting' ? `Waiting ${formatWait(waited)}` : `Waited ${formatWait(waited)} · called ${time(entry.calledAt)}`}</span>}
         </p>
+        {(entry.priorityReason || entry.returnToDoctor) && <p className="mt-1 flex flex-wrap gap-1.5 text-xs">{entry.priorityReason && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">{entry.priorityReason}</span>}{entry.returnToDoctor && !closed && <span className="rounded bg-violet-100 px-1.5 py-0.5 font-bold text-violet-900">Back to the doctor when done</span>}</p>}
         {entry.note && <p className="mt-1 text-xs text-slate-700">Note: {entry.note}</p>}
         {closed && entry.outcomes.length > 0 && <p className="mt-1 text-xs font-medium text-slate-700">{entry.outcomes.map(outcomeLabel).join(' · ')}</p>}
       </div>
@@ -281,6 +295,7 @@ type Api = <T>(path: string, init?: RequestInit, fallback?: string) => Promise<T
 
 function FinishConsult({ api, entry, onCancel, onDone }: { api: Api; entry: Entry; onCancel: () => void; onDone: (result: FinishResult) => void }) {
   const [picked, setPicked] = useState<ConsultOutcome[]>([]);
+  const [returnToMe, setReturnToMe] = useState(true);
   const [note, setNote] = useState('');
   const [targets, setTargets] = useState<Record<string, Queue[]>>({});
   const [chosen, setChosen] = useState<Record<string, string>>({});
@@ -312,7 +327,7 @@ function FinishConsult({ api, entry, onCancel, onDone }: { api: Api; entry: Entr
     try {
       const chosenTargets = Object.fromEntries(Object.entries(chosen).filter(([outcome, id]) => id && picked.includes(outcome as ConsultOutcome)));
       onDone(await api<FinishResult>(`/api/v1/queue-entries/${encodeURIComponent(entry.id)}/actions/finish`, {
-        method: 'POST', body: JSON.stringify({ outcomes: checked.outcomes, targets: chosenTargets, note: note.trim() || null }),
+        method: 'POST', body: JSON.stringify({ outcomes: checked.outcomes, targets: chosenTargets, note: note.trim() || null, returnToDoctor: returnToMe }),
       }, 'The consultation could not be finished.'));
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The consultation could not be finished.'); setSaving(false); }
   }
@@ -341,6 +356,9 @@ function FinishConsult({ api, entry, onCancel, onDone }: { api: Api; entry: Entr
           </div>;
         })}
       </fieldset>
+      {picked.some((outcome) => (RETURNABLE_OUTCOMES as readonly string[]).includes(outcome)) && <label className="mt-4 flex items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 p-3 text-base font-semibold text-violet-950">
+        <input type="checkbox" className="h-5 w-5" checked={returnToMe} onChange={(event) => setReturnToMe(event.target.checked)} /> Return to me after the lab / radiology results
+      </label>}
       <label className="mt-4 block text-sm font-semibold text-slate-800">Note for the next station (optional)
         <input className={`${input} mt-1`} value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} placeholder="e.g. come back to me with the results" />
       </label>
@@ -358,6 +376,10 @@ function CheckIn({ api, queue, onDone }: { api: Api; queue: Queue; onDone: (entr
   const [matches, setMatches] = useState<Patient[]>([]);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [priority, setPriority] = useState<QueuePriority>('routine');
+  const [reason, setReason] = useState<PriorityReason | ''>('');
+  const [reasonText, setReasonText] = useState('');
+  const [appointments, setAppointments] = useState<TodayAppointment[]>([]);
+  const [appointmentsTick, setAppointmentsTick] = useState(0);
   const [staff, setStaff] = useState<StaffOption[]>([]);
   const [staffId, setStaffId] = useState('');
   const [note, setNote] = useState('');
@@ -383,13 +405,35 @@ function CheckIn({ api, queue, onDone }: { api: Api; queue: Queue; onDone: (entr
   }, [api, term, patient]);
   const visible = patient || term.trim().length < 2 ? [] : matches;
 
+  // Today's appointments for this clinic that are not checked in yet (needs appointments.read).
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      api<TodayAppointment[]>(`/api/v1/queues/${encodeURIComponent(queue.id)}/appointments`, { signal: controller.signal }).then(setAppointments).catch(() => setAppointments([]));
+    }, 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [api, queue, appointmentsTick]);
+
+  async function arrived(appointment: TodayAppointment) {
+    setSaving(true); setError('');
+    try {
+      const entry = await api<Entry>(`/api/v1/queues/${encodeURIComponent(queue.id)}/actions/join`, {
+        method: 'POST', body: JSON.stringify({ patientId: appointment.patientId, appointmentId: appointment.id, priority: 'routine', note: appointment.reason || null }),
+      }, 'The patient could not be checked in.');
+      setAppointmentsTick((value) => value + 1);
+      onDone(entry);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The patient could not be checked in.'); }
+    finally { setSaving(false); }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!patient) { setError('Find and select the patient first.'); return; }
+    if (reason === 'other' && !reasonText.trim()) { setError('Type the reason for priority.'); return; }
     setSaving(true); setError('');
     try {
       onDone(await api<Entry>(`/api/v1/queues/${encodeURIComponent(queue.id)}/actions/join`, {
-        method: 'POST', body: JSON.stringify({ patientId: patient.id, priority, assignedStaffId: staffId || null, note: note.trim() || null }),
+        method: 'POST', body: JSON.stringify({ patientId: patient.id, priority, assignedStaffId: staffId || null, note: note.trim() || null, priorityReason: reason || null, priorityReasonText: reason === 'other' ? reasonText.trim() || null : null }),
       }, 'The patient could not be checked in.'));
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The patient could not be checked in.'); setSaving(false); }
   }
@@ -400,6 +444,14 @@ function CheckIn({ api, queue, onDone }: { api: Api; queue: Queue; onDone: (entr
       <Link href="/patients" className="text-sm font-semibold text-blue-700 underline">New patient? Register first</Link>
     </div>
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+    {appointments.length > 0 && <section aria-label="Today's appointments" className="rounded-xl border border-slate-200 bg-white p-3">
+      <h3 className="text-base font-bold text-slate-900">Today&rsquo;s appointments ({appointments.length})</h3>
+      <p className="text-sm text-slate-600">When the patient arrives, press Arrived. They join the line in order of arrival, with their booked doctor.</p>
+      <ul className="mt-2 divide-y divide-slate-100">{appointments.map((appointment) => <li key={appointment.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+        <span className="text-base"><strong className="mr-2 font-mono">{time(appointment.scheduledStart)}</strong>{appointment.patientName ?? 'Patient'} <span className="text-sm text-slate-500">{appointment.patientMrn}{appointment.providerName ? ` · ${appointment.providerName}` : ''}</span></span>
+        <button type="button" disabled={saving} onClick={() => void arrived(appointment)} className={`${btn} btn-confirm min-h-10`}>Arrived</button>
+      </li>)}</ul>
+    </section>}
     {patient
       ? <p className="rounded-lg bg-white p-3 text-base"><span className="font-semibold">{patientLabel(patient)}</span> <span className="text-slate-500">MRN {patient.medical_record_number}</span> <button type="button" onClick={() => { setPatient(null); setTerm(''); }} className="ml-2 font-semibold text-blue-700">Change</button></p>
       : <div><label className="block text-sm font-semibold text-slate-800" htmlFor="checkin-search">Patient</label>
@@ -417,6 +469,15 @@ function CheckIn({ api, queue, onDone }: { api: Api; queue: Queue; onDone: (entr
           <option value="routine">Routine</option><option value="urgent">Urgent</option><option value="emergency">Emergency</option>
         </select>
       </label>
+      <label className="block text-sm font-semibold text-slate-800">Priority reason (optional)
+        <select className={`${input} mt-1`} value={reason} onChange={(event) => { const next = event.target.value as PriorityReason | ''; setReason(next); if (next && priority === 'routine') setPriority('urgent'); }}>
+          <option value="">None</option>{PRIORITY_REASONS.map((value) => <option key={value} value={value}>{PRIORITY_REASON_LABELS[value]}</option>)}
+        </select>
+        {reason && <span className="mt-1 block text-xs font-normal text-slate-600">Counts as Urgent.</span>}
+      </label>
+      {reason === 'other' && <label className="block text-sm font-semibold text-slate-800">Type the reason
+        <input className={`${input} mt-1`} value={reasonText} maxLength={120} onChange={(event) => setReasonText(event.target.value)} placeholder="e.g. Very weak, cannot wait" />
+      </label>}
       <label className="block text-sm font-semibold text-slate-800">Note (optional)
         <input className={`${input} mt-1`} value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} placeholder="Reason for visit" />
       </label>
@@ -453,4 +514,48 @@ function History({ api, queueId }: { api: Api; queueId: string }) {
         </tr>)}</tbody>
       </table></div>)}
   </section>;
+}
+
+type TodayAppointment = { id: string; patientId: string; scheduledStart: string; patientName: string | null; patientMrn: string | null; providerName: string | null; reason: string | null };
+
+/** Moves a waiting patient up (or down) the line; a reason is required. The ticket stays the same. */
+function ChangePriority({ api, entry, onDone }: { api: Api; entry: Entry; onDone: (entry: Entry) => void }) {
+  const [open, setOpen] = useState(false);
+  const [priority, setPriority] = useState<QueuePriority>(entry.priority === 'routine' ? 'urgent' : entry.priority);
+  const [reason, setReason] = useState<PriorityReason | ''>('');
+  const [reasonText, setReasonText] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className={`${btn} btn-warn`}>Change priority</button>;
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!reason) { setError('Choose a reason.'); return; }
+    if (reason === 'other' && !reasonText.trim()) { setError('Type the reason.'); return; }
+    setSaving(true); setError('');
+    try {
+      onDone(await api<Entry>(`/api/v1/queue-entries/${encodeURIComponent(entry.id)}/actions/change-priority`, {
+        method: 'POST', body: JSON.stringify({ priority, reason, reasonText: reason === 'other' ? reasonText.trim() : null }),
+      }, 'The priority could not be changed.'));
+      setOpen(false);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The priority could not be changed.'); }
+    finally { setSaving(false); }
+  }
+  return <form onSubmit={save} aria-label="Change priority" className="mt-2 grid w-full gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 sm:grid-cols-2">
+    <label className="text-sm font-semibold text-slate-800">New priority
+      <select className={`${input} mt-1`} value={priority} onChange={(event) => setPriority(event.target.value as QueuePriority)}>
+        <option value="urgent">Urgent</option><option value="emergency">Emergency</option><option value="routine">Routine</option>
+      </select>
+    </label>
+    <label className="text-sm font-semibold text-slate-800">Reason
+      <select className={`${input} mt-1`} value={reason} onChange={(event) => setReason(event.target.value as PriorityReason | '')}>
+        <option value="">Choose…</option>{PRIORITY_REASONS.map((value) => <option key={value} value={value}>{PRIORITY_REASON_LABELS[value]}</option>)}
+      </select>
+    </label>
+    {reason === 'other' && <label className="text-sm font-semibold text-slate-800 sm:col-span-2">Type the reason
+      <input className={`${input} mt-1`} value={reasonText} maxLength={120} onChange={(event) => setReasonText(event.target.value)} />
+    </label>}
+    {reason && reason !== 'other' && priority === 'routine' && <p className="text-xs text-amber-900 sm:col-span-2">{PRIORITY_REASON_LABELS[reason]} counts as Urgent, so the patient stays Urgent.</p>}
+    {error && <p role="alert" className="text-sm text-rose-800 sm:col-span-2">{error}</p>}
+    <div className="flex gap-2 sm:col-span-2"><button type="submit" disabled={saving} className={`${btn} btn-confirm`}>{saving ? 'Saving…' : 'Save priority'}</button><button type="button" onClick={() => setOpen(false)} className={`${btn} btn-secondary`}>Cancel</button></div>
+  </form>;
 }
