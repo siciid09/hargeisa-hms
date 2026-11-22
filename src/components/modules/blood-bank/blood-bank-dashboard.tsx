@@ -112,7 +112,7 @@ export function DonorMessagesPanel({ apiFetch, canUpdate, hospitalName }: { apiF
 
   return <div className="space-y-5">
     <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-base text-sky-950">
-      <strong>No SMS service is connected yet.</strong> Messages wait in the outbox below and are not sent. Only donors who agreed to SMS contact (set on the donor record) are included. Thank-you messages are added automatically when a donor&rsquo;s unit is transfused; they mention only the patient&rsquo;s age and sex, never their name.
+      <strong>No SMS service is connected yet.</strong> Messages wait in the outbox below and are not sent. Only donors who agreed to SMS contact (set on the donor record) are included. Thank-you messages are added automatically when a donor&rsquo;s unit is transfused; they never mention anything about the patient.
     </div>
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-base font-medium text-emerald-900">{notice}</p>}
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-base text-rose-800">{error}</p>}

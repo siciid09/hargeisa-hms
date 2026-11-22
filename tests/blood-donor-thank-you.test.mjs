@@ -24,12 +24,13 @@ function client(donorRow, { duplicate = false } = {}) {
 }
 const input = { organizationId: 'org', facilityId: 'fac', transfusionId: 'tx', createdByUserId: 'user' };
 
-test('a consenting donor gets one thank-you naming only the recipient age and sex', async () => {
+test('a consenting donor gets one thank-you with no patient detail, and no patient data is read', async () => {
   const db = client({ unit_id: 'unit-1', donor_id: 'donor-1', phone: '+252 63 400 2222', date_of_birth: '1992-01-15', sex_at_birth: 'female' });
   assert.equal(await queueThankYouForTransfusion(db, input), 'm1');
   const [sql, values] = db.calls.find(([text]) => /INSERT INTO hms\.blood_donor_messages/.test(text));
   assert.match(sql, /ON CONFLICT \(donor_id, related_unit_id\) WHERE message_type = 'thank_you' DO NOTHING/);
-  assert.match(values[4], /Your donation has now been used to help a \d+-year-old woman\./);
+  assert.equal(values[4], 'Thank you. Your donated blood helped save a patient today.');
+  assert.doesNotMatch(db.calls[0][0], /hms\.patients|date_of_birth|sex_at_birth/);
   assert.equal(values[5], 'unit-1');
   // The consent rule is part of the lookup itself.
   assert.match(db.calls[0][0], /d\.contact_consent/);
@@ -40,5 +41,5 @@ test('no consent, no donor link, or an existing thank-you: nothing new is queued
   const dup = client({ unit_id: 'unit-1', donor_id: 'donor-1', phone: '+252 63 400 2222', date_of_birth: null, sex_at_birth: null }, { duplicate: true });
   assert.equal(await queueThankYouForTransfusion(dup, input), null);
   const [, values] = dup.calls.find(([text]) => /INSERT INTO/.test(text));
-  assert.match(values[4], /to help a patient\./);
+  assert.equal(values[4], 'Thank you. Your donated blood helped save a patient today.');
 });

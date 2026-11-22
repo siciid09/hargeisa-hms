@@ -19,7 +19,7 @@ import { PERMISSIONS } from '@/lib/permission-codes';
 import { errorResponse, successResponse } from '@/lib/response';
 import { writeAuditEvent } from '@/modules/audit/audit.writer';
 
-import { ABO_GROUPS, MESSAGE_MAX, ageInYears, appealText, bloodGroupLabel, thankYouText } from './donor-message-text';
+import { ABO_GROUPS, MESSAGE_MAX, appealText, bloodGroupLabel, thankYouText } from './donor-message-text';
 
 type Auth = { userId: string; organizationId: string };
 const uuid = z.uuid();
@@ -100,17 +100,17 @@ export async function queueAppeal(auth: Auth, body: unknown) {
 
 // ---- thank-you (called by the blood workflow when a transfusion completes) -----------------
 export async function queueThankYouForTransfusion(client: PoolClient, input: { organizationId: string; facilityId: string; transfusionId: string; createdByUserId: string | null }) {
-  const found = await client.query<{ unit_id: string; donor_id: string; phone: string; date_of_birth: string | null; sex_at_birth: string | null }>(`
-    SELECT u.id AS unit_id, d.id AS donor_id, btrim(d.phone) AS phone, to_char(p.date_of_birth, 'YYYY-MM-DD') AS date_of_birth, p.sex_at_birth
+  // No patient data is read: the thank-you never describes the recipient (owner decision).
+  const found = await client.query<{ unit_id: string; donor_id: string; phone: string }>(`
+    SELECT u.id AS unit_id, d.id AS donor_id, btrim(d.phone) AS phone
     FROM hms.blood_transfusions t
     JOIN hms.blood_units u ON u.id = t.blood_unit_id
     JOIN hms.blood_donations dn ON dn.id = u.donation_id
     JOIN hms.blood_donors d ON d.id = dn.donor_id
-    LEFT JOIN hms.patients p ON p.id = t.patient_id
     WHERE t.id = $1 AND t.organization_id = $2 AND d.contact_consent AND NULLIF(btrim(d.phone), '') IS NOT NULL`, [input.transfusionId, input.organizationId]);
   const row = found.rows[0];
   if (!row) return null; // no donor link, or the donor has not agreed to be contacted
-  const text = thankYouText(await organizationName(client, input.organizationId), { age: ageInYears(row.date_of_birth), sex: row.sex_at_birth });
+  const text = thankYouText();
   const inserted = await client.query<{ id: string }>(`INSERT INTO hms.blood_donor_messages
       (organization_id, facility_id, donor_id, message_type, recipient_phone, body, related_unit_id, created_by_user_id)
     VALUES ($1, $2, $3, 'thank_you', $4, $5, $6, $7)
