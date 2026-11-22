@@ -23,7 +23,7 @@ export function PolicyStatusBanner({ approval, canManage, onOpenPolicies }: { ap
   }
   return <div role="note" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-4 text-base leading-7 text-amber-950">
     <p><strong>Blood bank rules are not approved yet{approval ? ` (${approval.approved} of ${approval.total} approved)` : ''}.</strong> The screening tests, expiry warning time and emergency-issue rules used here are starting values. They must be checked and approved for this hospital before they are relied on.</p>
-    <p className="mt-1">Who approves: the <strong>laboratory head</strong>, or anyone given the permission <em>Manage blood bank policies</em> (today: administrators). Where: <strong>Blood Bank → Facility policy</strong>, then <em>Approve</em> on each rule.</p>
+    <p className="mt-1">Who approves: the <strong>laboratory head</strong>, or anyone given the permission <em>Manage blood bank policies</em> (laboratory verifiers and administrators). Where: <strong>Blood Bank → Facility policy</strong>, then <em>Approve</em> on each rule.</p>
     {approval && approval.pendingKeys.length > 0 && <p className="mt-1 text-sm">Still to approve: {approval.pendingKeys.map((key) => POLICY_NAMES[key] ?? key).join(', ')}.</p>}
     <button type="button" onClick={onOpenPolicies} className={`${btn} btn-warn mt-3`}>{canManage ? 'Review and approve rules' : 'View the rules'}</button>
   </div>;
