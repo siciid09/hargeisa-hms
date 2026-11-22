@@ -106,7 +106,7 @@ export function QueueBoard({ queueId }: { queueId: string }) {
       <span className="w-16 shrink-0 font-mono text-lg font-bold text-slate-900">{entry.ticketNumber ?? '—'}</span>
       <div className="min-w-0">
         <p className="truncate font-medium text-slate-900"><RecordLink kind="patient" id={entry.patientId}>{entry.patientName || 'Patient'}</RecordLink> <span className="text-xs text-slate-500">MRN <RecordLink kind="patient" id={entry.patientId}>{entry.patientMrn || '—'}</RecordLink></span></p>
-        <p className="text-xs text-slate-500"><span className={`mr-2 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${PRIORITY_STYLE[entry.priority]}`}>{entry.priority}</span>
+        <p className="text-xs text-slate-500"><span className={`mr-2 rounded px-1.5 py-0.5 text-xs font-bold uppercase ${PRIORITY_STYLE[entry.priority]}`}>{entry.priority}</span>
           {statusLabel(entry.status)} · {entry.status === 'waiting' ? `waiting ${minutesSince(entry.joinedAt, now)}` : entry.status === 'called' ? `called ${minutesSince(entry.calledAt, now)} ago` : entry.status === 'in_service' ? `in service ${minutesSince(entry.serviceStartedAt, now)}` : ''}</p>
       </div>
     </div>

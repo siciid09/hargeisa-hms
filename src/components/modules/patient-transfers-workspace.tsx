@@ -131,7 +131,7 @@ export function PatientTransfersWorkspace() {
           : rows.length === 0 ? <p className="p-6 text-sm text-slate-500">No transfers match these filters.</p>
           : <ul className="divide-y divide-slate-100">{rows.map((row) => <li key={row.id}>
               <button type="button" onClick={() => setSelectedId(row.id)} className={`flex w-full flex-col gap-1.5 px-5 py-4 text-left transition hover:bg-slate-50 ${row.id === selectedId ? 'bg-blue-50/60' : ''}`}>
-                <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-950">{row.patientName || 'Patient name not recorded'}</span><span className="text-xs text-slate-500">MRN {row.patientMrn || '—'} · {row.transferNumber}</span><StatusBadge status={row.status} />{row.priority && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase text-slate-600">{row.priority}</span>}</span>
+                <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-950">{row.patientName || 'Patient name not recorded'}</span><span className="text-xs text-slate-500">MRN {row.patientMrn || '—'} · {row.transferNumber}</span><StatusBadge status={row.status} />{row.priority && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold uppercase text-slate-600">{row.priority}</span>}</span>
                 <span className="text-sm text-slate-700">{from(row)} → {to(row)}</span>
                 <span className="text-xs text-slate-500">Requested {when(row.requestedAt)}{row.requestedByName ? ` by ${row.requestedByName}` : ''}</span>
               </button>

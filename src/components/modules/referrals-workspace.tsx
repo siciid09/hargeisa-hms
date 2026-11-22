@@ -66,7 +66,7 @@ function StatusBadge({ status }: { status: string }) {
 function PriorityBadge({ priority }: { priority: string | null }) {
   if (!priority) return null;
   const urgent = priority === 'urgent' || priority === 'emergency';
-  return <span className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${urgent ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'}`}>{priority}</span>;
+  return <span className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${urgent ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'}`}>{priority}</span>;
 }
 
 export function ReferralsWorkspace() {

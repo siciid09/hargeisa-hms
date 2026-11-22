@@ -94,7 +94,7 @@ export function ServiceRequestsOverview() {
         : error ? <div className="p-6"><p role="alert" className="text-sm text-rose-800">{error}</p><button type="button" onClick={() => setReload((value) => value + 1)} className="mt-3 text-sm font-semibold text-blue-700">Try again</button></div>
         : rows.length === 0 ? <p className="p-6 text-sm text-slate-500">No service requests match these filters.</p>
         : <div className="overflow-x-auto"><table className="w-full min-w-[920px] text-left text-sm">
-            <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500"><tr>{['Request', 'Patient', 'From → to', 'Status', 'Age', 'Worked in'].map((heading) => <th key={heading} className="px-4 py-3">{heading}</th>)}</tr></thead>
+            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr>{['Request', 'Patient', 'From → to', 'Status', 'Age', 'Worked in'].map((heading) => <th key={heading} className="px-4 py-3">{heading}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100">{rows.map((row) => <tr key={row.id} className="align-top">
               <td className="px-4 py-3"><p className="font-semibold text-slate-900">{row.serviceName}</p><p className="text-xs text-slate-500">{row.requestNumber} · {human(row.requestType)}{row.priority ? ` · ${row.priority}` : ''}</p></td>
               <td className="px-4 py-3"><Link href={`/patients/${encodeURIComponent(row.patientId)}`} className="font-medium text-blue-800 hover:text-blue-950">{row.patientName || 'Patient'}</Link><p className="text-xs text-slate-500">MRN {row.patientMrn || '—'}</p></td>

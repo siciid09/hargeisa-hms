@@ -94,7 +94,7 @@ export function MaternityWorkspace() {
           : rows.length === 0 ? <p className="p-6 text-sm text-slate-500">No pregnancies in this view.</p>
           : <ul className="divide-y divide-slate-100">{rows.map((p) => <li key={p.id}><button type="button" onClick={() => void open(p.id)} className={`flex w-full flex-col gap-1 px-5 py-4 text-left hover:bg-slate-50 ${selected?.id === p.id ? 'bg-blue-50/60' : ''}`}>
             <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-950">{p.patientName}</span><span className="text-xs text-slate-500">MRN {p.patientMrn} · {p.antenatalNumber}</span>
-              <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STAGE_STYLE[p.stage] ?? ''}`}>{human(p.stage)}</span>{p.highRisk && <span className="rounded bg-rose-100 px-1.5 text-[11px] font-bold uppercase text-rose-800">High risk</span>}</span>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STAGE_STYLE[p.stage] ?? ''}`}>{human(p.stage)}</span>{p.highRisk && <span className="rounded bg-rose-100 px-1.5 text-xs font-bold uppercase text-rose-800">High risk</span>}</span>
             <span className="text-sm text-slate-700">G{p.gravida}P{p.para} · {p.stage === 'antenatal' || p.stage === 'in_labour' ? `${ga(p.gestationalAge)} · EDD ${p.eddDate}` : p.deliveredAt ? `Delivered ${when(p.deliveredAt)} · ${human(p.deliveryMode)}` : ''}{p.dilationCm != null && p.stage === 'in_labour' ? ` · ${p.dilationCm} cm` : ''}</span>
             {p.alerts.length > 0 && <span className="text-xs font-semibold text-rose-700">⚠ {p.alerts[p.alerts.length - 1].message}{p.alerts.length > 1 ? ` (+${p.alerts.length - 1})` : ''}</span>}
           </button></li>)}</ul>}

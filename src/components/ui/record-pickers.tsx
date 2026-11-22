@@ -72,7 +72,7 @@ function SearchPicker<T extends { id: string }>({ label, name, required, hint, v
     </div> : <>
       <input id={`${id}-q`} type="search" autoComplete="off" className={inputClass} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder}
         aria-describedby={hint ? `${id}-hint` : undefined} aria-controls={`${id}-list`} required={required && !value} />
-      {hint && <span id={`${id}-hint`} className="text-[11px] font-normal text-slate-500">{hint}</span>}
+      {hint && <span id={`${id}-hint`} className="text-xs font-normal text-slate-500">{hint}</span>}
       {debounced.length >= 2 && <ul id={`${id}-list`} role="listbox" aria-label={`${label} search results`} className="max-h-56 overflow-y-auto rounded-md border border-slate-200 bg-white text-sm shadow-sm">
         {searching ? <li className="px-3 py-2 text-slate-500">Searching…</li>
           : results.error ? <li role="alert" className="px-3 py-2 text-rose-800">{results.error}</li>

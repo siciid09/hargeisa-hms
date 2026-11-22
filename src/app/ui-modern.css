@@ -1,0 +1,81 @@
+/* App-wide readability and tab style (backlog 2026-11-21 item 10). Loaded last.
+   Unlayered rules beat Tailwind utilities and module CSS; selectors carry .hospital-content so
+   they also out-rank the module stylesheets. */
+
+/* ---- Section tabs: bigger, bold, clear active state ------------------------------------- */
+.hospital-content :is([role="tablist"] > button[role="tab"], nav[aria-label$=" sections"] > button, nav[aria-label$=" sections"] > a, nav.lab-tabs > button) {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+  color: #1e293b;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgb(15 23 42 / .06);
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.hospital-content :is([role="tablist"] > button[role="tab"], nav[aria-label$=" sections"] > button, nav[aria-label$=" sections"] > a, nav.lab-tabs > button):hover:not(:disabled) {
+  border-color: #64748b;
+  background: #f8fafc;
+}
+.hospital-content :is([role="tablist"] > button[role="tab"], nav[aria-label$=" sections"] > button, nav[aria-label$=" sections"] > a, nav.lab-tabs > button):is([aria-selected="true"], [aria-current="page"], .selected) {
+  border-color: #0f5132;
+  background: #166534;
+  color: #fff;
+  box-shadow: 0 2px 6px rgb(22 101 52 / .3);
+}
+.hospital-content :is([role="tablist"] > button[role="tab"], nav[aria-label$=" sections"] > button, nav.lab-tabs > button):focus-visible {
+  outline: 3px solid rgb(37 99 235 / .5);
+  outline-offset: 2px;
+}
+/* The tab rows themselves: spacing, no underline bars from older designs. */
+.hospital-content :is([role="tablist"], nav[aria-label$=" sections"], nav.lab-tabs) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+.hospital-content nav.lab-tabs > button.selected::after { display: none; }
+/* Blood bank, transport and other long tab rows scroll sideways on phones instead of wrapping. */
+@media (max-width: 700px) {
+  .hospital-content :is([role="tablist"], nav[aria-label$=" sections"], nav.lab-tabs) { flex-wrap: nowrap; overflow-x: auto; }
+}
+
+/* Purpose colours for tabs inside clinical-danger areas (blood bank) keep the same shape. */
+.hospital-content nav[aria-label="Blood Bank sections"] > button:is([aria-current="page"]) { border-color: #7f1d1d; background: #9f1239; }
+
+/* ---- Readable form controls ----------------------------------------------------------- */
+@layer base {
+  .hospital-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) {
+    font-size: 15px;
+  }
+  .hospital-content :is(label, legend) { font-size: 14px; }
+}
+.hospital-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select) { min-height: 40px; }
+.hospital-content :is(input, select, textarea)::placeholder { color: #94a3b8; opacity: 1; }
+.hospital-content :is(input[type="checkbox"], input[type="radio"]) { width: 18px; height: 18px; }
+
+/* ---- Side panels and drawers: clearer headers, comfortable reading width ----------------- */
+.hospital-content :is(aside[role="dialog"], section[role="dialog"]) :is(h2, h3) { color: #0f172a; }
+.hospital-content aside[role="dialog"] h2 { font-size: 22px; font-weight: 800; }
+.hospital-content :is(.staff-drawer, .department-drawer) { width: min(640px, 100vw); }
+.hospital-content :is(.staff-detail-grid span, .patient-detail-grid span) { font-size: 13px; }
+.hospital-content :is(.staff-detail-grid strong, .patient-detail-grid strong) { font-size: 15px; }
+
+/* ---- Tables: readable cells and headers ------------------------------------------------ */
+.hospital-content table :is(td) { font-size: max(13px, 1em); }
+.hospital-content table thead th { font-size: 12px; letter-spacing: .04em; }
+
+/* Dashboard lists: time, name and status side by side (rows ran together before). */
+.dashboard :is(.schedule-row, .patient-row) { display: flex; align-items: center; text-decoration: none; }
+.dashboard .schedule-time { display: grid; flex: none; font-weight: 700; }
+.dashboard :is(.schedule-main, .patient-main) { display: grid; flex: 1; min-width: 0; }
+.dashboard :is(.schedule-main, .patient-main) > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard .schedule-row .status-pill { flex: none; }
+
+/* Sidebar brand: keep the subtitle clear of the collapse button after the larger type. */
+.hospital-brand-copy small { font-size: 11px; letter-spacing: .6px; }

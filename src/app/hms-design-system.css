@@ -525,7 +525,7 @@ textarea::placeholder {
 .patients-table th {
   background: #f3f7f4;
   color: #58675d;
-  font-size: 10px;
+  font-size: 13px;
   letter-spacing: 0.045em;
 }
 
@@ -617,7 +617,7 @@ textarea::placeholder {
 .status-pill,
 .staff-status {
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 650;
 }
 
@@ -821,7 +821,7 @@ textarea::placeholder {
 .hms-page-container .metric-note {
   margin-top: 7px;
   color: var(--hgh-text-muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .hms-page-container :is(section, article, div)[class*="rounded-xl"][class*="bg-white"],
@@ -992,7 +992,7 @@ textarea::placeholder {
 .hms-page-container :is(table.module-table, table.staff-table, table.facility-table, table.department-table, table.lab-table, table.audit-table, table) th {
   border-color: #e4ece5;
   color: #59675d;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.055em;
 }
@@ -1027,7 +1027,7 @@ textarea::placeholder {
   align-items: center;
   padding: 4px 9px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 650;
   line-height: 1.2;
 }

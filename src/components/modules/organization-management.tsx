@@ -284,7 +284,7 @@ export function OrganizationManagement({ token }: { token: string }) {
     <section className="mx-auto max-w-7xl space-y-6 p-4 sm:p-7" aria-labelledby="organization-title">
       <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-[10px] font-bold tracking-[.16em] text-blue-700">
+          <div className="mb-2 flex items-center gap-2 text-xs font-bold tracking-[.16em] text-blue-700">
             <span className="h-2 w-2 rounded-full bg-emerald-500 ring-4 ring-emerald-100" /> ADMINISTRATION · ORGANIZATION
           </div>
           <h1 id="organization-title" className="text-3xl font-bold tracking-tight text-slate-900">Organization</h1>

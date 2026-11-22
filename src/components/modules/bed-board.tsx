@@ -76,7 +76,7 @@ export function BedBoard({ token, facilityId }: { token: string; facilityId?: st
                       {bed.occupied && bed.admissionId ? <RecordLink kind="admission" id={bed.admissionId}>Bed {bed.bedNumber}</RecordLink> : <>Bed {bed.bedNumber}</>}
                       {bed.roomNumber ? <span className="ml-1 text-xs font-medium text-slate-500">· Room {bed.roomNumber}</span> : null}
                     </p>
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${BADGE[state]}`}>{state === 'unavailable' ? (bed.operationalStatus || 'Out of use').replaceAll('_', ' ') : state}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${BADGE[state]}`}>{state === 'unavailable' ? (bed.operationalStatus || 'Out of use').replaceAll('_', ' ') : state}</span>
                   </div>
                   {bed.occupied
                     ? <div className="mt-2 text-sm">

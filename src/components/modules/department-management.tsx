@@ -176,11 +176,16 @@ export function DepartmentManagement({ token }: { token: string }) {
     const timer = window.setTimeout(() => {
       apiFetch(`/api/v1/departments?facilityId=${encodeURIComponent(form.facilityId)}&page=1&limit=100`, { signal: controller.signal })
         .then((response) => response.json() as Promise<{ data?: Department[] }>)
-        .then((body) => setFacilityCodes((body.data ?? []).map((department) => department.code)))
+        .then((body) => {
+          const codes = (body.data ?? []).map((department) => department.code);
+          setFacilityCodes(codes);
+          // Codes may arrive after a type was chosen: refresh an untouched suggestion so it stays unique.
+          if (!codeTouched) setForm((current) => (current.code ? { ...current, code: suggestDepartmentCode(current.departmentType, current.name, codes) } : current));
+        })
         .catch(() => { /* suggestion only */ });
     }, 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [formOpen, formDepartment, form.facilityId, apiFetch]);
+  }, [formOpen, formDepartment, form.facilityId, apiFetch, codeTouched]);
 
   function updateForm(patch: Partial<DepartmentForm>) {
     setForm((current) => {

@@ -53,8 +53,8 @@ function StatusBadge({ status }: { status: string }) {
   return <span className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${tone[status] ?? tone.draft}`}>{human(status)}</span>;
 }
 function ReviewBadge({ plan }: { plan: CarePlan }) {
-  if (plan.reviewState === 'overdue') return <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-800">Review overdue · {when(plan.reviewDueAt)}</span>;
-  if (plan.reviewState === 'due_week') return <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Review {when(plan.reviewDueAt)}</span>;
+  if (plan.reviewState === 'overdue') return <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-800">Review overdue · {when(plan.reviewDueAt)}</span>;
+  if (plan.reviewState === 'due_week') return <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Review {when(plan.reviewDueAt)}</span>;
   if (plan.reviewState === 'scheduled') return <span className="text-xs text-slate-500">Review {when(plan.reviewDueAt)}</span>;
   if (plan.status === 'draft' || plan.status === 'active') return <span className="text-xs text-slate-500">No review date</span>;
   return null;

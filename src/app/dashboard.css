@@ -16,7 +16,7 @@
   align-items: center;
   gap: 8px;
   color: #6f82a0;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 750;
   letter-spacing: 1.25px;
 }
@@ -103,7 +103,7 @@
 
 .dashboard .data-updated {
   color: #7889a1;
-  font-size: 11px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -157,7 +157,7 @@
   gap: 7px;
   margin-top: 9px;
   color: #8997a9;
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.4;
 }
 
@@ -208,14 +208,14 @@
 .dashboard .dashboard-data-panel .panel-heading p {
   margin-top: 5px;
   color: #8290a4;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.4;
 }
 
 .dashboard .dashboard-data-panel .panel-heading .inline-link {
   flex: 0 0 auto;
   color: #2862ad;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 680;
 }
 
@@ -242,7 +242,7 @@
 .dashboard .dashboard-empty span {
   max-width: 310px;
   color: #8190a5;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
@@ -277,7 +277,7 @@
 }
 
 .dashboard .schedule-time small {
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .dashboard .schedule-main strong,
@@ -293,25 +293,25 @@
 .dashboard .activity-main span {
   margin-top: 5px;
   color: #8290a3;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.35;
 }
 
 .dashboard .schedule-row .status-pill,
 .dashboard .patient-row .status-pill {
   padding: 5px 9px;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .dashboard .patient-avatar {
   width: 38px;
   height: 38px;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .dashboard .patient-registered {
   color: #7889a0;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .dashboard .activity-row {
@@ -328,7 +328,7 @@
 
 .dashboard .activity-row time {
   color: #7889a0;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .dashboard .dashboard-section-error > div {
@@ -337,7 +337,7 @@
 
 .dashboard .dashboard-section-error .text-action {
   color: #285fa7;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .dashboard .dashboard-error {
@@ -354,7 +354,7 @@
 
 .dashboard .dashboard-error p {
   color: #71839d;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .dashboard .access-details {
@@ -372,13 +372,13 @@
 
 .dashboard .access-details span {
   color: #73849c;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .dashboard .access-details strong {
   margin-top: 8px;
   color: #354b67;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -395,7 +395,7 @@
   border-color: #e7edf4;
   border-radius: 10px;
   color: #4e617c;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 620;
 }
 
@@ -437,7 +437,7 @@
   padding: 23px 2px 5px;
   margin-top: 7px;
   color: #8592a4;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 @media (max-width: 1240px) {
@@ -489,7 +489,7 @@
   .dashboard .date-pill {
     min-width: 0;
     max-width: calc(100% - 102px);
-    font-size: 11px;
+    font-size: 13px;
   }
 
   .dashboard .date-pill svg {
@@ -518,11 +518,11 @@
   }
 
   .dashboard .metric-label {
-    font-size: 11px;
+    font-size: 13px;
   }
 
   .dashboard .metric-note {
-    font-size: 9px;
+    font-size: 12px;
   }
 
   .dashboard .section-header {
@@ -537,7 +537,7 @@
 
   .dashboard .section-header p {
     max-width: 230px;
-    font-size: 11px;
+    font-size: 13px;
     line-height: 1.45;
   }
 
@@ -545,7 +545,7 @@
     max-width: 115px;
     padding-top: 2px;
     text-align: right;
-    font-size: 10px;
+    font-size: 13px;
   }
 
   .dashboard .dashboard-content-grid,
@@ -578,19 +578,19 @@
 
   .dashboard .schedule-time {
     width: 53px;
-    font-size: 11px;
+    font-size: 13px;
   }
 
   .dashboard .schedule-main strong,
   .dashboard .patient-main strong,
   .dashboard .activity-main strong {
-    font-size: 11px;
+    font-size: 13px;
   }
 
   .dashboard .schedule-main span,
   .dashboard .patient-main span,
   .dashboard .activity-main span {
-    font-size: 10px;
+    font-size: 13px;
   }
 
   .dashboard .schedule-row .status-pill {
@@ -621,7 +621,7 @@
   .dashboard .quick-access-item {
     min-height: 46px;
     padding: 8px 9px;
-    font-size: 10px;
+    font-size: 13px;
   }
 
   .dashboard .dashboard-utility-grid {

@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
+import { GasValidationError, asChecklist, checkChecklist, checkCode, checkDescription, checkName, checkObservedValues, checkOptionalCode } from './medical-gas-validation';
 import { query, transaction } from '@/lib/database';
 import type { AuthContext } from '@/lib/auth';
 import { writeAuditEvent } from '@/modules/audit/audit.writer';
@@ -31,6 +32,10 @@ const resourceTables = {
 } as const;
 type ResourceKind = keyof typeof resourceTables;
 
+/** Runs a medical-gas input rule; its message becomes a 400 validation error. */
+function rule<T>(check: () => T): T {
+  try { return check(); } catch (error) { if (error instanceof GasValidationError) throw new ValidationError(error.message); throw error; }
+}
 function obj(value: unknown): Row {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ValidationError('A JSON object is required.');
   return value as Row;
@@ -211,8 +216,8 @@ async function assertFacilityOnPool(scope: Scope, facilityId: string) {
 export async function createService(scope: Scope, key: string, raw: unknown) {
   const body = obj(raw); keys(body, ['facilityId','serviceCode','serviceName','serviceKind','gasTypeId','engineeringReference','notes']);
   const facilityId = uuid(body.facilityId, 'facilityId', true)!;
-  const serviceCode = text(body.serviceCode, 'serviceCode', 80, true)!;
-  const serviceName = text(body.serviceName, 'serviceName', 200, true)!;
+  const serviceCode = rule(() => checkCode(body.serviceCode, 'Service code'));
+  const serviceName = rule(() => checkName(body.serviceName, 'Service name'));
   const serviceKind = text(body.serviceKind, 'serviceKind', 30, true)!;
   if (!['medical_gas','vacuum','agss','other'].includes(serviceKind)) throw new ValidationError('serviceKind is not supported.');
   const gasTypeId = uuid(body.gasTypeId, 'gasTypeId');
@@ -253,10 +258,10 @@ export async function createSystem(scope: Scope, facilityId: string, key: string
   const body = obj(raw); keys(body, ['serviceId','assetId','systemName','systemRole','sourceType','engineeringIdentifier','documentationReference','locationId','locationLabel','notes']);
   const serviceId = uuid(body.serviceId, 'serviceId', true)!;
   const assetId = uuid(body.assetId, 'assetId');
-  const systemName = text(body.systemName, 'systemName', 200, true)!;
+  const systemName = rule(() => checkName(body.systemName, 'System name'));
   const systemRole = text(body.systemRole, 'systemRole', 120);
   const sourceType = text(body.sourceType, 'sourceType', 120);
-  const engineeringIdentifier = text(body.engineeringIdentifier, 'engineeringIdentifier', 160);
+  const engineeringIdentifier = rule(() => checkOptionalCode(body.engineeringIdentifier, 'Equipment tag'));
   const documentationReference = text(body.documentationReference, 'documentationReference', 1000);
   const locationId = uuid(body.locationId, 'locationId');
   const locationLabel = text(body.locationLabel, 'locationLabel', 200);
@@ -307,9 +312,10 @@ export async function createComponent(scope: Scope, facilityId: string, key: str
   const parentComponentId = uuid(body.parentComponentId, 'parentComponentId');
   const assetId = uuid(body.assetId, 'assetId');
   const componentType = text(body.componentType, 'componentType', 40, true)!;
+  if (!['source','storage','manifold','distribution','zone','valve_control','terminal','outlet','alarm_point','other'].includes(componentType)) throw new ValidationError('componentType is not supported.');
   const types = ['source','storage','manifold','distribution','zone','valve_control','terminal','outlet','alarm_point','other'];
   if (!types.includes(componentType)) throw new ValidationError('componentType is not supported.');
-  const engineeringIdentifier = text(body.engineeringIdentifier, 'engineeringIdentifier', 160);
+  const engineeringIdentifier = rule(() => checkOptionalCode(body.engineeringIdentifier, 'Equipment tag'));
   const locationId = uuid(body.locationId, 'locationId');
   const locationLabel = text(body.locationLabel, 'locationLabel', 200);
   const documentationReference = text(body.documentationReference, 'documentationReference', 1000);
@@ -355,10 +361,10 @@ export async function transitionComponent(scope: Scope, facilityId: string, id: 
 export async function createTemplate(scope: Scope, facilityId: string, key: string, raw: unknown) {
   const body = obj(raw); keys(body, ['serviceId','templateCode','templateName','revision','configuration']);
   const serviceId = uuid(body.serviceId, 'serviceId', true)!;
-  const templateCode = text(body.templateCode, 'templateCode', 100, true)!;
-  const templateName = text(body.templateName, 'templateName', 200, true)!;
+  const templateCode = rule(() => checkCode(body.templateCode, 'Checklist code'));
+  const templateName = rule(() => checkName(body.templateName, 'Checklist name'));
   const revision = text(body.revision, 'revision', 80, true)!;
-  const configuration = jsonObject(body.configuration, 'configuration');
+  const configuration = rule(() => checkChecklist(body.configuration));
   return mutate(scope, facilityId, key, 'medical_gas.template.create', { serviceId, templateCode, templateName, revision, configuration }, async (client, actor, actionId) => {
     const inserted = await client.query<Row>(`INSERT INTO hms.medical_gas_inspection_templates
       (organization_id,facility_id,service_id,template_code,template_name,revision,configuration,created_by_staff_id,created_by_user_id)
@@ -374,8 +380,8 @@ export async function createInspection(scope: Scope, facilityId: string, key: st
   const body = obj(raw); keys(body, ['systemId','componentId','assetId','templateId','inspectionType','performedAt','observedValues','nextDueAt','documentationReference','notes']);
   const systemId = uuid(body.systemId, 'systemId', true)!; const componentId = uuid(body.componentId, 'componentId');
   const assetId = uuid(body.assetId, 'assetId'); const templateId = uuid(body.templateId, 'templateId');
-  const inspectionType = text(body.inspectionType, 'inspectionType', 160, true)!;
-  const performedAt = date(body.performedAt, 'performedAt'); const observedValues = jsonObject(body.observedValues, 'observedValues');
+  const inspectionType = rule(() => checkName(body.inspectionType, 'Inspection type', 160));
+  const performedAt = date(body.performedAt, 'performedAt'); let observedValues = jsonObject(body.observedValues, 'observedValues');
   const nextDueAt = date(body.nextDueAt, 'nextDueAt'); const documentationReference = text(body.documentationReference, 'documentationReference', 1000);
   const notes = text(body.notes, 'notes', 4000);
   return mutate(scope, facilityId, key, 'medical_gas.inspection.create', { systemId, componentId, assetId, templateId, inspectionType, performedAt, observedValues, nextDueAt, documentationReference, notes }, async (client, actor, actionId) => {
@@ -383,10 +389,11 @@ export async function createInspection(scope: Scope, facilityId: string, key: st
     if (!system.rowCount) throw new NotFoundError('Medical Gas system was not found.');
     let templateRevision: string | null = null;
     if (templateId) {
-      const template = await client.query<{ revision: string; service_id: string }>('SELECT revision,service_id FROM hms.medical_gas_inspection_templates WHERE id=$1::uuid AND organization_id=$2::uuid AND facility_id=$3::uuid AND active=true', [templateId,scope.organizationId,facilityId]);
+      const template = await client.query<{ revision: string; service_id: string; configuration: unknown }>('SELECT revision,service_id,configuration FROM hms.medical_gas_inspection_templates WHERE id=$1::uuid AND organization_id=$2::uuid AND facility_id=$3::uuid AND active=true', [templateId,scope.organizationId,facilityId]);
       if (!template.rowCount || template.rows[0].service_id !== system.rows[0].service_id) throw new ValidationError('templateId must be an active template for the selected system service.');
       templateRevision = template.rows[0].revision;
-    }
+      observedValues = rule(() => checkObservedValues(observedValues, asChecklist(template.rows[0].configuration)));
+    } else observedValues = rule(() => checkObservedValues(observedValues, null));
     const inserted = await client.query<Row>(`INSERT INTO hms.medical_gas_inspections
       (organization_id,facility_id,system_id,component_id,asset_id,template_id,inspection_type,template_revision,observed_values,performed_at,performed_by_staff_id,next_due_at,documentation_reference,notes,created_by_user_id)
       VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6::uuid,$7,$8,$9::jsonb,COALESCE($10::timestamptz,now()),$11::uuid,$12::timestamptz,$13,$14,$15::uuid) RETURNING *`,
@@ -397,10 +404,17 @@ export async function createInspection(scope: Scope, facilityId: string, key: st
   });
 }
 
+/** The checklist of the inspection's template (null when it has none). */
+async function inspectionChecklist(client: PoolClient, templateId: unknown) {
+  if (!templateId) return null;
+  const found = await client.query<{ configuration: unknown }>('SELECT configuration FROM hms.medical_gas_inspection_templates WHERE id=$1::uuid', [templateId]);
+  return asChecklist(found.rows[0]?.configuration);
+}
+
 export async function updateInspectionDraft(scope: Scope, facilityId: string, id: string, key: string, raw: unknown) {
   const body = obj(raw); keys(body, ['expectedVersion','observedValues','outcome','performedAt','nextDueAt','documentationReference','notes']);
   const expected = version(body.expectedVersion);
-  const observedValues = body.observedValues === undefined ? undefined : jsonObject(body.observedValues, 'observedValues');
+  let observedValues = body.observedValues === undefined ? undefined : jsonObject(body.observedValues, 'observedValues');
   const outcome = body.outcome === undefined ? undefined : text(body.outcome, 'outcome', 40);
   if (outcome && !['passed','failed','requires_action','not_applicable','cancelled'].includes(outcome)) throw new ValidationError('outcome is not supported.');
   const performedAt = body.performedAt === undefined ? undefined : date(body.performedAt, 'performedAt');
@@ -414,6 +428,11 @@ export async function updateInspectionDraft(scope: Scope, facilityId: string, id
     const current = selected.rows[0]; if (!current) throw new NotFoundError('Medical Gas inspection was not found.');
     if (current.status !== 'draft') throw new ConflictError('Finalized inspections are immutable; create an amendment.');
     checkVersion(current.version, expected);
+    if (observedValues !== undefined) {
+      const checked = observedValues;
+      const checklist = await inspectionChecklist(client, current.template_id);
+      observedValues = rule(() => checkObservedValues(checked, checklist));
+    }
     const updated = await client.query<Row>(`UPDATE hms.medical_gas_inspections SET
       observed_values=CASE WHEN $4::boolean THEN $5::jsonb ELSE observed_values END,
       outcome=CASE WHEN $6::boolean THEN $7::text ELSE outcome END,
@@ -440,6 +459,11 @@ export async function finalizeInspection(scope: Scope, facilityId: string, id: s
     const current = selected.rows[0]; if (!current) throw new NotFoundError('Medical Gas inspection was not found.');
     if (current.status !== 'draft') throw new ConflictError('Only draft inspections can be finalized.');
     checkVersion(current.version, expected);
+    // A pass, fail or "needs action" result needs every required check answered.
+    if (['passed', 'failed', 'requires_action'].includes(outcome)) {
+      const checklist = await inspectionChecklist(client, current.template_id);
+      rule(() => checkObservedValues(current.observed_values, checklist, { final: true }));
+    }
     const updated = await client.query<Row>(`UPDATE hms.medical_gas_inspections SET status='finalized',outcome=$4,reviewer_staff_id=$5::uuid,
       finalized_by_staff_id=$5::uuid,finalized_at=now(),version=version+1,updated_at=now()
       WHERE id=$1::uuid AND organization_id=$2::uuid AND facility_id=$3::uuid RETURNING *`, [id,scope.organizationId,facilityId,outcome,actor.staffId]);
@@ -480,9 +504,9 @@ export async function amendInspection(scope: Scope, facilityId: string, id: stri
 export async function createFault(scope: Scope, facilityId: string, key: string, raw: unknown) {
   const body = obj(raw); keys(body, ['systemId','componentId','assetId','faultType','locationId','locationLabel','observedAt','description','escalatedTo','documentationReference']);
   const systemId = uuid(body.systemId, 'systemId', true)!; const componentId = uuid(body.componentId, 'componentId'); const assetId = uuid(body.assetId, 'assetId');
-  const faultType = text(body.faultType, 'faultType', 100, true)!; const locationId = uuid(body.locationId, 'locationId');
+  const faultType = rule(() => checkName(body.faultType, 'Fault or alarm', 100)); const locationId = uuid(body.locationId, 'locationId');
   const locationLabel = text(body.locationLabel, 'locationLabel', 200); const observedAt = date(body.observedAt, 'observedAt');
-  const description = text(body.description, 'description', 4000, true)!; const escalatedTo = text(body.escalatedTo, 'escalatedTo', 300);
+  const description = rule(() => checkDescription(body.description, 'Description')); const escalatedTo = text(body.escalatedTo, 'escalatedTo', 300);
   const documentationReference = text(body.documentationReference, 'documentationReference', 1000);
   return mutate(scope, facilityId, key, 'medical_gas.fault.report', { systemId, componentId, assetId, faultType, locationId, locationLabel, observedAt, description, escalatedTo, documentationReference }, async (client, actor, actionId) => {
     const inserted = await client.query<Row>(`INSERT INTO hms.medical_gas_faults
@@ -594,7 +618,7 @@ export async function cancelMaintenanceRequirement(scope: Scope, facilityId: str
 
 export async function createCylinder(scope: Scope, facilityId: string, key: string, raw: unknown) {
   const body = obj(raw); keys(body, ['gasTypeId','cylinderNumber','serialNumber','capacity','capacityUnit','assetId','metadata']);
-  const gasTypeId = uuid(body.gasTypeId, 'gasTypeId', true)!; const cylinderNumber = text(body.cylinderNumber, 'cylinderNumber', 120, true)!;
+  const gasTypeId = uuid(body.gasTypeId, 'gasTypeId', true)!; const cylinderNumber = rule(() => checkCode(body.cylinderNumber, 'Cylinder number'));
   const serialNumber = text(body.serialNumber, 'serialNumber', 120); const capacity = body.capacity === undefined || body.capacity === null ? null : Number(body.capacity);
   if (capacity !== null && (!Number.isFinite(capacity) || capacity <= 0)) throw new ValidationError('capacity must be a positive number when provided.');
   const capacityUnit = text(body.capacityUnit, 'capacityUnit', 40); const assetId = uuid(body.assetId, 'assetId'); const metadata = jsonObject(body.metadata, 'metadata');

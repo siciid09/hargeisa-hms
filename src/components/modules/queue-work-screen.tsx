@@ -264,7 +264,7 @@ function EntryCard({ entry, now, closed, children }: { entry: Entry; now: number
         <p className="truncate text-base font-semibold text-slate-900"><RecordLink kind="patient" id={entry.patientId}>{entry.patientName || 'Patient'}</RecordLink></p>
         <p className="text-xs text-slate-500">MRN {entry.patientMrn || '—'}{entry.assignedStaffName ? ` · ${entry.assignedStaffName}` : ''}</p>
         <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-          <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold uppercase ${PRIORITY_STYLE[entry.priority]}`}>{entry.priority}</span>
+          <span className={`rounded px-1.5 py-0.5 text-xs font-bold uppercase ${PRIORITY_STYLE[entry.priority]}`}>{entry.priority}</span>
           {closed
             ? <span className="text-slate-600">{STATUS_LABEL[entry.status] ?? entry.status} {time(entry.completedAt)}</span>
             : <span className={waitTone(waited)}>{entry.status === 'waiting' ? `Waiting ${formatWait(waited)}` : `Waited ${formatWait(waited)} · called ${time(entry.calledAt)}`}</span>}

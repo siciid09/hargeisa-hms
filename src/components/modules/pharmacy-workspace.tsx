@@ -442,7 +442,7 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
                     const raw = value(record, ...keys);
                     if (raw === undefined) return null;
                     const shown = typeof raw === 'boolean' ? (raw ? 'Yes' : 'No') : keys.some((key) => /At$|_at$/.test(key)) ? formatDate(raw) : label === 'Status' || label === 'Intent' || label === 'Priority' ? formatLabel(String(raw)) : String(raw);
-                    return <div key={label} className="min-w-0"><dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-1 break-words text-sm text-slate-800">{shown}</dd></div>;
+                    return <div key={label} className="min-w-0"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-1 break-words text-sm text-slate-800">{shown}</dd></div>;
                   })}</dl>
                   {recordPatientId && <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                     {permissions.has('patients.read') && <Link href={`/patients/${encodeURIComponent(recordPatientId)}`} className="min-h-9 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Patient profile</Link>}

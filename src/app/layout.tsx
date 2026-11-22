@@ -7,6 +7,7 @@ import "./hospital-shell.css";
 import "./audit.css";
 import "./login.css";
 import "./hms-design-system.css";
+import "./ui-modern.css";
 
 export const metadata: Metadata = {
   title: "Hargeisa Group Hospital | Management Workspace",
