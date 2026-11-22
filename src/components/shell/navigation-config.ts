@@ -12,7 +12,7 @@ export type HospitalNavigationSection = {
 };
 
 export const hospitalNavigation: HospitalNavigationSection[] = [
-  { label: 'OVERVIEW', items: [{ label: 'Dashboard', href: '/dashboard', icon: 'grid' }] },
+  { label: 'OVERVIEW', items: [{ label: 'Dashboard', href: '/dashboard', icon: 'grid' }, { label: 'My Schedule', href: '/my-schedule', icon: 'calendar' }] },
   {
     label: 'CLINICAL',
     items: [
