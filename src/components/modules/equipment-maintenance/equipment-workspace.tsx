@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateTimeField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -194,11 +195,8 @@ export function EquipmentWorkspace({ mode }: Props) {
     ? [['Equipment', summary.total ?? total], ['In service', summary.inService ?? 0], ['Out of service', summary.outOfService ?? 0], ['Under maintenance', summary.underMaintenance ?? 0], ['Return review', summary.returnReview ?? 0]]
     : [['Work orders', summary.total ?? total], ['Reported', summary.reported ?? 0], ['Authorized', summary.authorized ?? 0], ['In progress', summary.inProgress ?? 0], ['Awaiting verification', summary.awaitingVerification ?? 0], ['Return review', summary.returnServicePending ?? 0], ['Overdue PM', summary.overdue ?? 0]];
 
-  return <main className="mx-auto max-w-[1500px] space-y-5 p-4 text-slate-800 sm:p-7">
-    <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
-      <div><p className="text-xs font-semibold uppercase tracking-wider text-sky-800">Facilities · Equipment services</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">{mode === 'equipment' ? 'Equipment Register' : 'Asset Maintenance'}</h1><p className="mt-1 max-w-2xl text-sm text-slate-600">{mode === 'equipment' ? 'Track equipment ownership, recorded operational state, inspections and maintenance history.' : 'Report faults, authorize work, record execution and verify maintenance with an auditable history.'}</p></div>
-      <label className="grid min-w-56 gap-1 text-xs font-semibold text-slate-600">Facility<select className={inputClass} value={facilityId} onChange={(event) => { setFacilityId(event.target.value); setOffset(0); setSelectedId(''); }}><option value="">Select facility</option>{facilities.map((row) => <option key={row.id} value={row.id}>{row.name}{row.code ? ` · ${row.code}` : ''}</option>)}</select></label>
-    </header>
+  return <DsPage area="auto" className="mx-auto max-w-[1500px] space-y-5 p-4 text-slate-800 sm:p-7">
+    <DsPageHeader title={mode === 'equipment' ? 'Equipment Register' : 'Asset Maintenance'} description={mode === 'equipment' ? 'Track equipment ownership, recorded operational state, inspections and maintenance history.' : 'Report faults, authorize work, record execution and verify maintenance with an auditable history.'} icon="auto" actions={<><label className="grid min-w-56 gap-1 text-xs font-semibold text-slate-600">Facility<select className={inputClass} value={facilityId} onChange={(event) => { setFacilityId(event.target.value); setOffset(0); setSelectedId(''); }}><option value="">Select facility</option>{facilities.map((row) => <option key={row.id} value={row.id}>{row.name}{row.code ? ` · ${row.code}` : ''}</option>)}</select></label></>} />
 
     {(error || notice) && <div role={error ? 'alert' : 'status'} className={`rounded-lg border px-4 py-3 text-sm ${error ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{error || notice}</div>}
     <section aria-label="Facility summary" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-7">{summaryTiles.map(([label,value])=><article key={label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-2 text-2xl font-bold tracking-tight text-slate-950">{loading?'—':value}</p></article>)}<button type="button" onClick={refresh} disabled={loading || !facilityId} className={`${secondaryButton} min-h-20 btn-tone btn-secondary`}>Refresh data</button></section>
@@ -236,7 +234,7 @@ export function EquipmentWorkspace({ mode }: Props) {
         </>}
       </section>
     </div>
-  </main>;
+  </DsPage>;
 }
 
 function Info({label,value}:{label:string;value:string}){return <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-1 break-words text-sm text-slate-800">{value}</p></div>;}
