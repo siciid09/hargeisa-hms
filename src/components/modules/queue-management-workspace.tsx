@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -387,12 +388,8 @@ export function QueueManagementWorkspace() {
 
   if (!shell) return <main className="p-6" role="status">Loading your queue workspace…</main>;
 
-  return <main className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
-    <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-      <p className="text-xs font-semibold uppercase tracking-[.13em] text-blue-700">{shell.context.organizationName}</p>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Queue Management</h1>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Set up queues and see each live line. Mark every queue with what it is for (OPD clinic, pharmacy, laboratory, radiology, ward) so a doctor&rsquo;s consult outcome sends the patient to the right queue automatically. Doctors and department staff work their line on the <Link href="/queues/work" className="font-semibold text-blue-700 underline">My queue</Link> screen.</p>
-    </header>
+  return <DsPage area="clinical" className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
+    <DsPageHeader title="Queue Management" description=<>Set up queues and see each live line. Mark every queue with what it is for (OPD clinic, pharmacy, laboratory, radiology, ward) so a doctor&rsquo;s consult outcome sends the patient to the right queue automatically. Doctors and department staff work their line on the <Link href="/queues/work" className="font-semibold text-blue-700 underline">My queue</Link> screen.</> icon="ticket" />
 
     {!canReadQueues ? <section role="alert" className="rounded-xl border border-amber-200 bg-white p-5 text-sm text-amber-900">
       This unfiltered queue list requires an organization-wide <code>queues.read</code> grant. A facility- or department-scoped grant does not authorize this request; the API continues to enforce its own scope checks.
@@ -496,5 +493,5 @@ export function QueueManagementWorkspace() {
               </> : <p className="p-6 text-sm text-slate-600">Select a queue to view its details.</p>}
       </section>
     </div>}
-  </main>;
+  </DsPage>;
 }
