@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -81,7 +82,7 @@ async function readResponse<T>(response: Response, fallback: string): Promise<T>
 }
 
 function formatDate(value: string | Date, timeZone: string, options: Intl.DateTimeFormatOptions) {
-  return new Intl.DateTimeFormat('en', { timeZone, ...options }).format(new Date(value));
+  return new Intl.DateTimeFormat('en-GB', { timeZone, ...options }).format(new Date(value));
 }
 
 function nice(value: string) {
@@ -89,7 +90,7 @@ function nice(value: string) {
 }
 
 function greeting(now: Date, timeZone: string) {
-  const hour = Number(new Intl.DateTimeFormat('en', {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', {
     timeZone,
     hour: '2-digit',
     hourCycle: 'h23',
@@ -266,20 +267,13 @@ export function ManagementDashboard() {
   const updatedAt = summary ? formatDate(summary.asOf, summary.organization.timeZone, { hour: 'numeric', minute: '2-digit' }) : null;
   const greetingName = firstName(displayName);
 
-  return <main className="dashboard">
-    <header className="page-heading">
-      <div>
-        <div className="eyebrow"><span className="live-dot"/> {roleName.toUpperCase()} WORKSPACE</div>
-        <h1>{dashboardTitle}</h1>
-        <p>{timeZone
+  return <DsPage area="overview" className="dashboard">
+    <DsPageHeader title={dashboardTitle} description={timeZone
           ? `${formatDate(now, timeZone, { dateStyle: 'full' })}${greetingName ? ` · ${greeting(now, timeZone)}, ${greetingName}` : ''}`
-          : 'Loading organization time…'}</p>
-      </div>
-      <div className="heading-meta">
+          : 'Loading organization time…'} icon="grid" actions={<><div className="heading-meta">
         <span className="date-pill"><Icon name="shield" size={16}/>{summary?.organization.name || context.organizationName}</span>
         <button type="button" className="text-action dashboard-refresh" onClick={retryDashboard} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button>
-      </div>
-    </header>
+      </div></>} />
 
     {error && <div role="alert" className="connection-notice dashboard-error"><div className="notice-icon"><Icon name="shield" size={18}/></div><div><strong>Dashboard data could not be loaded</strong><p>{error}</p></div><button className="text-action" onClick={retryDashboard}>Retry</button></div>}
 
@@ -387,7 +381,7 @@ export function ManagementDashboard() {
     </section>
 
     <footer className="page-footer"><span>{context.organizationName}</span><span>{roleName} · Secure workspace</span><span>{updatedAt ? `Updated ${updatedAt}` : 'Updated from live hospital records'}</span></footer>
-  </main>;
+  </DsPage>;
 }
 
 function DashboardSection<T>({
