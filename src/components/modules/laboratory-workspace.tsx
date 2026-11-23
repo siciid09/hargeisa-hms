@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
@@ -60,8 +61,8 @@ export function LaboratoryWorkspace() {
     setTab(next); setFilterStatus(status ?? ''); setFilterCritical(''); setInitialResultId('');
   }
 
-  return <main className="lab-workspace module-view">
-    <header className="lab-page-heading"><div><span className="lab-eyebrow">Clinical services / Diagnostics</span><h1>Laboratory</h1><p>Operational work queues, specimens, results, and test definitions.</p></div><div className="lab-organization-context">{shell.context.organizationName}</div></header>
+  return <DsPage area="clinical" className="lab-workspace module-view">
+    <DsPageHeader title="Laboratory" description="Operational work queues, specimens, results, and test definitions." icon="flask" actions={<><div className="lab-organization-context">{shell.context.organizationName}</div></>} />
     <nav className="lab-tabs" aria-label="Laboratory sections">{available.map((item) => <button type="button" key={item.id} className={tab === item.id ? 'selected' : ''} aria-current={tab === item.id ? 'page' : undefined} onClick={() => chooseTab(item.id)}>{item.label}</button>)}</nav>
     {tab === 'overview' && <LaboratoryOverview token={token} permissions={permissions} onOpen={(next, filter) => {
       chooseTab(next, filter && ['draft', 'submitted', 'in_progress', 'pending', 'collected', 'processing', 'preliminary'].includes(filter) ? filter : '');
@@ -71,5 +72,5 @@ export function LaboratoryWorkspace() {
     {tab === 'specimens' && <LaboratorySpecimens key={filterStatus || 'all-specimens'} token={token} permissions={permissions} initialStatus={filterStatus}/>}
     {tab === 'results' && <LaboratoryResults key={`${filterStatus}-${filterCritical}`} token={token} permissions={permissions} initialStatus={filterStatus} initialCritical={filterCritical} initialResultId={initialResultId} onInitialResultConsumed={consumeInitialResult}/>}
     {tab === 'catalog' && <LaboratoryCatalog token={token} permissions={permissions}/>}
-  </main>;
+  </DsPage>;
 }
