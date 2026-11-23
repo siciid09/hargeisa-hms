@@ -205,6 +205,11 @@ export async function createMedicationDispenseService(
           throw new ValidationError('The medication request does not match the selected patient and medication.');
         }
         if (!isMedicationRequestEligibleForDispense(request)) {
+          // A prescription completed by dispensing all of it: say so plainly.
+          if (request.status === 'completed' && request.quantity_prescribed !== null) {
+            const given = await dispensedQuantity(client, data.medicationRequestId);
+            if (given >= Number(request.quantity_prescribed)) throw new ConflictError(`This prescription is fully dispensed (${fmt(given)} of ${fmt(Number(request.quantity_prescribed))}).`);
+          }
           throw new ConflictError('Only active medication orders can be dispensed.');
         }
         // M4 partial dispensing: never more than what's left on the prescription (row locked above).
