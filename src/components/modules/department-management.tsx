@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import type { FormEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -199,7 +200,17 @@ export function DepartmentManagement({ token }: { token: string }) {
   function openEdit(department: Department) { setFormDepartment(department); setCodeTouched(true); setForm({ facilityId: department.facilityId, code: department.code, name: department.name, departmentType: knownDepartmentType(department.departmentType) ?? department.departmentType ?? '', description: department.description ?? '', active: department.active }); setFormError(''); setFormOpen(true); setSelected(null); }
   async function saveDepartment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setFormError(''); setSavedMessage('');
-    const payload = { ...(formDepartment ? {} : { facilityId: form.facilityId }), code: form.code.trim(), name: form.name.trim(), departmentType: form.departmentType.trim() || null, description: form.description.trim() || null, active: form.active };
+    // An untouched suggestion is checked against the facility's codes at save time: the codes load
+    // a moment after the form opens, so a quick save could otherwise reuse an existing code.
+    let code = form.code.trim();
+    if (!formDepartment && !codeTouched && form.facilityId) {
+      try {
+        const fresh = await apiFetch(`/api/v1/departments?facilityId=${encodeURIComponent(form.facilityId)}&page=1&limit=100`);
+        const codes = ((await fresh.json()) as { data?: Department[] }).data?.map((department) => department.code) ?? [];
+        setFacilityCodes(codes); code = suggestDepartmentCode(form.departmentType, form.name, codes); setForm((current) => ({ ...current, code }));
+      } catch { /* keep the shown suggestion; the server still refuses a duplicate */ }
+    }
+    const payload = { ...(formDepartment ? {} : { facilityId: form.facilityId }), code, name: form.name.trim(), departmentType: form.departmentType.trim() || null, description: form.description.trim() || null, active: form.active };
     try {
       const response = await apiFetch(formDepartment ? `/api/v1/departments/${encodeURIComponent(formDepartment.id)}` : '/api/v1/departments', { method: formDepartment ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const result = await readEnvelope<Department>(response, 'Department information could not be saved.');
@@ -211,8 +222,8 @@ export function DepartmentManagement({ token }: { token: string }) {
   if (contextError || !context) return <main className="dashboard"><div className="connection-notice dashboard-error" role="alert"><div className="notice-icon"><Icon name="shield" size={18}/></div><div><strong>Department access could not be loaded</strong><p>{contextError || 'Your account context is unavailable.'}</p></div><button className="text-action" onClick={() => window.location.reload()}>Retry</button></div></main>;
 
   return <>
-      <main className="dashboard staff-workspace department-workspace">
-        <div className="page-heading"><div><div className="eyebrow"><span className="live-dot"/> MANAGEMENT · OPERATIONS</div><h1>Department Directory</h1><p>Manage hospital departments, services, and organizational units.</p></div><div className="heading-meta"><span className="date-pill"><Icon name="building" size={16}/>{(summary?.total ?? total).toLocaleString()} {(summary?.total ?? total) === 1 ? 'Department' : 'Departments'}</span>{canAddDepartment && <button className="primary-button btn-tone btn-confirm" onClick={openCreate}><Icon name="plus" size={16}/>Add Department</button>}</div></div>
+      <DsPage area="organization" className="dashboard staff-workspace department-workspace">
+        <DsPageHeader title="Departments" description="Manage hospital departments, services, and organizational units." icon="sitemap" actions={<><div className="heading-meta"><span className="date-pill"><Icon name="building" size={16}/>{(summary?.total ?? total).toLocaleString()} {(summary?.total ?? total) === 1 ? 'Department' : 'Departments'}</span>{canAddDepartment && <button className="primary-button btn-tone btn-confirm" onClick={openCreate}><Icon name="plus" size={16}/>Add Department</button>}</div></>} />
         {!canRead ? <div className="module-panel module-unavailable"><div className="empty-symbol"><Icon name="shield" size={21}/></div><strong>Department access is restricted</strong><span>Your role does not include departments.read, so department records cannot be listed or opened.</span></div> : <>
           <section className="metric-grid staff-metrics department-metrics" aria-label="Department summary"><Metric label="TOTAL DEPARTMENTS" value={summary ? summary.total.toLocaleString() : '—'} icon="building" tone="blue" note="Organization directory" loading={!summary && !summaryError}/><Metric label="ACTIVE" value={summary ? summary.active.toLocaleString() : '—'} icon="hospital" tone="mint" note="Operational departments" loading={!summary && !summaryError}/><Metric label="INACTIVE" value={summary ? Math.max(0, summary.total - summary.active).toLocaleString() : '—'} icon="clock" tone="amber" note="Not currently operational" loading={!summary && !summaryError}/></section>
           {summaryError && <p className="staff-note" role="status">Department totals are temporarily unavailable: {summaryError}</p>}
@@ -231,7 +242,7 @@ export function DepartmentManagement({ token }: { token: string }) {
           {canCreate && canReadFacilities && !facilitiesLoading && !facilityLoadError && facilities.length === 0 && <p className="staff-note" role="status">No facilities are available yet. Register a facility before creating a department.</p>}
         </>}
         <footer className="staff-footer"><span><b><Icon name="shield" size={13}/></b> Hargeisa Group Hospital</span><span>{context.role.name} · Secure organization workspace</span><span>{total.toLocaleString()} departments</span></footer>
-      </main>
+      </DsPage>
 
     {(detailLoading || selected || detailError) && <div className="staff-overlay department-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !detailLoading) { setSelected(null); setDetailError(''); } }}><aside className="staff-drawer department-drawer" role="dialog" aria-modal="true" aria-labelledby="department-detail-title"><header className="staff-drawer-header"><div><span className="staff-drawer-eyebrow">DEPARTMENT PROFILE</span><h2 id="department-detail-title">{selected?.name || 'Department details'}</h2><p>{context.organizationName}</p></div><button className="staff-close" onClick={() => { setSelected(null); setDetailError(''); }} aria-label="Close department profile">×</button></header>{detailLoading ? <DepartmentSkeleton detail/> : detailError ? <div className="staff-state staff-error" role="alert"><strong>Department details could not be loaded</strong><p>{detailError}</p></div> : selected && <div className="staff-drawer-body"><section className="department-profile-card"><span className="department-avatar department-avatar-large"><Icon name="building" size={24}/></span><div><h3>{selected.name}</h3><code className="department-code">{selected.code}</code><span className={`staff-status ${selected.active ? 'staff-status-active' : 'staff-status-other'}`}><i/>{selected.active ? 'Active' : 'Inactive'}</span></div></section><DetailSection title="Department information"><Detail label="Name" value={selected.name}/><Detail label="Code" value={selected.code}/><Detail label="Type" value={selected.departmentType ? titleCase(selected.departmentType) : 'Not provided'}/><Detail label="Status" value={selected.active ? 'Active' : 'Inactive'}/><Detail label="Parent department" value={selected.parentDepartmentId ? 'Parent department assigned' : 'None'}/></DetailSection>{canReadFacilities && <DetailSection title="Facility"><Detail label="Facility" value={facilityMap.get(selected.facilityId)?.name || 'Not available'}/></DetailSection>}<DetailSection title="Description"><Detail label="Description" value={selected.description || 'Not provided'}/></DetailSection><DetailSection title="Organization"><Detail label="Organization" value={context.organizationName}/></DetailSection><DetailSection title="Record"><Detail label="Created" value={dateLabel(selected.createdAt)}/><Detail label="Last updated" value={dateLabel(selected.updatedAt)}/></DetailSection><div className="staff-drawer-actions">{canUpdate && <button className="staff-button-secondary btn-tone btn-view" onClick={() => openEdit(selected)}>Edit department</button>}<button className="staff-button-primary" onClick={() => setSelected(null)}>Done</button></div></div>}</aside></div>}
 
