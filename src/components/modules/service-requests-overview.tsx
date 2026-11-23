@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -63,12 +64,8 @@ export function ServiceRequestsOverview() {
 
   if (!canRead) return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account does not have permission to view service requests.</p>;
 
-  return <div className="space-y-5">
-    <header>
-      <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Orders overview</p>
-      <h1 className="mt-1 text-2xl font-semibold text-slate-950">Service Requests</h1>
-      <p className="mt-1 max-w-2xl text-sm text-slate-600">A read-only view of every order across the hospital. Each department works its requests in its own queue — use the links to go there.</p>
-    </header>
+  return <DsPage area="clinical" className="space-y-5">
+    <DsPageHeader title="Service Requests" description="A read-only view of every order across the hospital. Each department works its requests in its own queue — use the links to go there." icon="clipboard" />
 
     <section aria-label="Summary by request type" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {summary.length === 0 && !loading ? <p className="text-sm text-slate-500">No service requests recorded.</p> : summary.map((item) => <button key={item.requestType} type="button"
@@ -109,5 +106,5 @@ export function ServiceRequestsOverview() {
         <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Next</button></span>
       </div>}
     </section>
-  </div>;
+  </DsPage>;
 }
