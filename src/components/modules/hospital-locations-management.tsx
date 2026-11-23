@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import Link from 'next/link';
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
@@ -219,12 +220,8 @@ export function HospitalLocationsManagement({ token }: { token: string }) {
   const selectedWard = wards.find((ward) => ward.id === selectedWardId);
   const selectedRoom = rooms.find((room) => room.id === selectedRoomId);
 
-  return <main className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6 lg:p-8">
-    <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-      <p className="text-xs font-semibold uppercase tracking-[.13em] text-blue-700">Organization · Locations</p>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Wards, rooms &amp; beds</h1>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Manage the inpatient location hierarchy within {context?.organizationName || 'your organization'}. New rooms require a ward; new beds require a room.</p>
-    </header>
+  return <DsPage area="organization" className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6 lg:p-8">
+    <DsPageHeader title="Wards, rooms & beds" description=<>Manage the inpatient location hierarchy within {context?.organizationName || 'your organization'}. New rooms require a ward; new beds require a room.</> icon="door" />
 
     {notice && <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</p>}
     {pageError && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">{pageError}</p>}
@@ -291,5 +288,5 @@ export function HospitalLocationsManagement({ token }: { token: string }) {
         </>}
       </section>}
     </>}
-  </main>;
+  </DsPage>;
 }
