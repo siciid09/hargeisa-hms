@@ -22,6 +22,10 @@ import {
 import {
   mapLabTestCatalogRowToDomain,
 } from './lab-test-catalog.mapper';
+import { withBillingPrice, withBillingPrices } from './lab-test-billing-price';
+
+// The lab catalog keeps no price of its own (M9): a price sent by an older screen is ignored.
+const withoutPrice = <T extends object>(data: T): T => { const copy = { ...data } as T & { price?: unknown }; delete copy.price; return copy; };
 
 export async function createLabTestCatalogService(
   organizationId: string,
@@ -57,12 +61,12 @@ export async function createLabTestCatalogService(
       await createLabTestCatalog(
         organizationId,
         authUserId,
-        parsed.data
+        withoutPrice(parsed.data)
       );
 
-    return mapLabTestCatalogRowToDomain(
+    return withBillingPrice(organizationId, mapLabTestCatalogRowToDomain(
       row
-    );
+    ));
   } catch (error) {
     if (
       isPostgreSQLError(error) &&
@@ -93,9 +97,9 @@ export async function getLabTestCatalogService(
     );
   }
 
-  return mapLabTestCatalogRowToDomain(
+  return withBillingPrice(organizationId, mapLabTestCatalogRowToDomain(
     row
-  );
+  ));
 }
 
 export async function searchLabTestCatalogService(
@@ -114,10 +118,11 @@ export async function searchLabTestCatalogService(
     );
   }
 
-  return searchLabTestCatalog(
+  const found = await searchLabTestCatalog(
     organizationId,
     parsed.data
   );
+  return { ...found, items: await withBillingPrices(organizationId, found.items) };
 }
 
 export async function updateLabTestCatalogService(
@@ -176,7 +181,7 @@ export async function updateLabTestCatalogService(
         organizationId,
         authUserId,
         labTestId,
-        parsed.data
+        withoutPrice(parsed.data)
       );
 
     if (!row) {
@@ -185,9 +190,9 @@ export async function updateLabTestCatalogService(
       );
     }
 
-    return mapLabTestCatalogRowToDomain(
+    return withBillingPrice(organizationId, mapLabTestCatalogRowToDomain(
       row
-    );
+    ));
   } catch (error) {
     if (
       isPostgreSQLError(error) &&
