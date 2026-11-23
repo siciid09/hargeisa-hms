@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import { DateField, DateTimeField } from '@/components/ui/date-field';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -1719,15 +1720,8 @@ export function IcuWorkspace() {
   }, [applyStayAction, bedReleaseReason]);
 
   return (
-    <main className="mx-auto w-full max-w-[1500px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
-      <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-blue-700">Critical care</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">ICU workspace</h1>
-          <p className="mt-1 text-sm text-slate-600">Unit census, bed availability, and current ICU stays.</p>
-          {shell?.context.organizationName && <p className="mt-1 text-xs text-slate-500">{shell.context.organizationName}</p>}
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+    <DsPage area="clinical" className="mx-auto w-full max-w-[1500px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+      <DsPageHeader title="ICU workspace" description="Unit census, bed availability, and current ICU stays." icon="heart-monitor" meta={<>{shell?.context.organizationName && <p className="mt-1 text-xs text-slate-500">{shell.context.organizationName}</p>}</>} actions={<><div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           {canReadUnitsAndBeds && (
             <label className="grid min-w-0 gap-1 text-xs font-medium text-slate-600 sm:min-w-64">
               <span>ICU unit</span>
@@ -1756,8 +1750,7 @@ export function IcuWorkspace() {
           >
             <Icon name="clock" size={16}/>{refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
-        </div>
-      </header>
+        </div></>} />
 
       {hasAnyError && <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="status">Some ICU data could not be loaded. See the affected section for details; previously loaded data remains visible.</div>}
 
@@ -1981,6 +1974,6 @@ export function IcuWorkspace() {
 
       {units.state === 'restricted' && beds.state === 'restricted' && stays.state === 'restricted' && <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Your current role does not have read access to ICU units, beds, or stays.</div>}
       {!canReadUnitsAndBeds && !canReadStays && units.state !== 'restricted' && <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Your current role does not have ICU read access.</div>}
-    </main>
+    </DsPage>
   );
 }
