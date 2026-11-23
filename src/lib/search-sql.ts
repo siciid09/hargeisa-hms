@@ -8,6 +8,8 @@
 // their other ILIKE columns can pass the same placeholder: surrounding % and spaces are trimmed.
 
 /** SQL boolean that is true when the patient (alias `p`) matches every word of the search. */
+// The MRN is compared as coalesce(mrn, ''): an unidentified patient has no MRN (NULL), and a NULL
+// inside the per-word NOT (...) check would make that patient match every search.
 export function patientSearchSql(p: string, param: string): string {
   const words = `regexp_split_to_table(btrim(${param}::text, '% '), '\\s+')`;
   const term = `replace(replace(replace(sw.term, '\\', '\\\\'), '%', '\\%'), '_', '\\_')`;
@@ -25,7 +27,7 @@ export function patientSearchSql(p: string, param: string): string {
         OR (${local(all)} <> '' AND ${local(`regexp_replace(npc.contact_value, '\\D', '', 'g')`)} LIKE '%' || ${local(all)} || '%')))))`;
   return `(${numberMatch} OR NOT EXISTS (SELECT 1 FROM ${words} AS sw(term) WHERE sw.term <> '' AND NOT (
     concat_ws(' ', ${p}.first_name, ${p}.middle_name, ${p}.last_name, ${p}.preferred_name, ${p}.metadata->>'clan') ILIKE '%' || ${term} || '%'
-    OR coalesce(${p}.medical_record_number, '') ILIKE '%' || ${term} || '%' -- no MRN (unidentified patient) must not match everything
+    OR coalesce(${p}.medical_record_number, '') ILIKE '%' || ${term} || '%'
     OR (${digits} <> '' AND (
       regexp_replace(coalesce(${p}.medical_record_number, ''), '\\D', '', 'g') LIKE '%' || ${digits} || '%'
       OR EXISTS (SELECT 1 FROM hms.patient_contacts spc WHERE spc.patient_id = ${p}.id AND spc.active AND spc.contact_type = 'phone'

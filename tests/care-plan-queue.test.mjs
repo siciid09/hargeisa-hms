@@ -49,7 +49,7 @@ test('open, review windows, owner and search build parameterised conditions', ()
   assert.match(where, /cp\.review_due_at < now\(\) AND cp\.status IN \('draft','active'\)/);
   assert.match(where, /cp\.owner_staff_id = \$3/);
   assert.match(where, /btrim\(\$4::text, '% '\)/, 'patient search uses the shared every-word rule');
-  assert.match(where, /p\.medical_record_number ILIKE '%'/);
+  assert.match(where, /coalesce\(p\.medical_record_number, ''\) ILIKE '%'/);
   assert.deepEqual(values, [ORG, ['draft', 'active'], 'b0000000-0000-4000-8000-000000000001', "%O'Brien%"]);
   assert.doesNotMatch(where, /O'Brien/, 'user input never reaches the SQL text');
 });
