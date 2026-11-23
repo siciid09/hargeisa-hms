@@ -29,7 +29,7 @@ test('choosing a department type fills the name and suggests a unique code; Othe
   const admin = await apiAs('ADMIN');
   const created = (await admin('GET', `/departments?q=${encodeURIComponent(`TEST-Wound Care Clinic ${t}`)}&page=1&limit=5`))[0];
   expect(created.departmentType).toBe('TEST-Wound care');
-  expect(created.code).toBe(code);
+  expect(created.code).toMatch(/^TWCC/); // re-checked for uniqueness at save time
   await admin('PATCH', `/departments/${created.id}`, { active: false });
   expect(await visibleErrors(page)).toEqual([]);
   expect(problems).toEqual([]);

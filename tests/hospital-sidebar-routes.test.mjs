@@ -30,20 +30,20 @@ test('every clinical module entry opens a dedicated workspace (no placeholder la
     if (entry.href === '/queues') {
       assert.match(page, /QueueManagementWorkspace/);
       const workspace = await readFile(new URL('../src/components/modules/queue-management-workspace.tsx', import.meta.url), 'utf8');
-      assert.match(workspace, /<h1[^>]*>Queue Management<\/h1>/);
+      assert.match(workspace, /(?:<h1[^>]*>|<DsPageHeader title=")Queue Management(?:<\/h1>|")/);
       continue;
     }
     if (entry.href === '/clinical-handovers') {
       assert.match(page, /ClinicalHandoversWorkspace/);
       const workspace = await readFile(new URL('../src/components/modules/clinical-handovers-workspace.tsx', import.meta.url), 'utf8');
-      assert.match(workspace, /<h1[^>]*>Clinical Handovers<\/h1>/);
+      assert.match(workspace, /(?:<h1[^>]*>|<DsPageHeader title=")Clinical Handovers(?:<\/h1>|")/);
       assert.match(workspace, /permissions\.has\('clinical_handovers\.read'\)/);
       continue;
     }
     if (entry.href === '/patient-transfers') {
       assert.match(page, /PatientTransfersWorkspace/);
       const workspace = await readFile(new URL('../src/components/modules/patient-transfers-workspace.tsx', import.meta.url), 'utf8');
-      assert.match(workspace, /<h1[^>]*>Patient Transfers<\/h1>/);
+      assert.match(workspace, /(?:<h1[^>]*>|<DsPageHeader title=")Patient Transfers(?:<\/h1>|")/);
       assert.match(workspace, /permissions\.has\('patient_transfers\.read'\)/);
       assert.match(workspace, /canPerformPatientTransferTransition/);
       continue;
@@ -51,21 +51,21 @@ test('every clinical module entry opens a dedicated workspace (no placeholder la
     if (entry.href === '/procedures') {
       assert.match(page, /ProceduresWorkspace/);
       const workspace = await readFile(new URL('../src/components/modules/procedures-workspace.tsx', import.meta.url), 'utf8');
-      assert.match(workspace, /<h1[^>]*>Procedures<\/h1>/);
+      assert.match(workspace, /(?:<h1[^>]*>|<DsPageHeader title=")Procedures(?:<\/h1>|")/);
       assert.match(workspace, /permissions\.has\('procedures\.read'\)/);
       continue;
     }
     if (entry.href === '/care-plans') {
       assert.match(page, /CarePlansWorkspace/);
       const workspace = await readFile(new URL('../src/components/modules/care-plans-workspace.tsx', import.meta.url), 'utf8');
-      assert.match(workspace, /<h1[^>]*>Care Plans<\/h1>/);
+      assert.match(workspace, /(?:<h1[^>]*>|<DsPageHeader title=")Care Plans(?:<\/h1>|")/);
       assert.match(workspace, /permissions\.has\('care_plans\.read'\)/);
       continue;
     }
     if (entry.href === '/referrals') {
       assert.match(page, /ReferralsWorkspace/);
       const workspace = await readFile(new URL('../src/components/modules/referrals-workspace.tsx', import.meta.url), 'utf8');
-      assert.match(workspace, /<h1[^>]*>Referrals<\/h1>/);
+      assert.match(workspace, /(?:<h1[^>]*>|<DsPageHeader title=")Referrals(?:<\/h1>|")/);
       assert.match(workspace, /permissions\.has\('referrals\.read'\)/);
       continue;
     }
