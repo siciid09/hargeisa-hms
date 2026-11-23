@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateTimeField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
@@ -88,12 +89,8 @@ export function SurgeryWorkspace() {
   const done = (message: string) => { setNotice(message); setActing(null); setScheduling(null); setRequesting(false); setReload((v) => v + 1); };
   if (!can('surgery.read')) return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account does not have permission to view surgery.</p>;
 
-  return <div className="space-y-5">
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div><p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Operating theatres</p><h1 className="mt-1 text-2xl font-semibold text-slate-950">Surgery</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-600">Request → schedule → WHO Surgical Safety Checklist (sign in, time out, sign out) → operation → recovery. Every step is recorded and audited.</p></div>
-      {can('surgery_cases.create') && <button type="button" onClick={() => setRequesting(true)} className={`${buttonClass} bg-blue-700 px-4 text-white hover:bg-blue-800 btn-tone btn-confirm`}>Request surgery</button>}
-    </header>
+  return <DsPage area="clinical" className="space-y-5">
+    <DsPageHeader title="Surgery" description="Request → schedule → WHO Surgical Safety Checklist (sign in, time out, sign out) → operation → recovery. Every step is recorded and audited." icon="scalpel" actions={<>{can('surgery_cases.create') && <button type="button" onClick={() => setRequesting(true)} className={`${buttonClass} bg-blue-700 px-4 text-white hover:bg-blue-800 btn-tone btn-confirm`}>Request surgery</button>}</>} />
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
     <div className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Surgery view">
       {VIEWS.map((item) => <button key={item.value} type="button" role="tab" aria-selected={view === item.value} onClick={() => setView(item.value)}
@@ -131,7 +128,7 @@ export function SurgeryWorkspace() {
     {requesting && <RequestDialog api={api} onClose={() => setRequesting(false)} onDone={(n) => done(`Surgery requested (${n}).`)} />}
     {scheduling && <ScheduleDialog api={api} request={scheduling} theatres={(board?.theatres ?? []).filter((t) => t.facilityId === scheduling.facilityId)} onClose={() => setScheduling(null)} onDone={(n) => done(`Scheduled ${n}.`)} />}
     {acting && <ActionDialog api={api} session={acting.session} action={acting.action} onClose={() => setActing(null)} onDone={(label) => done(`${acting.session.sessionNumber}: ${label}.`)} />}
-  </div>;
+  </DsPage>;
 }
 
 type Api = <T>(path: string, init?: RequestInit, fallback?: string) => Promise<T>;
