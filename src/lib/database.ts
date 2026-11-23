@@ -10,7 +10,7 @@ types.setTypeParser(types.builtins.DATE, parseDateOnly);
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { resolveConnectTimeoutMs } from './database-config';
+import { connectWithRetry, resolveConnectTimeoutMs } from './database-config';
 
 const bundledCaPath = path.resolve(
   process.cwd(),
@@ -89,7 +89,7 @@ export async function query<T extends QueryResultRow = QueryResultRow>(
   text: string,
   params?: unknown[]
 ) {
-  const client = await pool.connect();
+  const client = await connectWithRetry(() => pool.connect());
   try {
     const result = await client.query<T>(text, params);
     return result;
@@ -105,7 +105,7 @@ export async function query<T extends QueryResultRow = QueryResultRow>(
 export async function transaction<T>(
   callback: (client: PoolClient) => Promise<T>
 ): Promise<T> {
-  const client = await pool.connect();
+  const client = await connectWithRetry(() => pool.connect());
 
   try {
     await client.query('BEGIN');

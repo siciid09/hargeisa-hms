@@ -18,3 +18,30 @@ export function resolveConnectTimeoutMs(raw: string | undefined): number {
   const value = Number(raw.trim());
   return Math.min(MAX_CONNECT_TIMEOUT_MS, Math.max(MIN_CONNECT_TIMEOUT_MS, value));
 }
+
+/**
+ * Errors from opening a connection that are worth waiting out: the Supabase session pooler is
+ * full (EMAXCONNSESSION - "max clients reached in session mode", 15 shared with the patient app
+ * and scripts), or the connection attempt timed out / was cut while the network was slow.
+ * Query errors (bad SQL, constraint violations) are never retried.
+ */
+export function isRetryableConnectError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  const code = (error as { code?: unknown } | null)?.code;
+  return /EMAXCONNSESSION|max clients reached|timeout exceeded when trying to connect|Connection terminated due to connection timeout|Connection terminated unexpectedly/i.test(message)
+    || code === 'ECONNRESET' || code === 'ETIMEDOUT';
+}
+
+export const CONNECT_RETRY_DELAYS_MS = [250, 750, 1500, 3000] as const;
+
+/** Opens a connection, waiting and trying again (up to 4 more times, ~5.5 s) when the pooler is full or slow. */
+export async function connectWithRetry<T>(connect: () => Promise<T>, delays: readonly number[] = CONNECT_RETRY_DELAYS_MS, sleep: (ms: number) => Promise<unknown> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await connect();
+    } catch (error) {
+      if (attempt >= delays.length || !isRetryableConnectError(error)) throw error;
+      await sleep(delays[attempt]);
+    }
+  }
+}

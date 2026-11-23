@@ -34,3 +34,37 @@ test('the pool has an error listener so dropped idle connections cannot crash th
   assert.match(source, /withIdleErrorHandler\(new Pool\(/);
   assert.match(source, /created\.on\('error'/);
 });
+
+// 2026-11-23: the Supabase session pooler allows 15 clients shared with the patient app; when it
+// is full a request failed at once with a 500 (EMAXCONNSESSION on /api/v1/medical-gas/snapshot).
+const { connectWithRetry, isRetryableConnectError } = await import('../src/lib/database-config.ts');
+
+test('pooler-full and connect timeouts are retried; query errors are not', () => {
+  assert.equal(isRetryableConnectError(new Error('(EMAXCONNSESSION) max clients reached in session mode - max clients are limited to pool_size: 15')), true);
+  assert.equal(isRetryableConnectError(new Error('timeout exceeded when trying to connect')), true);
+  assert.equal(isRetryableConnectError(new Error('Connection terminated due to connection timeout')), true);
+  assert.equal(isRetryableConnectError(Object.assign(new Error('read'), { code: 'ECONNRESET' })), true);
+  assert.equal(isRetryableConnectError(new Error('duplicate key value violates unique constraint')), false);
+  assert.equal(isRetryableConnectError(new Error('relation "hms.x" does not exist')), false);
+});
+
+test('connectWithRetry waits and tries again until the pooler has room', async () => {
+  let calls = 0; const waits = [];
+  const client = await connectWithRetry(async () => { calls++; if (calls < 3) throw new Error('(EMAXCONNSESSION) max clients reached'); return 'client'; }, [10, 20, 30], async (ms) => { waits.push(ms); });
+  assert.equal(client, 'client'); assert.equal(calls, 3); assert.deepEqual(waits, [10, 20]);
+});
+
+test('connectWithRetry gives up after the last delay and never retries other errors', async () => {
+  let calls = 0;
+  await assert.rejects(connectWithRetry(async () => { calls++; throw new Error('max clients reached'); }, [1, 1], async () => {}), /max clients/);
+  assert.equal(calls, 3);
+  calls = 0;
+  await assert.rejects(connectWithRetry(async () => { calls++; throw new Error('syntax error'); }, [1, 1], async () => {}), /syntax/);
+  assert.equal(calls, 1);
+});
+
+test('every connection the app opens goes through the retry', async () => {
+  const source = await readFile('src/lib/database.ts', 'utf8');
+  assert.doesNotMatch(source, /=\s*await pool\.connect\(\)/);
+  assert.equal(source.match(/connectWithRetry\(\(\) => pool\.connect\(\)\)/g)?.length, 2);
+});
