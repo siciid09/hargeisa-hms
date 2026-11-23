@@ -182,6 +182,7 @@ export async function createMedicationDispenseService(
 
   try {
     return await transaction(async (client) => {
+      let completesRequest = false;
       if (data.medicationRequestId) {
         const requestResult = await client.query<{
           patient_id: string;
@@ -216,8 +217,7 @@ export async function createMedicationDispenseService(
               ? `This prescription is fully dispensed (${fmt(given)} of ${fmt(prescribed)}).`
               : `Only ${fmt(remaining)} left to dispense on this prescription (${fmt(given)} of ${fmt(prescribed)} already dispensed).`);
           }
-          // The prescription keeps its status; once nothing is left, further dispenses are refused
-          // ("fully dispensed"). Marking it completed waits for the medication_requests updated_at fix.
+          completesRequest = given + Number(data.quantity) >= prescribed;
         }
       }
 
@@ -267,6 +267,10 @@ export async function createMedicationDispenseService(
         await client.query(`UPDATE hms.medication_dispenses SET lot_number=$2,expiry_date=$3 WHERE id=$1`, [row.id, consumed.batch ? consumed.batch.lot_number ?? consumed.batch.batch_number ?? null : data.lotNumber ?? null, consumed.batch?.expiry_date ?? data.expiryDate ?? null]);
         row.lot_number = consumed.batch ? String(consumed.batch.lot_number ?? consumed.batch.batch_number ?? '') || null : data.lotNumber ?? null;
         row.expiry_date = (consumed.batch?.expiry_date as Date | string | null | undefined) ?? data.expiryDate ?? null;
+      }
+      // Everything prescribed has been given: the prescription is completed (it stays charged).
+      if (completesRequest && data.medicationRequestId && row.status === 'completed') {
+        await client.query(`UPDATE hms.medication_requests SET status = 'completed' WHERE id = $1 AND status = 'active'`, [data.medicationRequestId]);
       }
       await writeAuditEvent(client, {
         organizationId, authUserId, action: 'MEDICATION_DISPENSE_RECORDED',

@@ -67,7 +67,7 @@ test('dispensing reduces stock, refuses more than the stock, and refuses an expi
 });
 
 // M4 (owner 2026-11-23): give part of a prescription now and the rest later.
-test('partial dispensing: part now, never more than what is left, nothing once fully dispensed', async ({ page }) => {
+test('partial dispensing: part now, never more than what is left, completed when all is given', async ({ page }) => {
   test.skip(!['ADMIN', 'DOCTOR', 'PHARMACY', 'RECEPTION'].every(hasCredentials), 'TEST- logins not configured');
   const { medication, item, location, later } = await testStockedMedicine({ soon: 0, later: 30 });
   const { patient, rx } = await testPrescription(medication, 10);
@@ -91,6 +91,7 @@ test('partial dispensing: part now, never more than what is left, nothing once f
 
   await dispense(6);
   order = await pharmacy('GET', `/medication-requests/${rx.id}`);
+  expect(order.status).toBe('completed');
   expect(order.dispensedQuantity).toBe(10);
   await expect(dispense(1)).rejects.toThrow(/-> 409 This prescription is fully dispensed \(10 of 10\)/);
 });
