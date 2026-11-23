@@ -13,6 +13,8 @@ const optionalPatientDate = z.preprocess(
       const date = new Date(`${value}T00:00:00.000Z`);
       return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
     }, 'Enter a valid calendar date.')
+    // Date of birth cannot be after today's date in Hargeisa.
+    .refine((value) => value <= new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(new Date()), 'Date of birth cannot be in the future.')
     .nullable()
     .optional(),
 );
