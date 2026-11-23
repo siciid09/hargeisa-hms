@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField, DateTimeField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
@@ -113,15 +114,8 @@ export function ProceduresWorkspace() {
 
   if (!canRead) return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account does not have permission to view procedures.</p>;
 
-  return <div className="space-y-5">
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Clinical work</p>
-        <h1 className="mt-1 text-2xl font-semibold text-slate-950">Procedures</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-600">Scheduled and in-progress procedures across all patients, and the record of completed ones. Status changes are audited; records are never deleted.</p>
-      </div>
-      {canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>Schedule or record</button>}
-    </header>
+  return <DsPage area="clinical" className="space-y-5">
+    <DsPageHeader title="Procedures" description="Scheduled and in-progress procedures across all patients, and the record of completed ones. Status changes are audited; records are never deleted." icon="syringe" actions={<>{canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>Schedule or record</button>}</>} />
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
     <div className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Procedure status">
       {TABS.map((item, index) => <button key={item.label} type="button" role="tab" aria-selected={tab === index} onClick={() => { setTab(index); setPage(1); setSelectedId(null); }}
@@ -156,7 +150,7 @@ export function ProceduresWorkspace() {
       </aside>
     </div>
     {createOpen && <CreateProcedureDialog api={api} onClose={() => setCreateOpen(false)} onCreated={(row) => { setCreateOpen(false); setTab(row.status === 'completed' ? 3 : 0); setSelectedId(row.id); refresh('Procedure saved.'); }} />}
-  </div>;
+  </DsPage>;
 }
 
 type Api = <T>(path: string, init?: RequestInit, fallback?: string) => Promise<Envelope<T>>;
