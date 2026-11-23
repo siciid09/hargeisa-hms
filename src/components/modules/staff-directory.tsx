@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import { useEffect, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
@@ -33,8 +34,8 @@ export function StaffDirectory() {
     return () => c.abort();
   }, [token, search, onDutyOnly, requestKey]);
 
-  return <main className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
-    <header><h1 className="text-2xl font-semibold text-slate-950">Staff directory</h1><p className="text-sm text-slate-600">Find colleagues by name, title or department. On-duty staff are listed first.</p></header>
+  return <DsPage area="people" className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
+    <DsPageHeader title="Staff directory" description="Find colleagues by name, title or department. On-duty staff are listed first." icon="address-book" />
     <form onSubmit={(e) => { e.preventDefault(); setSearch(q.trim()); }} className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <label className="min-w-64 flex-1 text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Search</span>
         <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} placeholder="Name, title or department" className="min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" /></label>
@@ -52,5 +53,5 @@ export function StaffDirectory() {
             {s.email && <a className="block break-all text-blue-700 hover:underline" href={`mailto:${s.email}`}>{s.email}</a>}
             {!s.phone && !s.email && <span className="text-slate-400">No contact details on file</span>}</div>
         </li>)}</ul>}
-  </main>;
+  </DsPage>;
 }
