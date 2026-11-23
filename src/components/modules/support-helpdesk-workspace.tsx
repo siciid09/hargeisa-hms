@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
@@ -180,14 +181,8 @@ export function SupportHelpdeskWorkspace() {
   const visibleFilterAssignees = filters.facilityId || filters.departmentId ? filterAssignees : [];
   const can = (name: string) => ticket?.capabilities?.[name] === true;
 
-  return <main className="mx-auto w-full max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
-    <header className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-      <div><p className="text-xs font-semibold uppercase tracking-[.13em] text-blue-700">System · Internal operations</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Support / Helpdesk</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Report application, account, and internal IT support needs for {shell?.context.organizationName || 'your hospital'}.</p>
-      </div>
-      {createAllowed && <button type="button" className={`${primary} btn-tone btn-confirm`} onClick={() => setShowForm((value) => !value)}>{showForm ? 'Hide request form' : 'Create support ticket'}</button>}
-    </header>
+  return <DsPage area="system" className="mx-auto w-full max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+    <DsPageHeader title="Support / Helpdesk" description=<>Report application, account, and internal IT support needs for {shell?.context.organizationName || 'your hospital'}.</> icon="lifebuoy" actions={<>{createAllowed && <button type="button" className={`${primary} btn-tone btn-confirm`} onClick={() => setShowForm((value) => !value)}>{showForm ? 'Hide request form' : 'Create support ticket'}</button>}</>} />
     {error && <div role="alert" className="flex justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"><span>{error}</span><button type="button" onClick={() => setError('')} className="font-semibold">Dismiss</button></div>}
 
     {showForm && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -266,5 +261,5 @@ export function SupportHelpdeskWorkspace() {
         </>}
       </aside>
     </section>
-  </main>;
+  </DsPage>;
 }
