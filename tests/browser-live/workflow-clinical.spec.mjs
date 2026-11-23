@@ -22,8 +22,8 @@ test('reception: registers a new patient', async ({ page }) => {
   const dialog = page.getByRole('dialog');
   const first = `TEST-PW-REG-${tag()}`;
   await fillField(dialog, 'First name', first);
-  await fillField(dialog, 'Last name', 'Browser');
-  await fillField(dialog, 'Sex at birth', 'unknown').catch(async () => fillField(dialog, 'Sex at birth', 'Unknown'));
+  await fillField(dialog, "Father's name", 'Browser'); // Somali naming since the registration redesign
+  await dialog.getByRole('combobox', { name: 'Sex' }).selectOption('male');
   await dialog.getByRole('button', { name: 'Register patient' }).click();
   // The new record opens in the patient detail view.
   await settle(page);

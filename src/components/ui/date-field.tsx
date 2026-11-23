@@ -63,8 +63,9 @@ export function DateField({ value, defaultValue = '', onChange, name, required, 
 
   return <div ref={wrap} className={`ds-date ${className}`}>
     <input id={inputId} type="text" inputMode="numeric" autoComplete="off" placeholder="dd/mm/yyyy" value={text} disabled={disabled} required={required}
-      aria-label={rest['aria-label']} aria-describedby={rest['aria-describedby']} aria-invalid={error || rest['aria-invalid'] === true || rest['aria-invalid'] === 'true' ? true : undefined} onChange={(e) => typed(e.target.value)} onBlur={() => { if (!error && iso) setText(formatDateNumeric(iso)); }} />
-    <button type="button" className="ds-date-button" aria-label="Choose a date" aria-expanded={open} disabled={disabled} onClick={() => { setMonth((iso || todayIso()).slice(0, 7)); setOpen((v) => !v); }}><Icon name="calendar" size={17} /></button>
+      aria-label={rest['aria-label']} aria-describedby={rest['aria-describedby']} aria-invalid={error || rest['aria-invalid'] === true || rest['aria-invalid'] === 'true' ? true : undefined} onChange={(e) => typed(e.target.value)} onBlur={() => { if (!error && iso) setText(formatDateNumeric(iso)); }}
+      onKeyDown={(e) => { if (e.key === 'ArrowDown' && e.altKey === false && !open) { e.preventDefault(); setMonth((iso || todayIso()).slice(0, 7)); setOpen(true); } }} />
+    <button type="button" className="ds-date-button" aria-hidden="true" tabIndex={-1} title="Choose a date" disabled={disabled} onClick={() => { setMonth((iso || todayIso()).slice(0, 7)); setOpen((v) => !v); }}><Icon name="calendar" size={17} /></button>
     {name && <input type="hidden" name={name} value={iso} />}
     {error && <span className="ds-date-error" role="alert">{error}</span>}
     {open && <div className="ds-date-pop" role="dialog" aria-label="Choose a date">
