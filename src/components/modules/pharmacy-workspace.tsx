@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -390,19 +391,12 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     } catch (error) { setToast(error instanceof Error ? error.message : 'Could not allow dispensing without payment.'); }
   }
 
-  return <main className="mx-auto max-w-7xl space-y-5 p-4 pb-12 sm:p-6 lg:p-8">
-    <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-800">Clinical operations</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Pharmacy &amp; Medication Management</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Manage the organization medication catalog and review patient orders, dispenses, and administrations from the existing clinical records.</p>
-      </div>
-      <div className="flex flex-wrap gap-2">
+  return <DsPage area="clinical" className="mx-auto max-w-7xl space-y-5 p-4 pb-12 sm:p-6 lg:p-8">
+    <DsPageHeader title="Pharmacy & Medication Management" description="Manage the organization medication catalog and review patient orders, dispenses, and administrations from the existing clinical records." icon="medication" actions={<><div className="flex flex-wrap gap-2">
         {permissions.has('medication_requests.create') && permissions.has('patients.read') && <Link href="/clinical" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-blue-700 px-3.5 text-sm font-semibold text-white hover:bg-blue-800"><Icon name="plus" size={16}/>New medication order</Link>}
         {permissions.has('patients.read') && <Link href="/patients" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Find a patient</Link>}
         {permissions.has('inventory_items.read') && <Link href="/pharmacy?tab=inventory" className="inline-flex min-h-10 items-center rounded-lg border border-blue-300 px-3.5 text-sm font-semibold text-blue-800 hover:bg-blue-50">Inventory &amp; requisitions</Link>}
-      </div>
-    </header>
+      </div></>} />
 
     <nav aria-label="Pharmacy resources" className="flex gap-2 overflow-x-auto border-b border-slate-200 pb-2">
       {visibleTabs.map((tab) => <button key={tab} type="button" onClick={() => changeTab(tab)} aria-current={activeTab === tab ? 'page' : undefined} className={`shrink-0 rounded-lg px-3.5 py-2.5 text-sm font-semibold transition-colors ${activeTab === tab ? 'bg-blue-50 text-blue-900 ring-1 ring-blue-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
@@ -524,5 +518,5 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     {allowFor && <ClinicalFormDialog title="Allow without payment" description="Only the prescribing doctor, the department head or an administrator can allow this. The reason is recorded."
       fields={[{ name: 'reason', label: 'Reason', type: 'textarea', required: true }]} submitLabel="Allow" onClose={() => setAllowFor(null)}
       onSubmit={async (values) => { await submitAllow(String(values.reason ?? '')); }} />}
-  </main>;
+  </DsPage>;
 }
