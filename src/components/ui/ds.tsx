@@ -4,17 +4,34 @@
 // Wrap a page in <DsPage area="…"> and build it from these pieces so every module looks the same.
 import { useEffect, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { hospitalNavigation } from '@/components/shell/navigation-config';
 import { Icon } from '@/components/ui/icon';
 
 export type DsArea = 'overview' | 'clinical' | 'finance' | 'operations' | 'people' | 'organization' | 'system';
 
-/** Page root: sets the area colour and the design-system typeface. */
-export function DsPage({ area, children, label, className = '', ...rest }: HTMLAttributes<HTMLElement> & { area: DsArea; children: ReactNode; label?: string }) {
-  return <main {...rest} className={`ds ${className}`.trim()} data-area={area} aria-label={label ?? rest['aria-label']}>{children}</main>;
+const SECTION_AREA: Record<string, DsArea> = { OVERVIEW: 'overview', CLINICAL: 'clinical', FINANCE: 'finance', OPERATIONS: 'operations', PEOPLE: 'people', ORGANIZATION: 'organization', SYSTEM: 'system' };
+/** The sidebar entry for the current page (longest matching href): its area colour and icon. */
+export function useNavPlace(): { area: DsArea; icon: string } {
+  const path = usePathname() ?? '';
+  let best: { href: string; area: DsArea; icon: string } | null = null;
+  for (const section of hospitalNavigation) for (const item of section.items) {
+    const href = item.href.split('?')[0];
+    if ((path === href || path.startsWith(href + '/')) && (!best || href.length > best.href.length)) best = { href, area: SECTION_AREA[section.label] ?? 'overview', icon: item.icon };
+  }
+  return best ?? { area: 'overview', icon: 'grid' };
+}
+
+/** Page root: sets the area colour and the design-system typeface. area="auto" follows the sidebar. */
+export function DsPage({ area, children, label, className = '', ...rest }: HTMLAttributes<HTMLElement> & { area: DsArea | 'auto'; children: ReactNode; label?: string }) {
+  const place = useNavPlace();
+  return <main {...rest} className={`ds ${className}`.trim()} data-area={area === 'auto' ? place.area : area} aria-label={label ?? rest['aria-label']}>{children}</main>;
 }
 
 /** Area header band: the coloured opening of every page. */
 export function DsPageHeader({ title, description, icon, actions, meta, titleId, label }: { title: ReactNode; description?: ReactNode; icon?: string; actions?: ReactNode; meta?: ReactNode; titleId?: string; label?: string }) {
+  const place = useNavPlace();
+  if (icon === 'auto') icon = place.icon;
   return <section className="ds-band" aria-label={label ?? (typeof title === 'string' ? title : undefined)}>
     <div className="ds-band-title">
       {icon && <span className="ds-band-icon" aria-hidden="true"><Icon name={icon} size={26} /></span>}
