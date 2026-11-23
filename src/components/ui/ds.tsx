@@ -2,7 +2,7 @@
 
 // Hargeisa Group Hospital design system components (backlog 2026-11-22c item 4). Styles: src/app/ds.css.
 // Wrap a page in <DsPage area="…"> and build it from these pieces so every module looks the same.
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/icon';
 
@@ -101,6 +101,22 @@ export function DsSkeletonRows({ rows = 5, label = 'Loading' }: { rows?: number;
 /** Numbers that matter for the page, in one strip. */
 export function DsStats({ items, label }: { items: { label: string; value: ReactNode }[]; label: string }) {
   return <dl className="ds-stats" aria-label={label}>{items.map((s) => <div key={s.label} className="ds-stat"><dt>{s.label}</dt><dd>{s.value}</dd></div>)}</dl>;
+}
+
+/** Details over the page from the right (render inside DsPage). Esc or a click outside closes it. */
+export function DsDrawer({ title, subtitle, onClose, children, label }: { title: string; subtitle?: ReactNode; onClose: () => void; children: ReactNode; label?: string }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return <div className="ds-drawer-scrim" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <aside className="ds-drawer" role="dialog" aria-modal="true" aria-label={label ?? title}>
+      <div className="ds-drawer-head"><div className="min-w-0"><h2>{title}</h2>{subtitle && <div className="mt-1 text-sm text-[var(--ds-ink-3)]">{subtitle}</div>}</div>
+        <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--ds-line)] hover:bg-[var(--ds-paper)]"><Icon name="close" size={18} /></button></div>
+      <div className="ds-drawer-body">{children}</div>
+    </aside>
+  </div>;
 }
 
 export function initialsOf(name: string) {

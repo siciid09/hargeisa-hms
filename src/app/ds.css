@@ -216,3 +216,68 @@
   .hms-page-container .ds .ds-row-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
 @media print { .hms-page-container .ds .ds-band { background: none; color: var(--ds-ink); border: 2px solid var(--ds-ink); } .hms-page-container .ds .ds-band h1, .hms-page-container .ds .ds-band p { color: var(--ds-ink); } }
+
+/* ---- Date field (design 4a fix 5): dd/mm/yyyy text + small calendar; used on every page ---- */
+.ds-date { position: relative; display: flex; align-items: stretch; width: 100%; min-width: 150px; }
+.ds-date > input[type="text"] {
+  flex: 1; min-width: 0; min-height: 42px !important; padding: 0 44px 0 12px; border: 1px solid #b9c9bf; border-radius: 10px;
+  background: #fff; color: #0f2a1f; font: inherit; font-size: 15px; font-variant-numeric: tabular-nums;
+}
+.ds-date > input[aria-invalid="true"] { border-color: #b42332; }
+.ds-date-button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: #3f5449; cursor: pointer; }
+.ds-date-button:hover { background: #eef3f0; }
+.ds-date-error { position: absolute; left: 0; top: 100%; margin-top: 3px; font-size: 12.5px; font-weight: 600; color: #8a1622; white-space: nowrap; }
+.ds-date-pop { position: absolute; z-index: 300; top: calc(100% + 6px); right: 0; width: 272px; padding: 10px; border: 1px solid #d6e1da; border-radius: 14px; background: #fff; box-shadow: 0 12px 32px rgb(15 42 31 / .18); }
+.ds-date-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; color: #0f2a1f; }
+.ds-date-head button, .ds-date-foot button { min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #0b6b3a; font: inherit; font-weight: 650; cursor: pointer; }
+.ds-date-head button:hover, .ds-date-foot button:hover { background: #e3f1e8; }
+.ds-date-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.ds-date-wd { padding: 4px 0; text-align: center; font-size: 12px; font-weight: 700; color: #66796f; }
+.ds-date-grid > button { height: 34px; border: 0; border-radius: 8px; background: transparent; color: #0f2a1f; font: inherit; font-size: 14px; cursor: pointer; }
+.ds-date-grid > button:hover:not(:disabled) { background: #e3f1e8; }
+.ds-date-grid > button[data-today] { box-shadow: inset 0 0 0 1.5px #0b6b3a; }
+.ds-date-grid > button[aria-pressed="true"] { background: #0b6b3a; color: #fff; }
+.ds-date-grid > button:disabled { color: #b9c9bf; cursor: not-allowed; }
+.ds-date-foot { display: flex; justify-content: space-between; margin-top: 6px; border-top: 1px solid #e7eeea; padding-top: 6px; }
+
+/* ---- Phones (design 4a fixes 4, 6, 7): smaller band, nothing wider than the screen ---------- */
+.hms-page-container .ds { min-width: 0; overflow-x: clip; }
+@media (max-width: 640px) {
+  .hms-page-container .ds { gap: 14px; padding: 12px 12px 32px; }
+  .hms-page-container .ds .ds-band { padding: 16px; gap: 12px; border-radius: 16px; }
+  .hms-page-container .ds .ds-band::after { width: 60%; opacity: .1; }
+  .hms-page-container .ds .ds-band-title { gap: 12px; align-items: flex-start; }
+  .hms-page-container .ds .ds-band-icon { width: 38px; height: 38px; border-radius: 11px; }
+  .hms-page-container .ds .ds-band-icon svg { width: 20px; height: 20px; }
+  .hms-page-container .ds .ds-band h1 { font-size: 22px; }
+  .hms-page-container .ds .ds-band p { font-size: 14px; margin-top: 3px; }
+  .hms-page-container .ds .ds-band-meta { margin-top: 6px; }
+  .hms-page-container .ds .ds-band-meta > span { font-size: 12px; padding: 2px 8px; }
+  .hms-page-container .ds .ds-band-actions { width: 100%; }
+  .hms-page-container .ds .ds-band-actions .ds-btn { flex: 1; min-height: 40px; }
+  .hms-page-container .ds .ds-search input { min-height: 50px !important; font-size: 16px; padding-left: 46px; }
+  .hms-page-container .ds .ds-search > svg { left: 14px; }
+  .hms-page-container .ds .ds-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hms-page-container .ds .ds-stat { border-bottom: 1px solid var(--ds-line); }
+  .hms-page-container .ds .ds-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+  .hms-page-container .ds .ds-chip { flex: none; }
+}
+
+/* ---- Responsive register: table on wide screens, cards on phones (fix 4) ---------------- */
+.hms-page-container .ds .ds-cards { display: none; margin: 0; padding: 0; list-style: none; }
+@media (max-width: 760px) {
+  .hms-page-container .ds .ds-table-wrap.ds-table-desktop { display: none; }
+  .hms-page-container .ds .ds-cards { display: grid; }
+}
+.hms-page-container .ds .ds-card { display: grid; gap: 6px; padding: 14px 16px; border-bottom: 1px solid var(--ds-line); text-align: left; width: 100%; background: transparent; border-left: 0; border-right: 0; border-top: 0; font: inherit; color: inherit; cursor: pointer; }
+.hms-page-container .ds .ds-card:hover { background: #f8fbf9; }
+.hms-page-container .ds .ds-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+
+/* ---- Side drawer (fix 3): details open over the page from the right --------------------- */
+.ds-drawer-scrim { position: fixed; inset: 0; z-index: 140; display: flex; justify-content: flex-end; background: rgb(15 42 31 / .35); }
+.ds-drawer { width: min(520px, 100vw); height: 100%; overflow-y: auto; background: #fff; box-shadow: -12px 0 40px rgb(15 42 31 / .2); font-family: var(--font-ds), "Public Sans", system-ui, sans-serif; color: #0f2a1f; }
+.ds-drawer-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid #d6e1da; background: #fff; }
+.ds-drawer-head h2 { margin: 0; font-size: 20px; font-weight: 750; }
+.ds-drawer-body { padding: 18px 20px 28px; }
+@media (prefers-reduced-motion: no-preference) { .ds-drawer { animation: ds-drawer-in .18s ease-out; } }
+@keyframes ds-drawer-in { from { transform: translateX(24px); opacity: .6; } to { transform: none; opacity: 1; } }

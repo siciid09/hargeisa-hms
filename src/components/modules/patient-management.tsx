@@ -3,9 +3,9 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { DsAlert, DsBadge, DsButton, DsEmpty, DsLinkButton, DsPage, DsPageHeader, DsPanel, DsSearch, DsSkeletonRows, initialsOf } from '@/components/ui/ds';
+import { DsAlert, DsBadge, DsButton, DsChips, DsEmpty, DsLinkButton, DsPage, DsPageHeader, DsPanel, DsSearch, DsSkeletonRows, DsSubHeader, initialsOf } from '@/components/ui/ds';
 import { PatientRegistrationFields, type AddressRegion, type PatientFormValues, type RegistrationExtrasValues } from './patient-registration-fields';
-import { formatSomalilandPhone, isValidLocalPhone } from '@/lib/somaliland';
+import { formatSomalilandPhone, isValidLocalPhone, localPhoneDigits } from '@/lib/somaliland';
 
 type Patient = {
   id: string;
@@ -26,6 +26,7 @@ type Patient = {
   blood_group: string | null;
   rhesus_factor: string | null;
   status: string;
+  primary_phone?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -154,6 +155,7 @@ export function PatientManagement({ token }: { token: string }) {
   const patientFormRef = useRef<HTMLFormElement>(null);
   const [success, setSuccess] = useState('');
   const [searchDraft, setSearchDraft] = useState(search);
+  const [sexFilter, setSexFilter] = useState<'all' | 'female' | 'male'>('all');
 
   const apiFetch = useCallback(async (path: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
@@ -208,6 +210,7 @@ export function PatientManagement({ token }: { token: string }) {
     const controller = new AbortController();
     const params = new URLSearchParams({ page: String(page), limit: '10' });
     if (search) params.set('q', search);
+    if (sexFilter !== 'all') params.set('sex', sexFilter);
     const timer = window.setTimeout(() => {
       setLoading(true);
       setListError('');
@@ -226,7 +229,7 @@ export function PatientManagement({ token }: { token: string }) {
         .finally(() => setLoading(false));
     }, 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [apiFetch, canRead, context, page, reload, search]);
+  }, [apiFetch, canRead, context, page, reload, search, sexFilter]);
 
   const openPatient = useCallback(async (patientId: string, editAfterLoad = false) => {
     setSelected(null);
@@ -405,8 +408,9 @@ export function PatientManagement({ token }: { token: string }) {
       actions={canCreate ? <DsButton variant="on-band" icon="plus" onClick={startCreate}>Register patient</DsButton> : undefined} />
     {success && <DsAlert tone="success">{success} <button type="button" className="ml-2 font-semibold underline" onClick={() => setSuccess('')}>Dismiss</button></DsAlert>}
     {!canRead ? <DsPanel title="Patient records are restricted"><DsEmpty icon="shield" title="Your role cannot list patients">Ask an administrator if you need to look up patient records.</DsEmpty></DsPanel> : <>
-      <DsSearch label="Search patients" value={searchDraft} onChange={(value) => { setPage(1); setSearchDraft(value); }} placeholder="Search name, MRN, phone, or email…"
-        hint="Results update as you type. Phone numbers work in any form: 063 412 3456, +252 63 412 3456 or the last digits." />
+      <DsSearch label="Search patients" value={searchDraft} onChange={(value) => { setPage(1); setSearchDraft(value); }} placeholder="Name, phone or MRN"
+        hint="Results update as you type. Phone numbers work in any form, even the last digits." />
+      <DsSubHeader><DsChips label="Sex" value={sexFilter} onChange={(value) => { setPage(1); setSexFilter(value); }} options={[{ value: 'all', label: 'Everyone' }, { value: 'female', label: 'Female' }, { value: 'male', label: 'Male' }]} /></DsSubHeader>
       <DsPanel title={search ? `Results for “${search}”` : 'Patient record list'} description={loading ? 'Updating…' : total === 0 ? 'No records' : `Showing ${(page - 1) * 10 + 1}–${Math.min(page * 10, total)} of ${total.toLocaleString()}`}
         actions={<DsButton variant="secondary" size="sm" onClick={() => setReload((value) => value + 1)} aria-label="Refresh patient records">Refresh</DsButton>} flush label="Patient records">
         {listError ? <div className="p-4"><DsAlert tone="error" title="Patient records could not be loaded.">{listError}</DsAlert></div>
@@ -418,11 +422,11 @@ export function PatientManagement({ token }: { token: string }) {
               <span className="ds-avatar" aria-hidden="true">{initialsOf(name)}</span>
               <div className="min-w-0"><p className="ds-row-title"><a href={`/patients/${encodeURIComponent(patient.id)}`} className="hover:underline">{name}</a></p>
                 <p className="ds-row-meta"><span className="ds-mono">{patient.medical_record_number}</span>
-                  {years !== null && <span>{patient.date_of_birth_estimated ? '~' : ''}{years} years</span>}
-                  <span>{patient.sex_at_birth ? patient.sex_at_birth.replace(/^./, (c) => c.toUpperCase()) : 'Sex not recorded'}</span>
-                  <span>Registered {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(patient.created_at))}</span></p></div>
+                  <span>{years !== null ? `${patient.date_of_birth_estimated ? '~' : ''}${years} years` : 'Age not recorded'}</span>
+                  <span>{patient.sex_at_birth && patient.sex_at_birth !== 'unknown' ? patient.sex_at_birth.replace(/^./, (c) => c.toUpperCase()) : 'Sex not recorded'}</span>
+                  <span>{patient.primary_phone ? formatSomalilandPhone(localPhoneDigits(patient.primary_phone)) : 'No phone'}</span></p></div>
               <div className="ds-row-actions">
-                {patient.status.toLowerCase() !== 'active' && <DsBadge tone="neutral">{patient.status.replaceAll('_', ' ')}</DsBadge>}
+                <DsBadge tone={patient.status.toLowerCase() === 'active' ? 'good' : patient.status.toLowerCase() === 'deceased' ? 'bad' : 'neutral'} dot>{patient.status.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase())}</DsBadge>
                 <DsLinkButton href={`/patients/${encodeURIComponent(patient.id)}`} size="sm">Open record</DsLinkButton>
               </div>
             </li>; })}</ul>}

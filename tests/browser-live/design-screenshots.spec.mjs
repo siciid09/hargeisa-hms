@@ -17,6 +17,8 @@ for (const [name, href, role] of PAGES.filter(([, h]) => !only.length || only.in
       await page.goto(href); await settle(page, 6_000);
       await expect(page.locator('main.ds')).toBeVisible();
       await page.screenshot({ path: `${process.env.HMS_SHOT_DIR}/${name}-${label}.png`, fullPage: label === 'phone' });
+      // Fix 4: nothing wider than the screen.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
       expect(await visibleErrors(page)).toEqual([]);
     });
   }

@@ -153,7 +153,8 @@ export class PatientRepository {
     return result.rows as { id: string; action: string; occurred_at: Date | string; actor_name: string | null }[];
   }
 
-  async searchPatients(organizationId: string, searchTerm: string, limit: number, offset: number) {
+  /** List / search; sex filters by sex at birth (female / male). Rows include the primary phone. */
+  async searchPatients(organizationId: string, searchTerm: string, limit: number, offset: number, sex: string | null = null) {
     const normalizedSearch = searchTerm.trim() || null;
     const countQuery = `
       SELECT COUNT(*) FROM hms.patients p
@@ -161,19 +162,23 @@ export class PatientRepository {
         AND ($2::text IS NULL OR ${patientSearchSql('p', '$2')}
           OR EXISTS (SELECT 1 FROM hms.patient_contacts pc WHERE pc.patient_id = p.id
             AND pc.active = true AND pc.contact_value ILIKE '%' || $2 || '%'))
+        AND ($3::text IS NULL OR lower(p.sex_at_birth) = $3)
     `;
     const dataQuery = `
-      SELECT ${patientManagementColumns}
+      SELECT ${patientManagementColumns},
+        (SELECT pc.contact_value FROM hms.patient_contacts pc WHERE pc.patient_id = p.id AND pc.active AND pc.contact_type = 'phone'
+          ORDER BY pc.is_primary DESC, pc.id LIMIT 1) AS primary_phone
       FROM hms.patients p
       WHERE p.organization_id = $1
         AND ($2::text IS NULL OR ${patientSearchSql('p', '$2')}
           OR EXISTS (SELECT 1 FROM hms.patient_contacts pc WHERE pc.patient_id = p.id
             AND pc.active = true AND pc.contact_value ILIKE '%' || $2 || '%'))
+        AND ($5::text IS NULL OR lower(p.sex_at_birth) = $5)
       ORDER BY p.created_at DESC, p.id DESC
       LIMIT $3 OFFSET $4
     `;
-    const countResult = await this.executeQuery(countQuery, [organizationId, normalizedSearch]);
-    const result = await this.executeQuery(dataQuery, [organizationId, normalizedSearch, limit, offset]);
+    const countResult = await this.executeQuery(countQuery, [organizationId, normalizedSearch, sex]);
+    const result = await this.executeQuery(dataQuery, [organizationId, normalizedSearch, limit, offset, sex]);
 
     return {
       data: result.rows as PatientRow[],

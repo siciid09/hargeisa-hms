@@ -87,6 +87,8 @@ export class PatientController {
 
       const searchTerm = (req.nextUrl.searchParams.get('q') || '').trim();
       if (searchTerm.length > 120) throw new PatientValidationError('Search text must be 120 characters or fewer.');
+      const sexParam = (req.nextUrl.searchParams.get('sex') || '').trim().toLowerCase();
+      const sex = sexParam === 'female' || sexParam === 'male' ? sexParam : null;
 
       const {
         data,
@@ -96,7 +98,8 @@ export class PatientController {
           organizationId,
           searchTerm,
           limit,
-          offset
+          offset,
+          sex
         );
 
       const meta =

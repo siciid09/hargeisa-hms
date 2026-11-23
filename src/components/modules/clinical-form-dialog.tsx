@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { DateField } from '@/components/ui/date-field';
 
 export type ClinicalOption = { value: string; label: string; data?: Record<string, unknown> };
 export type ClinicalField = {
@@ -125,6 +126,7 @@ export function ClinicalFormDialog({ title, description, alert, fields, initialV
                 }} className={`${baseClass} ${field.name === 'appointmentId' ? 'clinical-appointment-field' : ''}`}>
                   {!field.required && <option value="">— Select if applicable —</option>}{(options || []).map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
                 </select>
+                : field.type === 'date' ? <DateField required={field.required} min={field.min} value={String(values[field.name] ?? '').slice(0, 10)} onChange={(iso) => setValues((current) => ({ ...current, [field.name]: iso }))} />
                 : <input required={field.required} type={field.type || 'text'} min={field.min} step={field.step} value={String(values[field.name] ?? '')} onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))} className={baseClass} />}
             {field.help && <span className="mt-1 block text-xs font-normal text-slate-500">{field.help}</span>}
           </label>;

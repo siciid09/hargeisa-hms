@@ -18,7 +18,7 @@ test('admin finds a TEST- expense, opens it and sends a draft for approval', asy
   const register = page.getByRole('region', { name: 'Expense register' });
   await expect(register.getByRole('row')).toHaveCount(2, { timeout: 30_000 }); // header + the draft
   await register.getByRole('row').nth(1).click();
-  const details = page.getByRole('region', { name: 'Expense details' });
+  const details = page.getByRole('dialog', { name: 'Expense details' }); // a side drawer since design fix 3
   await expect(details).toContainText(description);
   await expect(details).toContainText('Draft');
   await details.getByRole('button', { name: 'Send for approval' }).click();

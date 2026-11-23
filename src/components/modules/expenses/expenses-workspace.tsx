@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { ClinicalFormDialog } from '@/components/modules/clinical-form-dialog';
-import { DsAlert, DsBadge, DsButton, DsChips, DsEmpty, DsField, DsPage, DsPageHeader, DsPanel, DsSearch, DsSkeletonRows, DsStats, DsSubHeader, type DsTone } from '@/components/ui/ds';
+import { DateField } from '@/components/ui/date-field';
+import { formatDate } from '@/lib/dates';
+import { DsAlert, DsBadge, DsButton, DsChips, DsDrawer, DsEmpty, DsField, DsPage, DsPageHeader, DsPanel, DsSearch, DsSkeletonRows, DsStats, DsSubHeader, type DsTone } from '@/components/ui/ds';
 
 type Row = Record<string, unknown>;
 type Envelope<T> = { success?: boolean; data?: T; error?: { message?: string } };
@@ -34,9 +36,7 @@ function money(value: unknown, currency = 'USD') {
 }
 
 function date(value: unknown) {
-  if (typeof value !== 'string') return '—';
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.valueOf()) ? value : new Intl.DateTimeFormat(undefined,{dateStyle:'medium'}).format(parsed);
+  return typeof value === 'string' ? formatDate(value) : '—';
 }
 
 async function api<T>(token: string, url: string, init?: RequestInit): Promise<T> {
@@ -158,7 +158,7 @@ export function ExpensesWorkspace() {
         <DsField label="Category"><select className="ds-select" name="category" defaultValue={editMode==='create'?'':text(selected||undefined,'category','')} required><option value="" disabled>Choose…</option>{categories.map(item=><option key={item}>{item}</option>)}</select></DsField>
         <DsField label="Amount"><input className="ds-input" name="amount" required inputMode="decimal" placeholder="0.00" defaultValue={editMode==='create'?'':text(selected||undefined,'amount','')}/></DsField>
         <DsField label="Currency"><input className="ds-input" name="currency" required defaultValue={editMode==='create'?'USD':text(selected||undefined,'currency','USD')}/></DsField>
-        <DsField label="Date"><input className="ds-input" name="expenseDate" required type="date" defaultValue={editMode==='create'?new Date().toISOString().slice(0,10):text(selected||undefined,'expense_date','')}/></DsField>
+        <DsField label="Date"><DateField name="expenseDate" required defaultValue={editMode==='create'?new Date().toISOString().slice(0,10):text(selected||undefined,'expense_date','').slice(0,10)}/></DsField>
         <DsField label="Facility"><select className="ds-select" name="facilityId" value={facilityForForm} onChange={e=>{setFacilityForForm(e.target.value);setDepartmentForForm('');}}><option value="">No facility</option>{lookups.facilities.map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select></DsField>
         <DsField label="Department"><select className="ds-select" name="departmentId" value={departmentForForm} onChange={e=>setDepartmentForForm(e.target.value)}><option value="">No department</option>{lookups.departments.filter(item=>!facilityForForm||text(item,'facility_id')===facilityForForm).map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select></DsField>
         <DsField label="Supplier"><select className="ds-select" name="supplierId" defaultValue={editMode==='create'?'':text(selected||undefined,'supplier_id','')}><option value="">No supplier</option>{lookups.suppliers.map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select></DsField>
@@ -170,31 +170,37 @@ export function ExpensesWorkspace() {
       </form>
     </DsPanel>}
 
-    <DsSearch label="Search expenses" value={filters.search} onChange={value=>setFilters({...filters,search:value})} placeholder="Expense number, what it was for, or reference"/>
+    <DsSearch label="Search expenses" value={filters.search} onChange={value=>setFilters({...filters,search:value})} placeholder="Number or description"/>
     <DsSubHeader>
       <DsChips label="Status" value={(filters.status||'all') as string} onChange={value=>setFilters({...filters,status:value==='all'?'':value})} options={[{value:'all',label:'All'},{value:'draft',label:'Drafts'},{value:'submitted',label:'Waiting for approval'},{value:'approved',label:'Approved'},{value:'paid',label:'Paid'},{value:'rejected',label:'Rejected'}]}/>
       <div className="flex flex-wrap gap-2">
         <select className="ds-select" style={{width:'auto'}} aria-label="Filter by category" value={filters.category} onChange={e=>setFilters({...filters,category:e.target.value})}><option value="">All categories</option>{categories.map(item=><option key={item}>{item}</option>)}</select>
         <select className="ds-select" style={{width:'auto'}} aria-label="Filter by supplier" value={filters.supplierId||''} onChange={e=>setFilters({...filters,supplierId:e.target.value})}><option value="">All suppliers</option>{lookups.suppliers.map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select>
         <select className="ds-select" style={{width:'auto'}} aria-label="Filter by department" value={filters.departmentId||''} onChange={e=>setFilters({...filters,departmentId:e.target.value})}><option value="">All departments</option>{lookups.departments.map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select>
-        <label className="flex items-center gap-2 text-sm font-semibold text-[var(--ds-ink-2)]">From<input className="ds-input" style={{width:'auto'}} aria-label="From date" type="date" value={filters.dateFrom} onChange={e=>setFilters({...filters,dateFrom:e.target.value})}/></label>
-        <label className="flex items-center gap-2 text-sm font-semibold text-[var(--ds-ink-2)]">To<input className="ds-input" style={{width:'auto'}} aria-label="To date" type="date" value={filters.dateTo} onChange={e=>setFilters({...filters,dateTo:e.target.value})}/></label>
+        <label className="flex items-center gap-2 text-sm font-semibold text-[var(--ds-ink-2)]">From<DateField aria-label="From date" value={filters.dateFrom} onChange={value=>setFilters({...filters,dateFrom:value})}/></label>
+        <label className="flex items-center gap-2 text-sm font-semibold text-[var(--ds-ink-2)]">To<DateField aria-label="To date" value={filters.dateTo} onChange={value=>setFilters({...filters,dateTo:value})}/></label>
       </div>
     </DsSubHeader>
 
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
+    <div className="grid gap-5">
       <DsPanel title="Expense register" description={state==='loading'?'Updating…':`${list.total.toLocaleString()} expense${list.total===1?'':'s'}`} flush label="Expense register">
         {state==='loading'&&!list.items.length?<DsSkeletonRows rows={6} label="Loading expenses"/>:state==='error'?<div className="p-4"><DsAlert tone="error" title="Expenses could not be loaded.">{error} <button type="button" className="font-semibold underline" onClick={reload}>Try again</button></DsAlert></div>
           :!list.items.length?<DsEmpty icon="building" title="No expenses match these filters" action={can('expenses.create')?<DsButton icon="plus" onClick={()=>{setFacilityForForm('');setDepartmentForForm('');setEditMode('create');}}>New expense</DsButton>:undefined}>Clear a filter, or record a new expense.</DsEmpty>
-          :<div className="ds-table-wrap"><table className="ds-table"><thead><tr><th>Expense</th><th className="ds-num">Amount</th><th>Status</th><th>Date</th><th>Category</th><th>Supplier</th></tr></thead><tbody>{list.items.map(row=><tr key={text(row,'id')} data-clickable="" aria-selected={selected?text(selected,'id')===text(row,'id'):false} onClick={()=>void openExpense(row)}>
+          :<><ul className="ds-cards" aria-label="Expenses">{list.items.map(row=><li key={text(row,'id')}><button type="button" className="ds-card" onClick={()=>void openExpense(row)}>
+            <span className="ds-card-top"><b className="text-[var(--ds-area)]">{text(row,'expense_number')}</b><b className="tabular-nums">{money(row.amount,text(row,'currency','USD'))}</b></span>
+            <span className="text-sm text-[var(--ds-ink-2)]">{text(row,'description','')}</span>
+            <span className="flex flex-wrap items-center gap-2 text-sm text-[var(--ds-ink-3)]"><DsBadge tone={STATUS_TONE[text(row,'status')]??'neutral'} dot>{STATUS_LABEL[text(row,'status')]??text(row,'status')}</DsBadge>{date(row.expense_date)} · {text(row,'category')}</span>
+          </button></li>)}</ul><div className="ds-table-wrap ds-table-desktop"><table className="ds-table"><thead><tr><th>Expense</th><th className="ds-num">Amount</th><th>Status</th><th>Date</th><th>Category</th><th>Supplier</th></tr></thead><tbody>{list.items.map(row=><tr key={text(row,'id')} data-clickable="" aria-selected={selected?text(selected,'id')===text(row,'id'):false} onClick={()=>void openExpense(row)}>
             <td><button type="button" className="font-bold text-[var(--ds-area)] hover:underline" onClick={e=>{e.stopPropagation();void openExpense(row);}}>{text(row,'expense_number')}</button><span className="block max-w-72 truncate text-[13px] text-[var(--ds-ink-3)]">{text(row,'description','')}</span></td>
             <td className="ds-num font-semibold whitespace-nowrap">{money(row.amount,text(row,'currency','USD'))}</td><td><DsBadge tone={STATUS_TONE[text(row,'status')]??'neutral'} dot>{STATUS_LABEL[text(row,'status')]??text(row,'status')}</DsBadge></td>
-            <td className="whitespace-nowrap">{date(row.expense_date)}</td><td>{text(row,'category')}</td><td>{text(row,'supplier_name')}</td></tr>)}</tbody></table></div>}
+            <td className="whitespace-nowrap">{date(row.expense_date)}</td><td>{text(row,'category')}</td><td>{text(row,'supplier_name')}</td></tr>)}</tbody></table></div></>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ds-line)] px-4 py-3"><span className="text-sm text-[var(--ds-ink-3)]">Page {page} of {totalPages}</span><div className="flex gap-2"><DsButton variant="secondary" size="sm" disabled={offset===0} onClick={()=>setOffset(Math.max(0,offset-25))}>Previous</DsButton><DsButton variant="secondary" size="sm" disabled={offset+25>=list.total} onClick={()=>setOffset(offset+25)}>Next</DsButton></div></div>
       </DsPanel>
 
-      <DsPanel title={selected?`Expense ${text(selected,'expense_number')}`:'Expense details'} label="Expense details">
-        {!selected?<DsEmpty icon="list" title="Choose an expense">Its details, approval steps and history appear here.</DsEmpty>:<div className="grid gap-4">
+    </div>
+
+    {selected&&!editMode&&!dialog&&<DsDrawer label="Expense details" title={`Expense ${text(selected,'expense_number')}`} subtitle={text(selected,'description','')} onClose={()=>setSelected(null)}>
+        <div className="grid gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><DsBadge tone={STATUS_TONE[status]??'neutral'} dot>{STATUS_LABEL[status]??status}</DsBadge><span className="text-sm text-[var(--ds-ink-3)]">Created {date(selected.created_at)} by {text(selected,'created_by_name')}</span></div>
           <p className="m-0 text-3xl font-bold">{money(selected.amount,text(selected,'currency','USD'))}</p>
           <dl className="grid grid-cols-2 gap-3 text-sm">{([['Category',text(selected,'category')],['Date',date(selected.expense_date)],['Supplier',text(selected,'supplier_name')],['Department',text(selected,'department_name')],['Facility',text(selected,'facility_name')],['Reference',text(selected,'reference_number')]] as [string,string][]).map(([label,value])=><div key={label}><dt className="text-[var(--ds-ink-3)]">{label}</dt><dd className="m-0 font-semibold">{value}</dd></div>)}
@@ -211,10 +217,8 @@ export function ExpensesWorkspace() {
           </div>
           {status==='paid'&&<DsAlert tone="info">Recorded as paid for the approval history. Match it against the cash book or bank statement.</DsAlert>}
           <div><h3 className="m-0 mb-2 text-base font-bold">History</h3>{history.length?<ol className="m-0 grid list-none gap-2 p-0">{history.map(item=><li key={text(item,'id')} className="rounded-[10px] border border-[var(--ds-line)] px-3 py-2"><div className="flex items-center justify-between gap-2"><span className="font-semibold capitalize">{text(item,'event_type').replaceAll('_',' ')}</span><time className="text-[13px] text-[var(--ds-ink-3)]">{date(item.occurred_at)}</time></div><p className="m-0 text-[13px] text-[var(--ds-ink-3)]">{text(item,'actor_name','Staff')}{item.reason?`: ${text(item,'reason')}`:''}</p></li>)}</ol>:<p className="m-0 text-[var(--ds-ink-3)]">No history yet.</p>}</div>
-        </div>}
-      </DsPanel>
-    </div>
-
+        </div>
+      </DsDrawer>}
     {dialog&&selected&&<ClinicalFormDialog title={dialog.title} description={dialog.description ?? `Expense ${text(selected,'expense_number')}, ${money(selected.amount,text(selected,'currency','USD'))}.`}
       fields={dialog.pay?[{name:'paymentMethod',label:'Paid by',type:'select',required:true,options:paymentMethods.map(([value,label])=>({value,label}))},{name:'referenceNumber',label:'Payment reference (optional)'}]:dialog.reason?[{name:'reason',label:dialog.reason,type:'textarea',required:true}]:[]}
       submitLabel={dialog.submit} onClose={()=>setDialog(null)}

@@ -118,10 +118,11 @@ export class PatientService {
     return mapToPatientDTO(patient); // <-- FIXES TYPE ERROR
   }
 
-  async search(organizationId: string, searchTerm: string, limit: number, offset: number) {
-    const result = await patientRepository.searchPatients(organizationId, searchTerm, limit, offset);
+  async search(organizationId: string, searchTerm: string, limit: number, offset: number, sex: string | null = null) {
+    const result = await patientRepository.searchPatients(organizationId, searchTerm, limit, offset, sex);
     return {
-      data: result.data.map(mapToPatientDTO), // <-- FIXES TYPE ERROR
+      // primary_phone is shown on the Patients list (design 4a fix 2).
+      data: result.data.map((row) => ({ ...mapToPatientDTO(row), primary_phone: (row as { primary_phone?: string | null }).primary_phone ?? null })),
       total: result.total
     };
   }

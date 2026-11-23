@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { appointmentTypeLabel } from '@/lib/appointment-types';
+import { DateField } from '@/components/ui/date-field';
 import { DsAlert, DsBadge, DsButton, DsEmpty, DsField, DsPage, DsPageHeader, DsPanel, DsSkeletonRows, DsSubHeader, type DsTone } from '@/components/ui/ds';
 
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
@@ -110,16 +111,6 @@ export function MySchedule() {
     {!data && !error && <DsPanel flush label="Loading"><DsSkeletonRows rows={4} label="Loading your schedule" /></DsPanel>}
 
     {data && <>
-      <section aria-label="My shifts" className="ds-panel">
-        <div className="ds-panel-head"><div><h2>Shifts</h2><p>{current ? (onShift ? 'You are on shift now.' : 'Your next shift.') : 'No shifts are planned for you in the next 30 days.'}</p></div></div>
-        {current && <div className="ds-panel-body flex flex-wrap items-center justify-between gap-4">
-          <div><p className="m-0 text-2xl font-bold">{str(current, 'startsAt').slice(0, 10) === today ? 'Today' : dayLabel(str(current, 'startsAt').slice(0, 10))}, {str(current, 'startsAt').slice(11)}–{str(current, 'endsAt').slice(11)}</p>
-            <p className="m-0 text-[var(--ds-ink-3)]">{[str(current, 'departmentName'), str(current, 'shiftType')].filter(Boolean).join(', ')}</p></div>
-          {permissions.has('attendance.clock') && <DsButton size="lg" variant={onShift ? 'danger' : 'primary'} disabled={busy}
-            onClick={() => void run(onShift ? 'Clocked out.' : 'Clocked in.', () => api(`/api/v1/attendance/${onShift ? 'clock-out' : 'clock-in'}`, { method: 'POST', body: JSON.stringify({ shiftId: current.id, expectedVersion: Number(current.version) }) }))}>
-            {onShift ? 'Clock out' : 'Clock in'}</DsButton>}
-        </div>}
-      </section>
 
       <section aria-label="Week" className="grid gap-3">
         <DsSubHeader>
@@ -136,6 +127,17 @@ export function MySchedule() {
           <div className="ds-week-items">{items.length ? items.map((item) => <span key={item.key} className={`ds-ev ds-ev-${item.kind}`}><b>{item.title}</b>{item.detail}</span>) : <span className="text-sm text-[var(--ds-ink-3)]">Free</span>}</div>
         </div>; })}</div>
       </section>
+
+      {current && <section aria-label="My shifts" className="ds-panel">
+        <div className="ds-panel-head"><div><h2>Shifts</h2><p>{current ? (onShift ? 'You are on shift now.' : 'Your next shift.') : ''}</p></div></div>
+        {current && <div className="ds-panel-body flex flex-wrap items-center justify-between gap-4">
+          <div><p className="m-0 text-2xl font-bold">{str(current, 'startsAt').slice(0, 10) === today ? 'Today' : dayLabel(str(current, 'startsAt').slice(0, 10))}, {str(current, 'startsAt').slice(11)}–{str(current, 'endsAt').slice(11)}</p>
+            <p className="m-0 text-[var(--ds-ink-3)]">{[str(current, 'departmentName'), str(current, 'shiftType')].filter(Boolean).join(', ')}</p></div>
+          {permissions.has('attendance.clock') && <DsButton size="lg" variant={onShift ? 'danger' : 'primary'} disabled={busy}
+            onClick={() => void run(onShift ? 'Clocked out.' : 'Clocked in.', () => api(`/api/v1/attendance/${onShift ? 'clock-out' : 'clock-in'}`, { method: 'POST', body: JSON.stringify({ shiftId: current.id, expectedVersion: Number(current.version) }) }))}>
+            {onShift ? 'Clock out' : 'Clock in'}</DsButton>}
+        </div>}
+      </section>}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section aria-label="Clinic hours" className="ds-panel">
@@ -163,8 +165,8 @@ export function MySchedule() {
           ? <form id="leave-form" onSubmit={requestLeave} aria-label="Request leave" className="grid gap-3 border-b border-[var(--ds-line)] p-[18px] sm:grid-cols-2">
               <DsField label="Type of leave"><select name="leaveType" required className="ds-select" defaultValue=""><option value="">Choose…</option>{LEAVE_TYPES.map((type) => <option key={type}>{type}</option>)}</select></DsField>
               <DsField label="Where you work"><select name="facilityId" required className="ds-select" defaultValue={data.facilities[0]?.id}>{data.facilities.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></DsField>
-              <DsField label="First day"><input name="startDate" type="date" required className="ds-input" /></DsField>
-              <DsField label="Last day"><input name="endDate" type="date" required className="ds-input" /></DsField>
+              <DsField label="First day"><DateField name="startDate" required min={today} /></DsField>
+              <DsField label="Last day"><DateField name="endDate" required min={today} /></DsField>
               <div className="sm:col-span-2"><DsField label="Reason (optional)"><input name="reason" maxLength={2000} placeholder="e.g. Family wedding" className="ds-input" /></DsField></div>
               <div className="flex gap-2 sm:col-span-2"><DsButton type="submit" disabled={busy}>Request leave</DsButton>{data.leave.length > 0 && <DsButton variant="ghost" onClick={() => setLeaveOpen(false)}>Close</DsButton>}</div>
             </form>

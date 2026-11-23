@@ -81,7 +81,7 @@ test('invalid filters are rejected and the API requires service_requests.read', 
 
 test('sidebar has a Service Requests entry gated by service_requests.read', async () => {
   const nav = await readFile('src/components/shell/navigation-config.ts', 'utf8');
-  assert.match(nav, /label: 'Service Requests', href: '\/service-requests', icon: 'hospital', requiredPermissions: \['service_requests\.read'\]/);
+  assert.match(nav, /label: 'Service Requests', href: '\/service-requests', icon: 'clipboard', requiredPermissions: \['service_requests\.read'\]/);
   const page = await readFile('src/app/(hospital)/service-requests/page.tsx', 'utf8');
   assert.match(page, /ServiceRequestsOverview/);
 });

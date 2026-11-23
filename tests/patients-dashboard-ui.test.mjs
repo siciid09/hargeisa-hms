@@ -25,7 +25,7 @@ test('Patients directory keeps its authenticated API, permission gates, and exis
   assert.match(component, /function startCreate/);
   assert.match(component, /function startEdit/);
   assert.match(component, /async function submitPatient/);
-  assert.match(component, /Search name, MRN, phone, or email/);
+  assert.match(component, /placeholder="Name, phone or MRN"/);
   assert.match(component, /Page \{page\} of/);
   assert.match(component, /Patient record/);
   assert.match(component, /context\.organizationName/);
