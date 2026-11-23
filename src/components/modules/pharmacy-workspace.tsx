@@ -35,6 +35,14 @@ const tabMeta: Record<PharmacyTab, { label: string; description: string; read: s
   administrations: { label: 'Administrations', description: 'Recorded medication administration events', read: 'medication_administrations.read' },
 };
 
+/** M4: quantity still to dispense on a prescription (null when no quantity was prescribed). */
+function remainingToDispense(row: Row | null | undefined): number | null {
+  const prescribed = Number(value(row, 'quantityPrescribed', 'quantity_prescribed'));
+  if (!Number.isFinite(prescribed) || value(row, 'quantityPrescribed', 'quantity_prescribed') == null) return null;
+  const given = Number(value(row, 'dispensedQuantity', 'dispensed_quantity') ?? 0) || 0;
+  return Math.max(0, Number((prescribed - given).toFixed(3)));
+}
+
 function value(row: Row | null | undefined, ...keys: string[]): unknown {
   if (!row) return undefined;
   for (const key of keys) if (row[key] !== undefined && row[key] !== null && row[key] !== '') return row[key];
@@ -124,7 +132,7 @@ const detailFields: Record<PharmacyTab, [string, string[]][]> = {
     ['Dosage form', ['medicationDosageForm', 'medication_dosage_form']], ['Status', ['status']], ['Intent', ['intent']], ['Priority', ['priority']],
     ['Dose', ['doseText', 'dose_text']], ['Dose quantity', ['doseQuantity', 'dose_quantity']], ['Dose unit', ['doseUnit', 'dose_unit']],
     ['Route', ['route']], ['Frequency', ['frequencyText', 'frequency_text']], ['Frequency per day', ['frequencyPerDay', 'frequency_per_day']],
-    ['Duration (days)', ['durationDays', 'duration_days']], ['Quantity prescribed', ['quantityPrescribed', 'quantity_prescribed']],
+    ['Duration (days)', ['durationDays', 'duration_days']], ['Quantity prescribed', ['quantityPrescribed', 'quantity_prescribed']], ['Dispensed so far', ['dispensedQuantity', 'dispensed_quantity']],
     ['Refills allowed', ['refillsAllowed', 'refills_allowed']], ['Start', ['startAt', 'start_at']], ['End', ['endAt', 'end_at']],
     ['As needed', ['asNeeded', 'as_needed']], ['As-needed reason', ['asNeededReason', 'as_needed_reason']],
     ['Instructions', ['instructions']], ['Clinical reason', ['reason']], ['Prescriber', ['requestedByStaffName', 'requested_by_staff_name']],
@@ -507,9 +515,9 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     {dispenseDialog?.options && (!dispenseDialog.options.hasLinkedItem || (dispenseDialog.options.inventoryReadable !== false && dispenseDialog.options.items.length > 0)) && <ClinicalFormDialog
       title="Record medication dispense"
       alert={[dispenseDialog.payMessage ? `NOT PAID: ${dispenseDialog.payMessage}` : '', allergyMatches.length || dispenseDialog.allergyError ? allergyNote : ''].filter(Boolean).join(' ') || undefined}
-      description={`${allergyMatches.length || dispenseDialog.allergyError ? '' : `${allergyNote} `}${dispenseDialog.options.hasLinkedItem ? 'Stock is taken from the chosen batch when you save.' : 'This medicine is not linked to stock, so no stock is taken.'}`}
+      description={`${allergyMatches.length || dispenseDialog.allergyError ? '' : `${allergyNote} `}${dispenseDialog.options.hasLinkedItem ? 'Stock is taken from the chosen batch when you save.' : 'This medicine is not linked to stock, so no stock is taken.'}${remainingToDispense(dispenseDialog.row) !== null && Number(value(dispenseDialog.row, 'dispensedQuantity', 'dispensed_quantity') ?? 0) > 0 ? ` Already dispensed: ${value(dispenseDialog.row, 'dispensedQuantity', 'dispensed_quantity')} of ${value(dispenseDialog.row, 'quantityPrescribed', 'quantity_prescribed')}; ${remainingToDispense(dispenseDialog.row)} left. You can give part now and the rest later.` : remainingToDispense(dispenseDialog.row) !== null ? ' You can give part now and the rest later.' : ''}`}
       fields={dispensingFields}
-      initialValues={{ quantity: value(dispenseDialog.row, 'quantityPrescribed', 'quantity_prescribed') ?? '', unit: value(dispenseDialog.row, 'doseUnit', 'dose_unit') ?? '' }}
+      initialValues={{ quantity: remainingToDispense(dispenseDialog.row) ?? value(dispenseDialog.row, 'quantityPrescribed', 'quantity_prescribed') ?? '', unit: value(dispenseDialog.row, 'doseUnit', 'dose_unit') ?? '' }}
       submitLabel="Record dispense"
       busy={dialogBusy}
       onClose={() => setDispenseDialog(null)}

@@ -1,7 +1,7 @@
 // M3 (owner 2026-11-23): dispensing a stock-linked medicine reduces pharmacy stock, refuses more
 // than the stock, and refuses an expired batch. TEST- medicine, stock item, location and batches only.
 import { test, expect } from '@playwright/test';
-import { FACILITY, allowUnpaid, apiAs, hasCredentials, tag, testPatientWithVisit } from './roles-lib.mjs';
+import { FACILITY, allowUnpaid, apiAs, hasCredentials, login, settle, tag, testPatientWithVisit } from './roles-lib.mjs';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const inDays = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
@@ -15,7 +15,7 @@ export async function testStockedMedicine(quantities = { soon: 5, later: 20 }) {
   const location = await admin('POST', '/inventory/locations', { facilityId: FACILITY, name: `TEST-Pharmacy ${t}`, code: `TEST-PH-${t}`, inventoryLocationType: 'PHARMACY' });
   const soon = await admin('POST', '/inventory/batches', { itemId: item.id, batchNumber: `TEST-B1-${t}`, lotNumber: `TEST-L1-${t}`, expiryDate: inDays(30) });
   const later = await admin('POST', '/inventory/batches', { itemId: item.id, batchNumber: `TEST-B2-${t}`, lotNumber: `TEST-L2-${t}`, expiryDate: inDays(365) });
-  await admin('POST', '/inventory/stock/receive', { itemId: item.id, locationId: location.id, batchId: soon.id, quantity: quantities.soon, reason: 'TEST- stock for dispensing test' });
+  if (quantities.soon > 0) await admin('POST', '/inventory/stock/receive', { itemId: item.id, locationId: location.id, batchId: soon.id, quantity: quantities.soon, reason: 'TEST- stock for dispensing test' });
   await admin('POST', '/inventory/stock/receive', { itemId: item.id, locationId: location.id, batchId: later.id, quantity: quantities.later, reason: 'TEST- stock for dispensing test' });
   return { admin, medication, item, location, soon, later, t };
 }
@@ -64,4 +64,33 @@ test('dispensing reduces stock, refuses more than the stock, and refuses an expi
   const moves = await admin('GET', `/inventory/transactions?itemId=${item.id}&transactionType=DISPENSE&limit=10`);
   expect((moves.items ?? moves).length).toBe(2);
   void today;
+});
+
+// M4 (owner 2026-11-23): give part of a prescription now and the rest later.
+test('partial dispensing: part now, never more than what is left, nothing once fully dispensed', async ({ page }) => {
+  test.skip(!['ADMIN', 'DOCTOR', 'PHARMACY', 'RECEPTION'].every(hasCredentials), 'TEST- logins not configured');
+  const { medication, item, location, later } = await testStockedMedicine({ soon: 0, later: 30 });
+  const { patient, rx } = await testPrescription(medication, 10);
+  const pharmacy = await apiAs('PHARMACY');
+  const dispense = (quantity) => pharmacy('POST', '/medication-dispenses', { medicationRequestId: rx.id, patientId: patient.id, medicationId: medication.id,
+    inventoryItemId: item.id, inventoryLocationId: location.id, inventoryBatchId: later.id, quantity, unit: 'tablet', status: 'completed', dispensedAt: new Date().toISOString() });
+  await dispense(4);
+  let order = await pharmacy('GET', `/medication-requests/${rx.id}`);
+  expect(order.status).toBe('active');
+  expect(order.dispensedQuantity).toBe(4);
+  await expect(dispense(7)).rejects.toThrow(/-> 409 Only 6 left to dispense on this prescription \(4 of 10 already dispensed\)/);
+
+  // The screen suggests the 6 that are left and says what was given.
+  await login(page, 'PHARMACY');
+  await page.goto(`/pharmacy?${new URLSearchParams({ tab: 'orders', patientId: patient.id, recordId: rx.id })}`); await settle(page);
+  await page.getByRole('button', { name: 'Record dispense' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Already dispensed: 4 of 10; 6 left.');
+  await expect(dialog.getByLabel('Quantity dispensed')).toHaveValue('6');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await dispense(6);
+  order = await pharmacy('GET', `/medication-requests/${rx.id}`);
+  expect(order.dispensedQuantity).toBe(10);
+  await expect(dispense(1)).rejects.toThrow(/-> 409 This prescription is fully dispensed \(10 of 10\)/);
 });

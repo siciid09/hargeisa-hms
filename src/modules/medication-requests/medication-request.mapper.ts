@@ -79,6 +79,11 @@ export function mapMedicationRequestRowToDomain(
       mapNumber(
         row.quantity_prescribed
       ),
+    // M4: how much has been given so far (cancelled dispenses do not count).
+    dispensedQuantity:
+      mapNumber(
+        row.dispensed_quantity ?? null
+      ),
     refillsAllowed:
       row.refills_allowed,
     startAt:

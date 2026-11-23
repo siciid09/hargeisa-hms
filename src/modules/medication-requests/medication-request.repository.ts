@@ -185,7 +185,8 @@ export async function findMedicationRequestById(
       m.strength AS medication_strength,
       m.dosage_form AS medication_dosage_form,
       e.encounter_number,
-      COALESCE(NULLIF(BTRIM(s.display_name), ''), NULLIF(BTRIM(CONCAT_WS(' ', s.first_name, s.middle_name, s.last_name)), '')) AS requested_by_staff_name
+      COALESCE(NULLIF(BTRIM(s.display_name), ''), NULLIF(BTRIM(CONCAT_WS(' ', s.first_name, s.middle_name, s.last_name)), '')) AS requested_by_staff_name,
+      (SELECT COALESCE(SUM(md.quantity), 0) FROM hms.medication_dispenses md WHERE md.medication_request_id = mr.id AND md.status NOT IN ('cancelled', 'entered-in-error'))::text AS dispensed_quantity
     FROM hms.medication_requests mr
     JOIN hms.patients p
       ON p.id = mr.patient_id
@@ -921,7 +922,8 @@ export async function searchMedicationRequests(
       m.strength AS medication_strength,
       m.dosage_form AS medication_dosage_form,
       e.encounter_number,
-      COALESCE(NULLIF(BTRIM(s.display_name), ''), NULLIF(BTRIM(CONCAT_WS(' ', s.first_name, s.middle_name, s.last_name)), '')) AS requested_by_staff_name
+      COALESCE(NULLIF(BTRIM(s.display_name), ''), NULLIF(BTRIM(CONCAT_WS(' ', s.first_name, s.middle_name, s.last_name)), '')) AS requested_by_staff_name,
+      (SELECT COALESCE(SUM(md.quantity), 0) FROM hms.medication_dispenses md WHERE md.medication_request_id = mr.id AND md.status NOT IN ('cancelled', 'entered-in-error'))::text AS dispensed_quantity
     FROM hms.medication_requests mr
     JOIN hms.patients p
       ON p.id = mr.patient_id

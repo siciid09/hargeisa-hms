@@ -22,6 +22,7 @@ export interface MedicationRequestRow {
   frequency_per_day: number | string | null;
   duration_days: number | null;
   quantity_prescribed: number | string | null;
+  dispensed_quantity?: number | string | null;
   refills_allowed: number | null;
   start_at: Date | string | null;
   end_at: Date | string | null;
@@ -62,6 +63,7 @@ export interface MedicationRequest {
   frequencyPerDay: number | null;
   durationDays: number | null;
   quantityPrescribed: number | null;
+  dispensedQuantity?: number | null;
   refillsAllowed: number | null;
   startAt: string | null;
   endAt: string | null;

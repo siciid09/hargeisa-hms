@@ -36,6 +36,13 @@ import {
 } from './medication-dispense.mapper';
 import { isMedicationRequestEligibleForDispense } from './medication-dispense.rules';
 
+/** Quantity already given on a prescription (cancelled dispenses do not count). */
+export async function dispensedQuantity(client: PoolClient, medicationRequestId: string): Promise<number> {
+  const r = await client.query<{ given: string }>(`SELECT COALESCE(SUM(quantity), 0)::text AS given FROM hms.medication_dispenses WHERE medication_request_id = $1 AND status NOT IN ('cancelled', 'entered-in-error')`, [medicationRequestId]);
+  return Number(r.rows[0]?.given ?? 0);
+}
+const fmt = (n: number) => String(Number(n.toFixed(3)));
+
 async function resolveDispenseActor(client: PoolClient, organizationId: string, authUserId: string) {
   const result = await client.query<{ app_user_id: string; staff_id: string }>(`
     SELECT u.id AS app_user_id,s.id AS staff_id
@@ -181,8 +188,9 @@ export async function createMedicationDispenseService(
           medication_id: string;
           status: string;
           intent: string;
+          quantity_prescribed: string | null;
         }>(`
-          SELECT mr.patient_id, mr.medication_id, mr.status, mr.intent
+          SELECT mr.patient_id, mr.medication_id, mr.status, mr.intent, mr.quantity_prescribed::text AS quantity_prescribed
           FROM hms.medication_requests mr
           JOIN hms.patients p ON p.id = mr.patient_id
           WHERE mr.id = $1 AND p.organization_id = $2
@@ -197,6 +205,19 @@ export async function createMedicationDispenseService(
         }
         if (!isMedicationRequestEligibleForDispense(request)) {
           throw new ConflictError('Only active medication orders can be dispensed.');
+        }
+        // M4 partial dispensing: never more than what's left on the prescription (row locked above).
+        if (request.quantity_prescribed !== null && data.status !== 'cancelled') {
+          const given = await dispensedQuantity(client, data.medicationRequestId);
+          const prescribed = Number(request.quantity_prescribed);
+          const remaining = Math.max(0, prescribed - given);
+          if (Number(data.quantity) > remaining) {
+            throw new ConflictError(remaining === 0
+              ? `This prescription is fully dispensed (${fmt(given)} of ${fmt(prescribed)}).`
+              : `Only ${fmt(remaining)} left to dispense on this prescription (${fmt(given)} of ${fmt(prescribed)} already dispensed).`);
+          }
+          // The prescription keeps its status; once nothing is left, further dispenses are refused
+          // ("fully dispensed"). Marking it completed waits for the medication_requests updated_at fix.
         }
       }
 
