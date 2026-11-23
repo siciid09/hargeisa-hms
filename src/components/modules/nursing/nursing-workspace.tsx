@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField, DateTimeField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
@@ -292,10 +293,8 @@ export function NursingWorkspace({ initialPatientId = '' }: { initialPatientId?:
   const nowLocal=new Date().toISOString().slice(0,16);
   const requiredIds=Boolean(patient&&currentAdmission);
 
-  return <main className="mx-auto max-w-[1600px] space-y-4 p-3 pb-10 sm:p-5 lg:p-7">
-    <header className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.12em] text-slate-500">Inpatient operations · {shell.context.organizationName}</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">Nursing</h1><p className="mt-1 text-sm text-slate-600">Organization-scoped inpatient census and Nursing records.</p></div><div className="flex items-center gap-2"><span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700">Authenticated · {shell.context.role.name}</span><button type="button" onClick={reload} className="min-h-9 rounded-md border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 btn-tone btn-secondary">Refresh</button></div></div>
-    </header>
+  return <DsPage area="clinical" className="mx-auto max-w-[1600px] space-y-4 p-3 pb-10 sm:p-5 lg:p-7">
+    <DsPageHeader title="Nursing" description="Organization-scoped inpatient census and Nursing records." icon="nurse" />
 
     {(notice||actionError)&&<div className={`rounded-lg border px-4 py-3 text-sm ${actionError?'border-rose-200 bg-rose-50 text-rose-900':'border-emerald-200 bg-emerald-50 text-emerald-900'}`} role={actionError?'alert':'status'}>{actionError||notice}</div>}
     <div className="grid gap-4 2xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,.65fr)]">
@@ -394,5 +393,5 @@ export function NursingWorkspace({ initialPatientId = '' }: { initialPatientId?:
         {currentTab==='History'&&<Panel title="Nursing history">{summary?Object.entries(summary).filter(([key])=>key!=='patient').map(([key,items])=><section key={key} className="mb-4 last:mb-0"><h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">{humanizeLabel(key)}</h3>{Array.isArray(items)&&items.length?<ul className="grid gap-2 md:grid-cols-2">{items.slice(0,50).map((item,index)=>{const row=item as Row;return <li key={value(row,'id')||`${key}-${index}`} className="rounded-md border border-slate-200 p-3"><p className="text-sm font-semibold text-slate-900">{value(row,'title','name','description','wound_identifier','task_type','handover_type','note_type')||key}</p><p className="mt-1 text-xs text-slate-600">{value(row,'status','workflow_status','event_type','category')}</p><p className="mt-1 text-xs text-slate-500">{dateTime(row.assessed_at||row.observed_at||row.created_at||row.administered_at||row.handed_over_at||row.recorded_at||row.occurred_at)}</p></li>;})}</ul>:Array.isArray(items)?<p className="text-sm text-slate-500">No {humanizeLabel(key).toLowerCase()} records.</p>:null}</section>):<p className="text-sm text-slate-500">History is unavailable.</p>}</Panel>}
       </>}
     </section>}
-  </main>;
+  </DsPage>;
 }
