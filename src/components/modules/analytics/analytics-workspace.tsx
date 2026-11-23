@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -180,8 +181,8 @@ export function AnalyticsWorkspace() {
   const supplySeries = data?.categories.supply ?? [];
   const financeSeries = data?.categories.finance ?? [];
 
-  return <main className="mx-auto w-full max-w-screen-2xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
-    <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">HMS workspace</p><h1 className="mt-1 text-2xl font-semibold text-slate-950">Analytics</h1><p className="mt-1 text-sm text-slate-600">Aggregated operational measures for {data?.organization.name || shell?.context.organizationName || 'your organization'}.</p></div><button type="button" onClick={() => { setState('loading'); setError(''); setReload((value) => value + 1); }} disabled={state === 'loading'} className="min-h-10 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 btn-tone btn-secondary">{state === 'loading' ? 'Refreshing…' : 'Refresh'}</button></header>
+  return <DsPage area="operations" className="mx-auto w-full max-w-screen-2xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+    <DsPageHeader title="Analytics" description=<>Aggregated operational measures for {data?.organization.name || shell?.context.organizationName || 'your organization'}.</> icon="chart-line" actions={<><button type="button" onClick={() => { setState('loading'); setError(''); setReload((value) => value + 1); }} disabled={state === 'loading'} className="min-h-10 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 btn-tone btn-secondary">{state === 'loading' ? 'Refreshing…' : 'Refresh'}</button></>} />
 
     <form onSubmit={applyFilters} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-[minmax(190px,1fr)_minmax(180px,1fr)_minmax(180px,1fr)_auto] xl:items-end">
       <label className="grid gap-1 text-xs font-medium text-slate-700"><span>Date range</span><select value={range} onChange={(event) => setRange(event.target.value as RangeChoice)} className="min-h-10 rounded-md border border-slate-300 bg-white px-3 text-sm"><option value="today">Today</option><option value="last7">Last 7 days</option><option value="last30">Last 30 days</option><option value="thisMonth">This month</option><option value="previousMonth">Previous month</option><option value="custom">Custom range</option></select></label>
@@ -213,7 +214,7 @@ export function AnalyticsWorkspace() {
       {tabsHas('supply') && <section role="tabpanel" aria-label="Supply and inventory" className="space-y-5"><div><h2 className="text-base font-semibold text-slate-900">Supply and inventory activity</h2><p className="mt-1 text-xs text-slate-500">Procurement values are shown by their recorded currency. Inventory quantity is not treated as monetary stock value.</p></div><TrendChart title="Supply activity" unit="purchase orders and stock movements" series={supplySeries} granularity={data.period.granularity}/><div className="grid gap-4 xl:grid-cols-2">{supplySeries.map((item) => <SupplySeriesPanel key={item.key} item={item}/>)}</div></section>}
       <footer className="border-t border-slate-200 pt-3 text-xs text-slate-500">Date boundaries use the organization timezone ({data.organization.timeZone}). Data shown is aggregated from existing HMS records; refresh time {new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(data.asOf))}.</footer>
     </>}
-  </main>;
+  </DsPage>;
 }
 
 function SupplySeriesPanel({ item }: { item: RecordSeries }) {
