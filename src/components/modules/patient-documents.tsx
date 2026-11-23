@@ -85,10 +85,10 @@ export function PatientDocuments({ patientId, token, permissions }: { patientId:
     </div>
     {notice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900">{notice}</p>}
     {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
-    {canUpload && <form onSubmit={upload} className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
-      <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Type</span><select className={inputClass} value={form.documentType} onChange={(e) => setForm({ ...form, documentType: e.target.value })}>{DOCUMENT_TYPES.map((t) => <option key={t} value={t}>{human(t)}</option>)}</select></label>
-      <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Title</span><input className={inputClass} maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
-      <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">File</span><input ref={fileInput} type="file" accept={ACCEPT} className="text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+    {canUpload && <form onSubmit={upload} className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+      <label className="block min-w-0 text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Type</span><select className={inputClass} value={form.documentType} onChange={(e) => setForm({ ...form, documentType: e.target.value })}>{DOCUMENT_TYPES.map((t) => <option key={t} value={t}>{human(t)}</option>)}</select></label>
+      <label className="block min-w-0 text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Title</span><input className={inputClass} maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
+      <label className="block min-w-0 text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">File</span><input ref={fileInput} type="file" accept={ACCEPT} className="w-full max-w-full text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
       <button type="submit" disabled={busy || !file} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>{busy ? 'Uploading…' : 'Attach'}</button>
     </form>}
     {docs === null ? <p className="mt-4 text-sm text-slate-500">{error ? '' : 'Loading documents…'}</p> : docs.length === 0 ? <p className="mt-4 text-sm text-slate-500">No documents attached.</p>

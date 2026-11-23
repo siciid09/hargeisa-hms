@@ -29,12 +29,12 @@ export function DsPage({ area, children, label, className = '', ...rest }: HTMLA
 }
 
 /** Area header band: the coloured opening of every page. */
-export function DsPageHeader({ title, description, icon, actions, meta, titleId, label }: { title: ReactNode; description?: ReactNode; icon?: string; actions?: ReactNode; meta?: ReactNode; titleId?: string; label?: string }) {
+export function DsPageHeader({ title, description, icon, mark, actions, meta, titleId, label }: { title: ReactNode; description?: ReactNode; icon?: string; /** Shown in the icon tile instead of an icon, e.g. a person's initials. */ mark?: ReactNode; actions?: ReactNode; meta?: ReactNode; titleId?: string; label?: string }) {
   const place = useNavPlace();
   if (icon === 'auto') icon = place.icon;
   return <section className="ds-band" aria-label={label ?? (typeof title === 'string' ? title : undefined)}>
     <div className="ds-band-title">
-      {icon && <span className="ds-band-icon" aria-hidden="true"><Icon name={icon} size={26} /></span>}
+      {mark ? <span className="ds-band-icon ds-band-mark" aria-hidden="true">{mark}</span> : icon && <span className="ds-band-icon" aria-hidden="true"><Icon name={icon} size={26} /></span>}
       <div className="min-w-0"><h1 id={titleId}>{title}</h1>{description && <p>{description}</p>}{meta && <div className="ds-band-meta">{meta}</div>}</div>
     </div>
     {actions && <div className="ds-band-actions">{actions}</div>}

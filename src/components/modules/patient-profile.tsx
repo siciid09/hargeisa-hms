@@ -9,6 +9,7 @@ import { PatientDocuments } from '@/components/modules/patient-documents';
 import { patientVisitLabResultStatus, patientVisitPanelState, patientVisitProfileHref } from '@/modules/patient-visit-continuity/profile-links.mjs';
 import { humanizeLabel } from '@/lib/labels';
 import { Icon } from '@/components/ui/icon';
+import { DsPage, DsPageHeader, DsSubHeader } from '@/components/ui/ds';
 import { BookAppointmentPanel } from '@/components/modules/book-appointment-panel';
 
 type Patient = {
@@ -180,8 +181,8 @@ export function PatientProfile({ patientId }: { patientId: string }) {
   const past = appointments.data.filter((a) => new Date(a.scheduledStart).getTime() < (now?.getTime() ?? Number.NEGATIVE_INFINITY));
   const providers = Array.from(new Map(appointments.data.filter((a) => a.providerStaffId).map((a) => [a.providerStaffId!, a])).values());
 
-  if (!token || patientLoading) return <main className="patients-profile mx-auto max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8"><div className="h-8 w-36 animate-pulse rounded bg-slate-100"/><div className="h-40 animate-pulse rounded-2xl bg-slate-100"/><div className="grid gap-5 md:grid-cols-2"><div className="h-56 animate-pulse rounded-2xl bg-slate-100"/><div className="h-56 animate-pulse rounded-2xl bg-slate-100"/></div></main>;
-  if (patientError || !patient) return <main className="patients-profile mx-auto max-w-4xl p-5 sm:p-8"><Link href="/patients" className="text-sm font-semibold text-blue-700 hover:underline">← Back to Patients</Link><section className="mt-6 rounded-2xl border border-rose-200 bg-white p-6"><h1 className="text-lg font-semibold text-slate-900">{patientError.includes('not found') ? 'Patient record not found' : 'Patient profile unavailable'}</h1><p className="mt-2 text-sm text-slate-600">{patientError || 'The patient record could not be loaded.'}</p></section></main>;
+  if (!token || patientLoading) return <DsPage area="clinical" className="patients-profile" aria-busy="true" label="Loading patient"><div className="h-8 w-36 animate-pulse rounded bg-slate-100"/><div className="h-40 animate-pulse rounded-2xl bg-slate-100"/><div className="grid gap-5 md:grid-cols-2"><div className="h-56 animate-pulse rounded-2xl bg-slate-100"/><div className="h-56 animate-pulse rounded-2xl bg-slate-100"/></div></DsPage>;
+  if (patientError || !patient) return <DsPage area="clinical" className="patients-profile"><DsSubHeader crumbs={[{ label: 'Patients', href: '/patients' }, { label: 'Patient' }]} /><DsPageHeader title={patientError.includes('not found') ? 'Patient record not found' : 'Patient profile unavailable'} description={patientError || 'The patient record could not be loaded.'} icon="users" actions={<Link href="/patients">← Back to Patients</Link>} /></DsPage>;
 
   const canUpdate = permissions.has('patients.update');
   const canOpenClinicalRecord = permissions.has('patients.read') && [
@@ -225,29 +226,11 @@ export function PatientProfile({ patientId }: { patientId: string }) {
   ];
   const jump: [string, string][] = [['Overview', '#overview'], ['Appointments', '#appointments'], ['History', '#history'], ['Documents & consents', '#documents'], ['Activity', '#activity']];
 
-  return <main className="patients-profile mx-auto w-full max-w-7xl space-y-5 p-4 pb-12 sm:p-6 lg:p-8">
-    <Link href="/patients" className="inline-flex items-center gap-1 text-sm font-semibold text-blue-700 hover:underline">← Back to Patients</Link>
-    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-800 via-blue-700 to-sky-600 p-5 text-white shadow-lg sm:p-7">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10" />
-      <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center">
-        <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-white/20 text-2xl font-bold text-white ring-2 ring-white/40" aria-hidden="true">{initials(patientName(patient))}</div>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold uppercase tracking-[.16em] text-blue-100">Patient profile</p>
-          <h1 className="mt-1 break-words text-3xl font-bold tracking-tight sm:text-4xl">{patientName(patient)}</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-            <span className="rounded-lg bg-white/15 px-2.5 py-1 font-mono font-bold">{patient.medical_record_number}</span>
-            <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${patient.status.toLowerCase() === 'active' ? 'bg-emerald-400/25 text-white' : 'bg-white/20 text-white'}`}>{nice(patient.status)}</span>
-            {facts.map((fact) => <span key={fact} className="rounded-lg bg-white/15 px-2.5 py-1 font-semibold">{fact}</span>)}
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2 lg:max-w-[22rem] lg:justify-end">
-          {canOpenClinicalRecord && <Link href={`/clinical/${encodeURIComponent(patient.id)}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white px-4 text-sm font-bold text-blue-800 shadow hover:bg-blue-50">Open clinical record</Link>}
-          {canUpdate && <Link href={`/patients?patientId=${encodeURIComponent(patient.id)}&edit=1&returnToProfile=1`} className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-white/50 bg-white/10 px-4 text-sm font-bold text-white hover:bg-white/20">Edit patient</Link>}
-          {permissions.has('billing.read') && <Link href={`/billing/patients/${encodeURIComponent(patient.id)}`} className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-white/50 bg-white/10 px-4 text-sm font-bold text-white hover:bg-white/20">Bill</Link>}
-          {permissions.has('appointments.create') && <button type="button" onClick={() => setBooking(true)} className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border border-white/50 bg-white/10 px-4 text-sm font-bold text-white hover:bg-white/20">Book appointment</button>}
-        </div>
-      </div>
-    </div>
+  return <DsPage area="clinical" className="patients-profile">
+    <DsSubHeader crumbs={[{ label: 'Patients', href: '/patients' }, { label: patientName(patient) }]} />
+    <DsPageHeader title={patientName(patient)} description="Patient profile" mark={initials(patientName(patient))}
+      meta={<><span className="font-mono">{patient.medical_record_number}</span><span>{nice(patient.status)}</span>{facts.map((fact) => <span key={fact}>{fact}</span>)}</>}
+      actions={<>{canOpenClinicalRecord && <Link href={`/clinical/${encodeURIComponent(patient.id)}`}>Open clinical record</Link>}{canUpdate && <Link href={`/patients?patientId=${encodeURIComponent(patient.id)}&edit=1&returnToProfile=1`}>Edit patient</Link>}{permissions.has('billing.read') && <Link href={`/billing/patients/${encodeURIComponent(patient.id)}`}>Bill</Link>}{permissions.has('appointments.create') && <button type="button" onClick={() => setBooking(true)}>Book appointment</button>}</>} />
     {allergyNames.length > 0 && <p role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-base text-rose-900"><strong className="font-bold">Allergies:</strong>{allergyNames.map((name) => <span key={name} className="rounded-full bg-rose-100 px-2.5 py-0.5 text-sm font-bold">{name}</span>)}</p>}
     <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">{tiles.map(([label, value, icon, href]) => <a key={label} href={href} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-blue-300 hover:shadow-md"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><Icon name={icon} size={20} /></span><span className="min-w-0"><span className="block text-2xl font-bold leading-none text-slate-900 tabular-nums">{value}</span><span className="mt-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</span></span></a>)}</section>
     <nav aria-label="Jump to part of the record" className="sticky top-[70px] z-10 -mx-1 flex gap-2 overflow-x-auto rounded-xl bg-white/90 p-1.5 shadow-sm ring-1 ring-slate-200 backdrop-blur">{jump.map(([label, href]) => <a key={href} href={href} className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">{label}</a>)}</nav>
@@ -267,5 +250,5 @@ export function PatientProfile({ patientId }: { patientId: string }) {
     <PatientDocuments patientId={patient.id} token={token} permissions={permissions} />
     {booking && token && <BookAppointmentPanel token={token} patient={{ id: patient.id, name: patientName(patient), mrn: patient.medical_record_number, phone: phone?.contact_value ?? null }} onClose={() => setBooking(false)} onBooked={() => setBookingRefresh((value) => value + 1)} />}
     <Panel id="activity" title="Activity" loading={activity.loading} error={activity.error} empty={activity.data.length === 0} emptyMessage="No activity recorded.">{activity.data.map((item) => <article key={item.id} className="flex flex-col gap-1 border-b border-slate-100 py-3 first:pt-0 last:border-0 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-sm font-semibold text-slate-800">{nice(item.action)}</p>{item.actorName && <p className="mt-1 text-sm text-slate-600">{item.actorName}</p>}</div><time className="text-xs text-slate-500">{date(item.createdAt, true, timeZone)}</time></article>)}</Panel>
-  </main>;
+  </DsPage>;
 }
