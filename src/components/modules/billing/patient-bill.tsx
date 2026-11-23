@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 // One clear patient bill (BILLING-PROPOSAL.md 2.5): totals, unpaid items by visit / stay, Take
 // payment, payment history with receipts, Print statement.
@@ -59,7 +60,7 @@ export function PatientBill({ patientId }: { patientId: string }) {
   const owed = Number(bill.totals.owed);
   const tiles: [string, string, string][] = [['Charged', bill.totals.charged, 'text-slate-900'], ['Paid', bill.totals.paid, 'text-emerald-700'], ['Owed', bill.totals.owed, owed > 0 ? 'text-rose-700' : 'text-slate-900'], ['Credit', bill.totals.credit, 'text-blue-700']];
 
-  return <main className="bill-statement mx-auto w-full max-w-6xl space-y-5 p-4 pb-12 sm:p-6 lg:p-8">
+  return <DsPage area="finance" className="bill-statement mx-auto w-full max-w-6xl space-y-5 p-4 pb-12 sm:p-6 lg:p-8">
     <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
       <Link href="/billing/patients" className="text-sm font-semibold text-blue-700 hover:underline">← Find another patient</Link>
       <div className="flex flex-wrap gap-2">
@@ -68,11 +69,7 @@ export function PatientBill({ patientId }: { patientId: string }) {
         {canCollect && owed > 0 && <button type="button" onClick={() => setPaying(true)} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-4 text-sm btn-tone btn-confirm">Take payment</button>}
       </div>
     </div>
-    <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-xs font-bold uppercase tracking-[.14em] text-blue-700">Patient bill · {shell?.context.organizationName}</p>
-      <h1 className="mt-1 text-3xl font-bold text-slate-950">{bill.patient.name}</h1>
-      <p className="mt-1 text-sm text-slate-600">{bill.patient.mrn}{bill.patient.phone ? ` · ${bill.patient.phone}` : ''}{bill.account ? ` · Account ${String(bill.account.account_number)}` : ' · No billing account yet'}</p>
-    </header>
+    <DsPageHeader title={bill.patient.name} description=<>{bill.patient.mrn}{bill.patient.phone ? ` · ${bill.patient.phone}` : ''}{bill.account ? ` · Account ${String(bill.account.account_number)}` : ' · No billing account yet'}</> icon="receipt" />
     <section aria-label="Totals" className="grid grid-cols-2 gap-3 lg:grid-cols-4">{tiles.map(([label, value, tone]) => <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</p><p className={`mt-1 text-2xl font-bold tabular-nums ${tone}`}>{money(value, cur)}</p></div>)}</section>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
     {bill.stay && <section aria-label="Stay" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4">
@@ -106,7 +103,7 @@ export function PatientBill({ patientId }: { patientId: string }) {
 
     {depositing && bill.stay && <TakeDeposit bill={bill} api={api} onClose={() => setDepositing(false)} onDone={() => setTick((t) => t + 1)} />}
     {paying && <TakePayment bill={bill} api={api} onClose={() => setPaying(false)} onDone={() => { setTick((t) => t + 1); }} />}
-  </main>;
+  </DsPage>;
 }
 
 function TakePayment({ bill, api, onClose, onDone }: { bill: Bill; api: <T>(path: string, init?: RequestInit) => Promise<T>; onClose: () => void; onDone: () => void }) {
