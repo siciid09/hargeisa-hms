@@ -19,7 +19,7 @@ test('admitted TEST- patient: bed day charged, stay shown, deposit kept as credi
   const problems = watch(page);
   await login(page, 'ADMIN');
   await page.goto(`/billing/patients/${patient.id}`); await settle(page);
-  const stay = page.getByRole('region', { name: 'Stay' });
+  const stay = page.getByRole('region', { name: 'Stay', exact: true });
   await expect(stay).toContainText('Admitted');
   await expect(stay).toContainText('Credit on account: USD 25.00');
   const charges = page.getByRole('region', { name: 'Charges' });
