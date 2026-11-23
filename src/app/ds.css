@@ -305,12 +305,12 @@
 .hms-page-container .ds .ds-band-actions label:has(select) { color: #fff; font-weight: 650; }
 
 /* ---- Rollout (4b): older blue accents follow the page's area colour ------------------------ */
-.hms-page-container .ds :is(.bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-sky-600, .bg-sky-700) { background-color: var(--ds-area); }
+.hms-page-container .ds :is(.bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-sky-600, .bg-sky-700):not(.btn-tone) { background-color: var(--ds-area); }
 .hms-page-container .ds :is(.hover\:bg-blue-700, .hover\:bg-blue-800, .hover\:bg-blue-900):hover:not(:disabled) { background-color: var(--ds-area); filter: brightness(.88); }
-.hms-page-container .ds :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-blue-900, .text-sky-700) { color: var(--ds-area); }
-.hms-page-container .ds :is(.bg-blue-50, .bg-sky-50) { background-color: var(--ds-area-tint); }
-.hms-page-container .ds :is(.bg-blue-100) { background-color: var(--ds-area-tint); }
-.hms-page-container .ds :is(.border-blue-200, .border-blue-300, .border-blue-500, .border-blue-600) { border-color: var(--ds-area); }
+.hms-page-container .ds :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-blue-900, .text-sky-700):not(.btn-tone) { color: var(--ds-area); }
+.hms-page-container .ds :is(.bg-blue-50, .bg-sky-50):not(.btn-tone) { background-color: var(--ds-area-tint); }
+.hms-page-container .ds :is(.bg-blue-100):not(.btn-tone) { background-color: var(--ds-area-tint); }
+.hms-page-container .ds :is(.border-blue-200, .border-blue-300, .border-blue-500, .border-blue-600):not(.btn-tone) { border-color: var(--ds-area); }
 .hms-page-container .ds :is(.ring-blue-100, .focus\:ring-blue-100:focus) { --tw-ring-color: var(--ds-area-tint); }
 .hms-page-container .ds :is(.focus\:border-blue-600:focus, .focus\:border-blue-500:focus) { border-color: var(--ds-area); }
 .hms-page-container .ds :is(.accent-blue-600, .accent-blue-700) { accent-color: var(--ds-area); }
