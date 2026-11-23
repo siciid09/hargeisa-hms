@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
@@ -120,15 +121,8 @@ export function CarePlansWorkspace() {
 
   if (!canRead) return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account does not have permission to view care plans.</p>;
 
-  return <div className="space-y-5">
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Patient care</p>
-        <h1 className="mt-1 text-2xl font-semibold text-slate-950">Care Plans</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-600">All care plans across patients. Overdue reviews are listed first. Changes are versioned and audited.</p>
-      </div>
-      {canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>New care plan</button>}
-    </header>
+  return <DsPage area="clinical" className="space-y-5">
+    <DsPageHeader title="Care Plans" description="All care plans across patients. Overdue reviews are listed first. Changes are versioned and audited." icon="target" actions={<>{canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>New care plan</button>}</>} />
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
 
     <div className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Care plan filter">
@@ -165,7 +159,7 @@ export function CarePlansWorkspace() {
       </aside>
     </div>
     {createOpen && <CreatePlanDialog api={api} onClose={() => setCreateOpen(false)} onCreated={(plan) => { setCreateOpen(false); setTab(0); setSelectedId(plan.id); refresh('Care plan created.'); }} />}
-  </div>;
+  </DsPage>;
 }
 
 type Api = <T>(path: string, init?: RequestInit, fallback?: string) => Promise<Envelope<T>>;
