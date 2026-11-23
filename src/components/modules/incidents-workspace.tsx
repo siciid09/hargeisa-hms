@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateTimeField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -103,15 +104,8 @@ export function IncidentsWorkspace() {
   const selected = rows.find((row) => row.id === selectedId) ?? (opened?.id === selectedId ? opened : null);
   if (!canReport && !canReadAll) return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account cannot report or view incidents.</p>;
 
-  return <div className="space-y-5">
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Patient &amp; staff safety</p>
-        <h1 className="mt-1 text-2xl font-semibold text-slate-950">Incidents</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-600">Report anything that harmed or could have harmed a patient, visitor or colleague. Reports are reviewed by the department head and the quality officer before closing.</p>
-      </div>
-      {canReport && <button type="button" onClick={() => setReporting(true)} className={`${buttonClass} bg-rose-700 text-white hover:bg-rose-800 btn-tone btn-confirm`}>Report an incident</button>}
-    </header>
+  return <DsPage area="system" className="space-y-5">
+    <DsPageHeader title="Incidents" description="Report anything that harmed or could have harmed a patient, visitor or colleague. Reports are reviewed by the department head and the quality officer before closing." icon="alert" actions={<>{canReport && <button type="button" onClick={() => setReporting(true)} className={`${buttonClass} bg-rose-700 text-white hover:bg-rose-800 btn-tone btn-confirm`}>Report an incident</button>}</>} />
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
     {!canReadAll && <p className="text-sm text-slate-600">You can see the incidents you reported. Reviewers see all incidents.</p>}
     <div className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Incident filter">
@@ -142,7 +136,7 @@ export function IncidentsWorkspace() {
       </aside>
     </div>
     {reporting && <ReportDialog api={api} onClose={() => setReporting(false)} onReported={(incident) => { setReporting(false); setNotice(`Incident ${incident.incidentNumber} reported. Thank you — reporting keeps patients safe.`); setReload((value) => value + 1); }} />}
-  </div>;
+  </DsPage>;
 }
 
 type Api = <T>(path: string, init?: RequestInit, fallback?: string) => Promise<Envelope<T>>;
