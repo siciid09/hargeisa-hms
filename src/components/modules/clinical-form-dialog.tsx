@@ -47,6 +47,20 @@ function initialInputValue(value: unknown, fieldType: ClinicalField['type']): st
 export function ClinicalFormDialog({ title, description, alert, fields, initialValues = {}, submitLabel, busy = false, error = '', onClose, onSubmit }: ClinicalFormDialogProps) {
   const [values, setValues] = useState<Record<string, string | boolean>>(() => Object.fromEntries(fields.map((field) => [field.name, initialInputValue(initialValues[field.name], field.type)])));
   const [formError, setFormError] = useState('');
+  // Starting values can arrive after the dialog opened (e.g. the visit list was still loading):
+  // fill any field the person has not filled yet, so the form never shows one value and keeps another.
+  const initialKey = JSON.stringify(initialValues);
+  useEffect(() => {
+    setValues((current) => {
+      let changed = false; const next = { ...current };
+      for (const field of fields) {
+        const start = initialInputValue(initialValues[field.name], field.type);
+        if ((next[field.name] === undefined || next[field.name] === '') && start !== '' && start !== false) { next[field.name] = start; changed = true; }
+      }
+      return changed ? next : current;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialKey]);
 
   useEffect(() => {
     function close(event: KeyboardEvent) {
@@ -124,7 +138,7 @@ export function ClinicalFormDialog({ title, description, alert, fields, initialV
                     return next;
                   });
                 }} className={`${baseClass} ${field.name === 'appointmentId' ? 'clinical-appointment-field' : ''}`}>
-                  {!field.required && <option value="">— Select if applicable —</option>}{(options || []).map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
+                  {!field.required ? <option value="">— Select if applicable —</option> : !values[field.name] && <option value="" disabled>Choose…</option>}{(options || []).map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
                 </select>
                 : field.type === 'date' ? <DateField required={field.required} min={field.min} value={String(values[field.name] ?? '').slice(0, 10)} onChange={(iso) => setValues((current) => ({ ...current, [field.name]: iso }))} />
                 : field.type === 'datetime-local' ? <DateTimeField required={field.required} min={field.min} value={String(values[field.name] ?? '').slice(0, 16)} onChange={(next) => setValues((current) => ({ ...current, [field.name]: next }))} />

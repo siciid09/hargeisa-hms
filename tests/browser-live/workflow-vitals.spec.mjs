@@ -34,6 +34,7 @@ test('out-of-range vital is refused before saving', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Clinical record sections' }).getByRole('button', { name: /Clinical observations/ }).click();
   await page.getByRole('button', { name: 'Record vital signs' }).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Visit')).not.toHaveValue(''); // the visit list loads first
   await dialog.getByLabel('Systolic blood pressure (mmHg)').fill('80');
   await dialog.getByLabel('Diastolic blood pressure (mmHg)').fill('90');
   await dialog.getByRole('button', { name: 'Save vital signs' }).click();
