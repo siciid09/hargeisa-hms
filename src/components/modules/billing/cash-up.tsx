@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
 // Daily cash-up (owner decision 7): each cashier's takings for a day split by method, to match the
@@ -31,15 +32,11 @@ export function CashUp() {
   }, [date, token]);
   const used = report ? METHODS.filter(([m]) => report.totalsByMethod[m]) : [];
 
-  return <main className="bill-statement mx-auto w-full max-w-6xl space-y-5 p-4 pb-12 sm:p-6 lg:p-8">
-    <header className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-xs font-bold uppercase tracking-[.14em] text-blue-700">{shell?.context.organizationName}</p><h1 className="text-3xl font-bold text-slate-950">Daily cash-up</h1>
-        <p className="text-slate-600">{report?.scope === 'mine' ? 'Your takings' : 'All cashiers'} for {report?.date ?? date}. Match against the cash drawer and the Zaad / eDahab statements.</p></div>
-      <div className="flex flex-wrap items-end gap-2 print:hidden">
+  return <DsPage area="finance" className="bill-statement mx-auto w-full max-w-6xl space-y-5 p-4 pb-12 sm:p-6 lg:p-8">
+    <DsPageHeader title="Daily cash-up" description=<>{report?.scope === 'mine' ? 'Your takings' : 'All cashiers'} for {report?.date ?? date}. Match against the cash drawer and the Zaad / eDahab statements.</> icon="cash" actions={<><div className="flex flex-wrap items-end gap-2 print:hidden">
         <label className="text-sm font-semibold text-slate-700">Day<DateField value={date} onChange={(nextDate) => nextDate && setDate(nextDate)} /></label>
         <button type="button" onClick={() => window.print()} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-4 text-sm btn-tone btn-view"><Icon name="list" size={16} />Print</button>
-      </div>
-    </header>
+      </div></>} />
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-rose-800">{error}</p>}
     {report && <>
       <section aria-label="Totals" className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -59,5 +56,5 @@ export function CashUp() {
       {report.refunds.length > 0 && <section aria-label="Refunds" className="rounded-2xl border border-slate-200 bg-white p-4"><h2 className="font-bold">Refunds paid out</h2>
         <ul className="mt-2 text-sm">{report.refunds.map((r) => <li key={r.cashier}>{r.cashier}: {usd(r.usd)} ({r.count})</li>)}</ul></section>}
     </>}
-  </main>;
+  </DsPage>;
 }
