@@ -27,6 +27,7 @@
     "test:suppliers": "node --test tests/suppliers-rules.test.mjs tests/suppliers-database.integration.test.mjs",
     "test:insurance": "node --test tests/insurance-rules.test.mjs tests/insurance-database.integration.test.mjs",
     "test:procurement": "node --test tests/procurement-rules.test.mjs tests/procurement-database.integration.test.mjs",
+    "audit:pages": "playwright test -c playwright.roles.config.mjs tests/browser-live/audit-page-health.spec.mjs --workers=1",
     "test:expenses": "node --test tests/expenses-rules.test.mjs tests/expenses-database.integration.test.mjs",
     "test:billing": "node --test tests/billing-money.test.mjs tests/billing-database.integration.test.mjs",
     "test:reports": "node --test tests/reports-rules.test.mjs tests/reports-database.integration.test.mjs",

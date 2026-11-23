@@ -301,7 +301,7 @@
 .hms-page-container .ds .ds-band-actions :is(span, p, small, label):not(:is(button, a) *) { color: #fff; }
 .hms-page-container .ds .ds-band-actions :is(div, section) { background: transparent; border-color: rgb(255 255 255 / .35); color: #fff; }
 .hms-page-container .ds .ds-band-meta > :not(span) { color: #fff; }
-.hms-page-container .ds .ds-band-actions .bg-white, .hms-page-container .ds .ds-band-actions .bg-white * { color: #0f2a1f !important; }
+/* (.bg-white boxes in the band now become outlined white-text pills, see item 2 below) */
 .hms-page-container .ds .ds-band-actions label:has(select) { color: #fff; font-weight: 650; }
 
 /* ---- Rollout (4b): older blue accents follow the page's area colour ------------------------ */
@@ -320,3 +320,18 @@
 }
 .hms-page-container .ds .ds-band-actions :is(.date-pill, .heading-meta > span) * { color: #fff !important; }
 .hms-page-container .ds .ds-band-actions .heading-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* ---- 2026-11-23 item 2: every text on the coloured band is white --------------------------------
+   Info boxes, counts and labels placed in the band's actions/meta become see-through outlined pills
+   with white text. Buttons, form controls and popovers (menus, the date calendar) keep their own look. */
+.hms-page-container .ds .ds-band :is(.ds-band-actions, .ds-band-meta) :is(div, section, span, p, small, strong, b, dt, dd, label):not(:is(button, a, select, input, textarea, [role="menu"], [role="dialog"], [role="listbox"], .ds-date-pop, .ds-date) *):not(.ds-date) {
+  background-color: transparent !important; color: #fff !important; --tw-ring-color: rgb(255 255 255 / .4);
+}
+.hms-page-container .ds .ds-band :is(.ds-band-actions, .ds-band-meta) > :is(div, section, span, p):is([class*="border"], [class*="bg-"], [class*="ring"]) { border-color: rgb(255 255 255 / .55) !important; box-shadow: none; background: rgb(255 255 255 / .12) !important; }
+.hms-page-container .ds .ds-band :is(.ds-band-actions, .ds-band-meta) svg:not(:is(button, a) svg) { color: #fff; }
+/* Links written into the title or description. */
+.hms-page-container .ds .ds-band :is(h1, p) a { color: #fff !important; text-decoration: underline; text-underline-offset: 3px; }
+/* Tabs placed in the band: unselected = white text, selected = white pill with area-coloured text. */
+.hms-page-container .ds .ds-band [role="tab"] { color: #fff !important; background: transparent !important; border-color: rgb(255 255 255 / .55) !important; }
+.hms-page-container .ds .ds-band [role="tab"][aria-selected="true"] { color: var(--ds-area) !important; background: #fff !important; }
+.hms-page-container .ds .ds-band [role="tab"] * { color: inherit !important; }

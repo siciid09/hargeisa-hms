@@ -299,10 +299,7 @@ export function SettingsWorkspace({ token, initialSection = 'general' }: { token
 
   return (
     <DsPage area="system" className="mx-auto w-full max-w-[1440px] p-4 sm:p-6 lg:p-8" aria-labelledby="settings-title">
-      <DsPageHeader title="Settings" description="Manage your organization profile, account security, and access details." icon="settings" titleId="settings-title" actions={<><div className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700"><Icon name="building" size={18} /></span>
-          <span className="min-w-0"><span className="block text-xs font-semibold uppercase tracking-wider text-slate-400">Current workspace</span><span className="block truncate text-sm font-semibold text-slate-800">{context?.organizationName || 'Organization'}</span></span>
-        </div></>} />
+      <DsPageHeader title="Settings" description="Manage your organization profile, account security, and access details." icon="settings" titleId="settings-title" meta={<span><Icon name="building" size={15} />Current workspace · {context?.organizationName || 'Organization'}</span>} />
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
         <nav aria-label="Settings sections" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
