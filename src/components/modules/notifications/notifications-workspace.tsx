@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -121,18 +122,11 @@ export function NotificationsWorkspace() {
   if (!token) return null;
 
   return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <div className={styles.heading}>
-          <div className={styles.eyebrow}><Icon name="bell" size={14} /> HOSPITAL WORKSPACE</div>
-          <h1>Notifications</h1>
-          <p>Updates addressed to your account, within your authorized hospital scopes.</p>
-        </div>
-        <div className={styles.count} aria-live="polite">
+    <DsPage area="system" className={styles.page}>
+      <DsPageHeader title="Notifications" description="Updates addressed to your account, within your authorized hospital scopes." icon="bell" actions={<><div className={styles.count} aria-live="polite">
           <span className={styles.countNumber}>{unreadCount}</span>
           <span>unread</span>
-        </div>
-      </header>
+        </div></>} />
 
       <section className={styles.panel} aria-label="Notification history">
         <div className={styles.toolbar}>
@@ -191,6 +185,6 @@ export function NotificationsWorkspace() {
         </div>}
       </section>
       <p className={styles.retentionNote}>Read updates remain in your notification history.</p>
-    </main>
+    </DsPage>
   );
 }
