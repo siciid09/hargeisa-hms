@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
@@ -281,11 +282,8 @@ export function UsersAccessManagement({ token }: { token: string }) {
   if (contextError) return <section className="mx-auto max-w-7xl p-6"><div className="rounded-2xl border border-rose-200 bg-white p-6" role="alert"><strong className="text-slate-900">Your access context could not be loaded</strong><p className="mt-2 text-sm text-slate-600">{contextError}</p><button onClick={() => window.location.reload()} className="mt-4 text-sm font-semibold text-blue-700">Try again</button></div></section>;
 
   return (
-    <section className="mx-auto max-w-7xl space-y-6 p-4 sm:p-7" aria-labelledby="users-access-title">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div><div className="mb-2 flex items-center gap-2 text-xs font-bold tracking-[.16em] text-blue-700"><span className="h-2 w-2 rounded-full bg-emerald-500 ring-4 ring-emerald-100"/> ADMINISTRATION · {context?.organizationName.toUpperCase()}</div><h1 id="users-access-title" className="text-3xl font-bold tracking-tight text-slate-900">Users &amp; Access</h1><p className="mt-2 text-sm text-slate-500">Manage users, roles, and access for your organization.</p></div>
-        {canRead && <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-700"><Icon name="users" size={20}/></span><div><p className="text-2xl font-bold leading-none text-slate-900 tabular-nums">{loading ? '…' : total}</p><p className="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{search || status || roleId ? 'Matching users' : 'Users'}</p></div></div>}
-      </header>
+    <DsPage area="people" className="mx-auto max-w-7xl space-y-6 p-4 sm:p-7" aria-labelledby="users-access-title">
+      <DsPageHeader title="Users & Access" description="Manage users, roles, and access for your organization." icon="key" titleId="users-access-title" actions={<>{canRead && <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-700"><Icon name="users" size={20}/></span><div><p className="text-2xl font-bold leading-none text-slate-900 tabular-nums">{loading ? '…' : total}</p><p className="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{search || status || roleId ? 'Matching users' : 'Users'}</p></div></div>}</>} />
 
       {!canRead ? <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900" role="status"><strong>User access is restricted</strong><p className="mt-1">Your account needs users.read to view this organization’s users.</p></div> : <>
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -325,7 +323,7 @@ export function UsersAccessManagement({ token }: { token: string }) {
       </aside></div>}
 
       {confirmRemoval && detail && <div className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/40 p-4" role="presentation"><section className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl sm:p-6" role="alertdialog" aria-modal="true" aria-labelledby="remove-role-title" aria-describedby="remove-role-description"><div className="grid h-11 w-11 place-items-center rounded-xl bg-amber-50 text-amber-700"><Icon name="shield" size={19}/></div><h2 id="remove-role-title" className="mt-4 text-lg font-bold text-slate-900">Remove {confirmRemoval.name} role?</h2><p id="remove-role-description" className="mt-2 text-sm leading-6 text-slate-600">{detail.displayName} may lose access to administrative functions granted by this role. The change will be recorded in the audit log.</p>{roleError && <p className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-800" role="alert">{roleError}</p>}<div className="mt-6 flex justify-end gap-2"><button onClick={() => setConfirmRemoval(null)} disabled={roleBusy} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 btn-tone btn-secondary">Cancel</button><button onClick={() => void removeRole()} disabled={roleBusy} className="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50 btn-tone btn-danger">{roleBusy ? 'Removing…' : 'Remove role'}</button></div></section></div>}
-    </section>
+    </DsPage>
   );
 }
 
