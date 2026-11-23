@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
 // Medical Gas (backlog 2026-11-21 item 10): redesigned after a professional review.
@@ -175,15 +176,8 @@ export function MedicalGasWorkspace() {
     { tab: 'cylinders', label: 'Cylinders' }, { tab: 'maintenance', label: 'Maintenance' },
   ];
 
-  return <main className="mx-auto max-w-[1400px] space-y-5 p-4 text-slate-800 sm:p-7">
-    <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p className="text-sm font-bold uppercase tracking-wider text-sky-800">Facilities · Medical gases</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950">Medical Gas</h1>
-        <p className="mt-2 max-w-3xl text-base text-slate-600">Record this site&rsquo;s piped gases, check them regularly, and report faults. This page keeps the records only: it does not read alarm panels or control any equipment, so always follow the alarms on the wall and your local procedures.</p>
-      </div>
-      <label className="grid min-w-64 gap-1 text-sm font-semibold text-slate-700">Facility<select value={facilityId} onChange={(event) => { setFacilityId(event.target.value); setSnapshot(null); }} className={input}><option value="">Choose a facility</option>{facilities.map((facility) => <option key={facility.id} value={facility.id}>{facility.name}{facility.code ? ` · ${facility.code}` : ''}</option>)}</select></label>
-    </header>
+  return <DsPage area="clinical" className="mx-auto max-w-[1400px] space-y-5 p-4 text-slate-800 sm:p-7">
+    <DsPageHeader title="Medical Gas" description="Record this site&rsquo;s piped gases, check them regularly, and report faults. This page keeps the records only: it does not read alarm panels or control any equipment, so always follow the alarms on the wall and your local procedures." icon="cylinder" actions={<><label className="grid min-w-64 gap-1 text-sm font-semibold text-slate-700">Facility<select value={facilityId} onChange={(event) => { setFacilityId(event.target.value); setSnapshot(null); }} className={input}><option value="">Choose a facility</option>{facilities.map((facility) => <option key={facility.id} value={facility.id}>{facility.name}{facility.code ? ` · ${facility.code}` : ''}</option>)}</select></label></>} />
 
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-base font-medium text-emerald-900">{notice}</p>}
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-base text-red-800">{error}</p>}
@@ -213,7 +207,7 @@ export function MedicalGasWorkspace() {
       {tab === 'cylinders' && <CylindersTab s={s} gasTypes={gasTypes} locations={locations} can={can} busy={busy} mutate={mutate} />}
       {tab === 'maintenance' && <MaintenanceTab s={s} token={token} can={can} busy={busy} mutate={mutate} />}
     </>}
-  </main>;
+  </DsPage>;
 }
 
 type Mutate = (path: string, payload: Row, method?: 'POST' | 'PATCH', success?: string) => Promise<Row | undefined>;
