@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
@@ -251,8 +252,8 @@ export function ProcurementWorkspace() {
   const canEditSelected = selected?.kind === 'order' ? can('purchase_orders.update') && selected.data.status === 'draft' : selected?.kind === 'receipt' ? can('goods_receipts.update') && selected.data.status === 'draft' : false;
   if (!canReadPO && !canReadGR) return <main className="mx-auto max-w-4xl p-6"><div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your role does not have permission to read Procurement records.</div></main>;
 
-  return <main className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
-    <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">Operations / Supply chain</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">Procurement</h1><p className="mt-1 max-w-2xl text-sm text-slate-600">Purchase Orders, approval history, and controlled goods receiving into Inventory.</p></div><div className="flex gap-2">{tab === 'orders' && canCreatePO && <Button onClick={startCreateOrder}>New Purchase Order</Button>}{tab === 'receipts' && canCreateGR && <Button onClick={startCreateReceipt}>New Goods Receipt</Button>}</div></header>
+  return <DsPage area="operations" className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
+    <DsPageHeader title="Procurement" description="Purchase Orders, approval history, and controlled goods receiving into Inventory." icon="cart" actions={<><div className="flex gap-2">{tab === 'orders' && canCreatePO && <Button onClick={startCreateOrder}>New Purchase Order</Button>}{tab === 'receipts' && canCreateGR && <Button onClick={startCreateReceipt}>New Goods Receipt</Button>}</div></>} />
 
     {summary && <section aria-label="Procurement summary" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[
       ['Purchase Orders', text(summary.purchaseOrders as Row, 'total', '0')], ['Awaiting approval', text(summary.purchaseOrders as Row, 'submitted', '0')],
@@ -306,5 +307,5 @@ export function ProcurementWorkspace() {
       {actionError&&<div role="alert" className="rounded-md bg-rose-50 p-3 text-sm text-rose-800">{actionError}</div>}<div className="flex justify-end gap-2"><Button tone="quiet" onClick={()=>setDialog(null)}>Close</Button><Button type="submit" disabled={busy||!receiptPo}>{busy?'Saving…':editId?'Save draft':'Create draft'}</Button></div></form></section></div>}
 
     {reasonAction && <div role="presentation" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-3"><section role="dialog" aria-modal="true" aria-labelledby="reason-dialog-title" className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl"><h2 id="reason-dialog-title" className="text-lg font-semibold">{reasonAction.action==='reject'?'Reject Purchase Order':'Cancel record'}</h2><p className="mt-1 text-sm text-slate-600">Enter a reason. It will be retained in the workflow audit history.</p><form className="mt-4 space-y-3" onSubmit={(event)=>void reasonSubmit(event)}><Field label="Reason" required><textarea required minLength={2} maxLength={1000} className={`${control} min-h-24 py-2`} value={reason} onChange={(event)=>setReason(event.target.value)}/></Field>{actionError&&<p role="alert" className="text-sm text-rose-700">{actionError}</p>}<div className="flex justify-end gap-2"><Button tone="quiet" onClick={()=>setReasonAction(null)}>Close</Button><Button type="submit" tone="danger" disabled={busy||!reason.trim()}>{busy?'Saving…':'Confirm'}</Button></div></form></section></div>}
-  </main>;
+  </DsPage>;
 }
