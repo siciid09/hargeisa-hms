@@ -339,3 +339,5 @@
 /* Meta pills under the title: white text on a light pill whose left edge lines up with the title. */
 .hms-page-container .ds .ds-band .ds-band-meta > span { background: rgb(255 255 255 / .16) !important; color: #fff !important; }
 .hms-page-container .ds .ds-band-mark { font-size: 20px; font-weight: 750; letter-spacing: .02em; color: #fff; }
+/* Page sections never grow wider than the page (a wide table inside scrolls in its own box instead). */
+.hms-page-container .ds > * { min-width: 0; max-width: 100%; }

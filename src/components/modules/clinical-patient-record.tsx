@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { Icon } from '@/components/ui/icon';
+import { DsPage, DsPageHeader, DsSubHeader } from '@/components/ui/ds';
 import { normalizeEncounterCreatePayload } from '@/modules/encounters/encounter-form-payload';
 import { ClinicalFormDialog, type ClinicalField, type ClinicalOption } from './clinical-form-dialog';
 import { VITALS, vitalFieldName, vitalLabel, vitalsToObservations } from '@/lib/vitals';
@@ -563,8 +564,8 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
       .slice(0, 20);
   }, [data]);
 
-  if (!token || patientState === 'loading') return <main className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6 lg:p-8"><div className="h-7 w-40 animate-pulse rounded bg-slate-100"/><div className="h-32 animate-pulse rounded-xl bg-slate-100"/><div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]"><div className="h-96 animate-pulse rounded-xl bg-slate-100"/><div className="h-96 animate-pulse rounded-xl bg-slate-100"/></div></main>;
-  if (patientState !== 'ready' || !patient) return <main className="mx-auto max-w-4xl p-4 sm:p-8"><Link href="/clinical" className="text-sm font-semibold text-blue-700 hover:underline">← Back to medical records</Link><section className="mt-5 rounded-xl border border-amber-200 bg-white p-6" role="alert"><h1 className="text-lg font-semibold text-slate-950">{patientState === 'denied' ? 'Patient access required' : 'Clinical record unavailable'}</h1><p className="mt-2 text-sm text-slate-600">{patientMessage || 'The patient record could not be loaded.'}</p></section></main>;
+  if (!token || patientState === 'loading') return <DsPage area="clinical" aria-busy="true" label="Loading clinical record"><div className="h-7 w-40 animate-pulse rounded bg-slate-100"/><div className="h-32 animate-pulse rounded-xl bg-slate-100"/><div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]"><div className="h-96 animate-pulse rounded-xl bg-slate-100"/><div className="h-96 animate-pulse rounded-xl bg-slate-100"/></div></DsPage>;
+  if (patientState !== 'ready' || !patient) return <DsPage area="clinical"><DsSubHeader crumbs={[{ label: 'Medical Records', href: '/clinical' }, { label: 'Clinical record' }]} /><section className="rounded-xl border border-amber-200 bg-white p-6" role="alert"><h1 className="text-lg font-semibold text-slate-950">{patientState === 'denied' ? 'Patient access required' : 'Clinical record unavailable'}</h1><p className="mt-2 text-sm text-slate-600">{patientMessage || 'The patient record could not be loaded.'}</p></section></DsPage>;
 
   const birthDate = text(patient, 'date_of_birth', 'dateOfBirth');
   const patientStatus = text(patient, 'status');
@@ -604,22 +605,15 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
     return null;
   }
 
-  return <main className="mx-auto max-w-[1500px] space-y-4 p-3 pb-10 sm:p-5 lg:p-7">
-    <div className="flex flex-wrap items-center justify-between gap-3"><Link href="/clinical" className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-blue-700 hover:underline"><span aria-hidden="true">←</span> Medical Records</Link><span className="text-xs text-slate-500">{shell?.context.organizationName}</span></div>
-    <header className="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-6 sm:py-5">
-      {permissionSet.has('nursing_workspace.read') && <div className="mb-3 flex justify-end"><Link href={`/nursing?patientId=${encodeURIComponent(patientId)}`} className="inline-flex min-h-9 items-center rounded-md border border-blue-200 bg-white px-3 text-xs font-semibold text-blue-800 hover:bg-blue-50">Open Nursing history</Link></div>}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-slate-100 text-sm font-semibold text-slate-700" aria-hidden="true">{currentName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</div>
-        <div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-[.12em] text-slate-500">Clinical record</p><h1 className="mt-1 break-words text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">{currentName}</h1><div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600"><span>MRN <strong className="text-slate-800">{text(patient, 'medical_record_number', 'medicalRecordNumber') || 'Not recorded'}</strong></span><span>{birthDate ? `${dateOnly(birthDate)}${patient.date_of_birth_estimated || patient.dateOfBirthEstimated ? ' (estimated)' : ''}${age(birthDate) !== null ? ` · ${age(birthDate)} years` : ''}` : 'Date of birth not recorded'}</span><span>{text(patient, 'gender_identity', 'genderIdentity', 'sex_at_birth', 'sexAtBirth') ? human(text(patient, 'gender_identity', 'genderIdentity', 'sex_at_birth', 'sexAtBirth')) : 'Sex not recorded'}</span>{patientStatus && <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700">{human(patientStatus)}</span>}</div></div>
-        {allergyRows.length > 0 && <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"><span className="font-semibold">Allergy information</span><span className="ml-2">{allergyRows.length} recorded</span></div>}
-        <Link href={`/patients/${encodeURIComponent(patientId)}`} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Patient profile</Link>
-      </div>
-    </header>
+  return <DsPage area="clinical">
+    <DsSubHeader crumbs={[{ label: 'Medical Records', href: '/clinical' }, { label: currentName }]} />
+    <DsPageHeader title={currentName} description="Clinical record" mark={currentName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}
+      meta={<><span className="font-mono">{text(patient, 'medical_record_number', 'medicalRecordNumber') || 'MRN not recorded'}</span><span>{birthDate ? `${dateOnly(birthDate)}${patient.date_of_birth_estimated || patient.dateOfBirthEstimated ? ' (estimated)' : ''}${age(birthDate) !== null ? ` · ${age(birthDate)} years` : ''}` : 'Date of birth not recorded'}</span><span>{text(patient, 'gender_identity', 'genderIdentity', 'sex_at_birth', 'sexAtBirth') ? human(text(patient, 'gender_identity', 'genderIdentity', 'sex_at_birth', 'sexAtBirth')) : 'Sex not recorded'}</span>{patientStatus && <span>{human(patientStatus)}</span>}{allergyRows.length > 0 && <span>{allergyRows.length} {allergyRows.length === 1 ? 'allergy' : 'allergies'} recorded</span>}</>} actions={<>{permissionSet.has('nursing_workspace.read') && <Link href={`/nursing?patientId=${encodeURIComponent(patientId)}`}>Open Nursing history</Link>}<Link href={`/patients/${encodeURIComponent(patientId)}`}>Patient profile</Link></>} />
 
     {anyLoadError && <LoadError retry={refresh} />}
 
-    <div className="grid gap-4 lg:grid-cols-[245px_minmax(0,1fr)] xl:grid-cols-[270px_minmax(0,1fr)]">
-      <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[245px_minmax(0,1fr)] xl:grid-cols-[270px_minmax(0,1fr)]">
+      <aside className="min-w-0 space-y-3 lg:sticky lg:top-4 lg:self-start">
         <section className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Patient context</p><dl className="mt-3 space-y-3 text-sm"><div><dt className="text-xs text-slate-500">Medical record number</dt><dd className="mt-0.5 font-semibold text-slate-900">{text(patient, 'medical_record_number', 'medicalRecordNumber') || 'Not recorded'}</dd></div><div><dt className="text-xs text-slate-500">Allergies</dt><dd className="mt-0.5 font-medium text-slate-800">{allergyHeading}</dd></div><div><dt className="text-xs text-slate-500">Most recent encounter</dt><dd className="mt-0.5 font-medium text-slate-800">{encounters.length ? `${text(encounters[0], 'encounterNumber', 'encounter_number') || human(text(encounters[0], 'encounterType', 'encounter_type'))} · ${dateTime(get(encounters[0], 'startedAt', 'started_at', 'createdAt', 'created_at'))}` : data.encounters.state === 'ready' ? 'No encounters recorded' : 'Unavailable'}</dd></div></dl></section>
         <nav aria-label="Clinical record sections" className="rounded-xl border border-slate-200 bg-white p-2">{visibleSections.map((section) => <button type="button" key={section.key} onClick={() => { if (section.key === 'audit') setAuditRows({ state: 'loading', rows: [], patientId }); setActiveSection(section.key); }} aria-current={activeSection === section.key ? 'page' : undefined} className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium transition-colors ${activeSection === section.key ? 'bg-blue-50 text-blue-800' : 'text-slate-700 hover:bg-slate-50'}`}><Icon name={section.icon} size={16}/><span>{section.label}</span></button>)}</nav>
         <Link href="/appointments" className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"><Icon name="calendar" size={16}/>Appointments workspace</Link>
@@ -718,7 +712,7 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
       </section>
     </div>
     {actionForm()}
-  </main>;
+  </DsPage>;
 }
 
 function EncounterDetail({ encounter, patientId, appointments, participants, locations, related, permissions: permissionSet, onRefresh, onEditReason, onStart, onComplete, onAddParticipant, onEditParticipant, onDeleteParticipant, onAddLocation, onEditLocation, onDeleteLocation }: {
