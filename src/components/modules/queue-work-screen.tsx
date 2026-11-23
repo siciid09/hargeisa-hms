@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 // "My queue" work screen (backlog 2026-11-21 item 1): one screen for every station.
 // Reception checks patients in; a doctor works their own line (Call next, finish the consult
@@ -181,14 +182,8 @@ export function QueueWorkScreen() {
   const done = board?.entries.filter((e) => !['waiting', 'called', 'in_service'].includes(e.status)) ?? [];
   const moduleLink = queue?.servicePoint ? MODULE_LINKS[queue.servicePoint as QueueServicePoint] : undefined;
 
-  return <main className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
-    <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[.13em] text-blue-700">{shell.context.organizationName}</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">My Queue</h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-600">Pick your station, call the next patient, and finish each visit. Patients you send to pharmacy, laboratory, radiology or a ward appear in that queue straight away.</p>
-        </div>
+  return <DsPage area="clinical" className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
+    <DsPageHeader title="My Queue" icon="queue" description="Pick your station, call the next patient, and finish each visit. Patients you send to pharmacy, laboratory, radiology or a ward appear in that queue straight away." meta={<span>{shell.context.organizationName}</span>} actions={<>
         <div className="flex flex-wrap items-end gap-3">
           <label className="block text-sm font-semibold text-slate-700">Station / queue
             <select className={`${input} mt-1 min-w-64`} value={queueId} onChange={(event) => chooseQueue(event.target.value)} disabled={!queues?.length} aria-label="Queue">
@@ -200,10 +195,9 @@ export function QueueWorkScreen() {
             <input type="checkbox" className="h-5 w-5" checked={onlyMine} onChange={(event) => setOnlyMine(event.target.checked)} /> Only my patients
           </label>}
         </div>
-      </div>
-      {queues && queues.length === 0 && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">There are no active queues yet. An administrator can create them on <Link href="/queues" className="font-semibold underline">Queue Management</Link>.</p>}
-      {queue && !queue.servicePoint && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This queue has no type yet, so it cannot receive patients from a consultation. Set &ldquo;What this queue is for&rdquo; on <Link href="/queues" className="font-semibold underline">Queue Management</Link>.</p>}
-    </header>
+      </>} />
+      {queues && queues.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">There are no active queues yet. An administrator can create them on <Link href="/queues" className="font-semibold underline">Queue Management</Link>.</p>}
+      {queue && !queue.servicePoint && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This queue has no type yet, so it cannot receive patients from a consultation. Set &ldquo;What this queue is for&rdquo; on <Link href="/queues" className="font-semibold underline">Queue Management</Link>.</p>}
 
     {notice && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-base font-semibold text-emerald-900">{notice}</p>}
     {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-base text-rose-800">{error}</p>}
@@ -275,7 +269,7 @@ export function QueueWorkScreen() {
     </div>}
 
     {queue && <History api={api} queueId={queue.id} />}
-  </main>;
+  </DsPage>;
 }
 
 function Column({ title, subtitle, count, tone, children }: { title: string; subtitle: string; count: number; tone: string; children: React.ReactNode }) {
