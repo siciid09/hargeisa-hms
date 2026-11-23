@@ -1,3 +1,4 @@
+import { markBedsForCleaning } from '@/modules/beds/bed-cleaning';
 import {
   query,
   transaction,
@@ -296,6 +297,7 @@ export async function updateBedAssignment(
         starts_at, ends_at, status, reason_for_change, metadata;
     `, [bedAssignmentId, reasonForChange ?? null]);
     const row = updated.rows[0];
+    await markBedsForCleaning(client, [row?.bed_id]); // M6
     await writeAuditEvent(client, {
       organizationId, authUserId, action: 'bed_assignment.completed', entityType: 'bed_assignment',
       entityId: row.id, patientId: current.patient_id, encounterId: current.encounter_id,
@@ -351,6 +353,7 @@ export async function createBedAssignment(
     `, [data.bedId, organizationId]);
     const bed = bedResult.rows[0];
     if (!bed) throw new NotFoundError('The selected bed was not found in this organization.');
+    if (bed.active && bed.operational_status === 'cleaning') throw new ConflictError('This bed needs cleaning first. Housekeeping marks it clean, then it can be assigned.');
     if (!bed.active || bed.operational_status !== 'available') throw new ConflictError('The selected bed is not active and operationally available.');
 
     const occupied = await client.query<{ id: string; admission_id: string }>(`
@@ -366,10 +369,12 @@ export async function createBedAssignment(
     }
     if (occupied.rows.some((row) => row.admission_id === admissionId)) throw new ConflictError('This admission already has the selected bed assigned.');
 
-    await client.query(`
+    const movedFrom = await client.query<{ bed_id: string }>(`
       UPDATE hms.bed_assignments SET status = 'completed', ends_at = now()
-      WHERE admission_id = $1 AND status = 'active' AND ends_at IS NULL;
+      WHERE admission_id = $1 AND status = 'active' AND ends_at IS NULL
+      RETURNING bed_id;
     `, [admissionId]);
+    await markBedsForCleaning(client, movedFrom.rows.map((r) => r.bed_id)); // M6: the old bed needs cleaning
 
     const actor = await client.query<{ id: string }>(`
       SELECT s.id FROM hms.app_users u

@@ -1,3 +1,4 @@
+import { markBedsForCleaning } from '@/modules/beds/bed-cleaning';
 import {
   query,
   transaction,
@@ -429,7 +430,7 @@ export async function createDischarge(
      * Bed operational_status describes whether the bed is
      * operational/usable; bed_assignments describe occupancy.
      */
-    await client.query(
+    const freedBeds = await client.query<{ bed_id: string }>(
       `
         UPDATE hms.bed_assignments
         SET
@@ -438,13 +439,16 @@ export async function createDischarge(
         WHERE
           admission_id = $2
           AND status = 'active'
-          AND ends_at IS NULL;
+          AND ends_at IS NULL
+        RETURNING bed_id;
       `,
       [
         data.dischargedAt,
         data.admissionId,
       ]
     );
+    // M6: the freed bed needs cleaning before the next patient.
+    await markBedsForCleaning(client, freedBeds.rows.map((r) => r.bed_id));
 
     await writeAuditEvent(client, {
       organizationId,

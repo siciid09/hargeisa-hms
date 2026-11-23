@@ -1,5 +1,6 @@
 'use client';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { BedsToClean } from './beds-to-clean';
 import { DateTimeField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -136,6 +137,7 @@ export function HousekeepingWorkspace() {
 
   return <DsPage area="operations" className={styles.page}>
     <DsPageHeader title="Housekeeping operations" description="Manage room and area cleaning requests, assignments, completion, and optional operational verification." icon="broom" actions={<><label className={styles.scopeLabel}>Facility<select value={facilityId} onChange={(event) => { setFacilityId(event.target.value); setDepartmentId(''); }} disabled={loadingOptions}><option value="">All authorized facilities</option>{facilities.map((item) => <option key={value(item, 'id')} value={value(item, 'id')}>{value(item, 'name')}</option>)}</select></label></>} />
+    {token && <BedsToClean token={token} />}
     {(error || notice) && <div className={error ? styles.errorNotice : styles.successNotice} role={error ? 'alert' : 'status'}>{error || notice}</div>}
 
     <section className={styles.metricGrid} aria-label="Operational Housekeeping summary">

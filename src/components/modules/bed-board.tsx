@@ -11,15 +11,18 @@ type Bed = {
 };
 type Ward = { id: string; name: string; code: string | null; wardType: string | null; facilityName: string; totals: { beds: number; occupied: number; free: number; unavailable: number }; beds: Bed[] };
 
-const stateOf = (bed: Bed) => bed.occupied ? 'occupied' : bed.active && bed.operationalStatus === 'available' ? 'free' : 'unavailable';
+// M6: a bed freed by a discharge or move needs cleaning before the next patient.
+const stateOf = (bed: Bed) => bed.occupied ? 'occupied' : bed.active && bed.operationalStatus === 'available' ? 'free' : bed.active && bed.operationalStatus === 'cleaning' ? 'cleaning' : 'unavailable';
 const STYLE = {
   occupied: 'border-rose-200 bg-rose-50',
   free: 'border-emerald-200 bg-emerald-50',
+  cleaning: 'border-amber-300 bg-amber-50',
   unavailable: 'border-slate-200 bg-slate-100',
 } as const;
 const BADGE = {
   occupied: 'bg-rose-600 text-white',
   free: 'bg-emerald-600 text-white',
+  cleaning: 'bg-amber-600 text-white',
   unavailable: 'bg-slate-500 text-white',
 } as const;
 const since = (iso: string | null) => iso ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(iso)) : '';
@@ -76,14 +79,14 @@ export function BedBoard({ token, facilityId }: { token: string; facilityId?: st
                       {bed.occupied && bed.admissionId ? <RecordLink kind="admission" id={bed.admissionId}>Bed {bed.bedNumber}</RecordLink> : <>Bed {bed.bedNumber}</>}
                       {bed.roomNumber ? <span className="ml-1 text-xs font-medium text-slate-500">· Room {bed.roomNumber}</span> : null}
                     </p>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${BADGE[state]}`}>{state === 'unavailable' ? (bed.operationalStatus || 'Out of use').replaceAll('_', ' ') : state}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${BADGE[state]}`}>{state === 'unavailable' ? (bed.operationalStatus || 'Out of use').replaceAll('_', ' ') : state === 'cleaning' ? 'Needs cleaning' : state}</span>
                   </div>
                   {bed.occupied
                     ? <div className="mt-2 text-sm">
                       <p className="font-semibold text-slate-900">{bed.patientId ? <RecordLink kind="patient" id={bed.patientId}>{bed.patientName}</RecordLink> : bed.patientName}</p>
                       <p className="text-xs text-slate-600">{[bed.patientMrn, bed.admissionNumber, bed.assignedAt ? `since ${since(bed.assignedAt)}` : ''].filter(Boolean).join(' · ')}</p>
                     </div>
-                    : <p className="mt-2 text-xs text-slate-600">{state === 'free' ? 'Ready for a patient' : 'Not available'}{bed.bedType ? ` · ${bed.bedType}` : ''}</p>}
+                    : <p className="mt-2 text-xs text-slate-600">{state === 'free' ? 'Ready for a patient' : state === 'cleaning' ? 'Waiting for housekeeping' : 'Not available'}{bed.bedType ? ` · ${bed.bedType}` : ''}</p>}
                 </li>;
               })}</ul>}
         </div>;

@@ -1,3 +1,4 @@
+import { markBedsForCleaning } from '@/modules/beds/bed-cleaning';
 import {
   query,
   transaction,
@@ -1004,10 +1005,12 @@ export async function transitionPatientTransfer(
         const alreadyAssigned = occupancy.rows.some((item) => item.admission_id === updated.admission_id);
         if (occupancy.rows.some((item) => item.admission_id !== updated.admission_id)) throw new ConflictError('The destination bed is already assigned to another active admission.');
         if (!alreadyAssigned) {
-          await client.query(`
+          const transferredFrom = await client.query<{ bed_id: string }>(`
             UPDATE hms.bed_assignments SET status = 'completed', ends_at = now()
-            WHERE admission_id = $1 AND status = 'active' AND ends_at IS NULL;
+            WHERE admission_id = $1 AND status = 'active' AND ends_at IS NULL
+            RETURNING bed_id;
           `, [updated.admission_id]);
+          await markBedsForCleaning(client, transferredFrom.rows.map((r) => r.bed_id)); // M6
           await client.query(`
             INSERT INTO hms.bed_assignments (
               admission_id, patient_id, bed_id, assigned_by_staff_id, starts_at, ends_at, status, metadata
