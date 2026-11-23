@@ -25,7 +25,12 @@ export async function login(page, role) {
   await page.locator('#identifier').fill(identifier);
   await page.locator('#password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL(/\/(dashboard|change-password)/, { timeout: 60_000 });
+  // Sign-in calls Supabase Auth over the internet; after a dropped call ("Unable to sign in") try once more.
+  const signedIn = await page.waitForURL(/\/(dashboard|change-password)/, { timeout: 45_000 }).then(() => true, () => false);
+  if (!signedIn) {
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.waitForURL(/\/(dashboard|change-password)/, { timeout: 60_000 });
+  }
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible({ timeout: 60_000 });
 }
 
@@ -71,7 +76,12 @@ const tokenCache = {};
 export async function apiAs(role) {
   if (!tokenCache[role]) {
     const [identifier, password] = creds(role);
-    const r = await fetch(`${BASE_API}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier, password }) }).then((x) => x.json());
+    // Sign-in calls Supabase Auth over the internet; a dropped call ("fetch failed") is retried.
+    let r = {};
+    for (let attempt = 0; attempt < 3 && !r.success; attempt++) {
+      if (attempt) await new Promise((done) => setTimeout(done, 3000));
+      r = await fetch(`${BASE_API}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier, password }) }).then((x) => x.json()).catch(() => ({}));
+    }
     if (!r.success) throw new Error(`${role} API login failed`);
     tokenCache[role] = r.data.accessToken;
   }

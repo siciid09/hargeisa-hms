@@ -215,19 +215,31 @@ async function supabaseRequest<T>({
       `Bearer ${supabaseServiceRoleKey()}`;
   }
 
-  const response =
-    await fetch(
-      `${supabaseUrl()}${path}`,
-      {
-        method,
-        headers,
-        body:
-          body === undefined
-            ? undefined
-            : JSON.stringify(body),
-        cache: 'no-store',
+  // Supabase Auth is reached over the internet; a dropped connection ("fetch failed") is retried
+  // twice before the user is told the sign-in service could not be reached (503, not a 500).
+  let response: Response | null = null;
+  for (let attempt = 0; attempt < 3 && !response; attempt++) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, attempt * 700));
+    try {
+      response = await fetch(
+        `${supabaseUrl()}${path}`,
+        {
+          method,
+          headers,
+          body:
+            body === undefined
+              ? undefined
+              : JSON.stringify(body),
+          cache: 'no-store',
+        }
+      );
+    } catch (networkError) {
+      if (attempt === 2) {
+        throw new AuthServiceError({ message: 'The sign-in service could not be reached. Check the internet connection and try again.', statusCode: 503, code: 'AUTH_SERVICE_UNREACHABLE' });
       }
-    );
+    }
+  }
+  if (!response) throw new AuthServiceError({ message: 'The sign-in service could not be reached. Check the internet connection and try again.', statusCode: 503, code: 'AUTH_SERVICE_UNREACHABLE' });
 
   if (!response.ok) {
     const error =
