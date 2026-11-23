@@ -45,3 +45,21 @@ export async function connectWithRetry<T>(connect: () => Promise<T>, delays: rea
     }
   }
 }
+
+/**
+ * Connection string for the running app. DATABASE_APP_URL (optional) lets the app use the Supabase
+ * transaction pooler (port 6543), which shares a few database connections between many requests,
+ * while DATABASE_URL stays on the session pooler for migrations and pg_dump backups, which need a
+ * whole session. Without DATABASE_APP_URL nothing changes.
+ */
+export function resolveAppDatabaseUrl(env: Record<string, string | undefined>): string | undefined {
+  const app = env.DATABASE_APP_URL?.trim();
+  return app ? app : env.DATABASE_URL;
+}
+
+export const DEFAULT_POOL_MAX = 10;
+/** DATABASE_POOL_MAX: most connections the app opens at once (default 10, clamped 1-50). */
+export function resolvePoolMax(raw: string | undefined): number {
+  if (raw === undefined || !/^\d+$/.test(raw.trim())) return DEFAULT_POOL_MAX;
+  return Math.min(50, Math.max(1, Number(raw.trim())));
+}

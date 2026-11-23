@@ -68,3 +68,22 @@ test('every connection the app opens goes through the retry', async () => {
   assert.doesNotMatch(source, /=\s*await pool\.connect\(\)/);
   assert.equal(source.match(/connectWithRetry\(\(\) => pool\.connect\(\)\)/g)?.length, 2);
 });
+
+const { resolveAppDatabaseUrl, resolvePoolMax } = await import('../src/lib/database-config.ts');
+
+test('the app may use its own connection string; migrations and backups keep DATABASE_URL', async () => {
+  assert.equal(resolveAppDatabaseUrl({ DATABASE_URL: 'session' }), 'session');
+  assert.equal(resolveAppDatabaseUrl({ DATABASE_URL: 'session', DATABASE_APP_URL: '  ' }), 'session');
+  assert.equal(resolveAppDatabaseUrl({ DATABASE_URL: 'session', DATABASE_APP_URL: 'transaction' }), 'transaction');
+  const source = await readFile('src/lib/database.ts', 'utf8');
+  assert.match(source, /connectionString: appDatabaseUrl/);
+  assert.match(await readFile('scripts/backup-db.ps1', 'utf8'), /\^DATABASE_URL=/);
+});
+
+test('pool size is configurable, default 10, clamped 1-50', () => {
+  assert.equal(resolvePoolMax(undefined), 10);
+  assert.equal(resolvePoolMax('abc'), 10);
+  assert.equal(resolvePoolMax('25'), 25);
+  assert.equal(resolvePoolMax('0'), 1);
+  assert.equal(resolvePoolMax('500'), 50);
+});

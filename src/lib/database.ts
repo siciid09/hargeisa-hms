@@ -10,7 +10,9 @@ types.setTypeParser(types.builtins.DATE, parseDateOnly);
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { connectWithRetry, resolveConnectTimeoutMs } from './database-config';
+import { connectWithRetry, resolveAppDatabaseUrl, resolveConnectTimeoutMs, resolvePoolMax } from './database-config';
+
+const appDatabaseUrl = resolveAppDatabaseUrl(process.env);
 
 const bundledCaPath = path.resolve(
   process.cwd(),
@@ -49,8 +51,8 @@ const globalForPg = global as unknown as { pgPool: Pool };
 export const pool =
   globalForPg.pgPool ||
   withIdleErrorHandler(new Pool({
-    connectionString: process.env.DATABASE_URL,
-    max: 10,
+    connectionString: appDatabaseUrl,
+    max: resolvePoolMax(process.env.DATABASE_POOL_MAX),
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: resolveConnectTimeoutMs(process.env.DATABASE_CONNECT_TIMEOUT_MS),
     // Keep idle TCP connections alive through NAT so warm connections are reused
@@ -58,7 +60,7 @@ export const pool =
     keepAlive: true,
     // Only a helper-verified, run-owned local disposable database may disable TLS.
     // Every other connection continues to require PostgreSQL TLS and verification.
-    ssl: isVerifiedLocalDisposableDatabase(process.env.DATABASE_URL)
+    ssl: isVerifiedLocalDisposableDatabase(appDatabaseUrl)
       ? false
       : {
           rejectUnauthorized: true,
