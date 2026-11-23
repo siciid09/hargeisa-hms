@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
@@ -303,18 +304,15 @@ export function TransportWorkspace() {
 
   if (!session) return <main className="p-6"><p role="status" className="text-sm text-slate-600">Loading your secure transport workspace…</p></main>;
 
-  return <main className="mx-auto max-w-[1500px] space-y-5 p-4 sm:p-6 lg:p-8">
-    <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">Operations</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Ambulance &amp; Transport</h1><p className="mt-2 max-w-2xl text-sm text-slate-600">Coordinate the local fleet, incoming transport requests, dispatches, and trip milestones.</p></div>
-      <div className="flex flex-wrap items-center gap-2">
+  return <DsPage area="clinical" className="mx-auto max-w-[1500px] space-y-5 p-4 sm:p-6 lg:p-8">
+    <DsPageHeader title="Ambulance & Transport" description="Coordinate the local fleet, incoming transport requests, dispatches, and trip milestones." icon="ambulance" actions={<><div className="flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor="transport-facility">Facility</label>
         <select id="transport-facility" value={facilityId} disabled={facilityState !== 'ready'} onChange={(event) => { setFacilityId(event.target.value); setOffsets({ fleet: 0, requests: 0, dispatches: 0, trips: 0 }); setFeedback(null); }} className="min-h-10 min-w-48 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-100">
           {facilities.map((facility) => <option key={facility.id} value={facility.id}>{facility.name ?? facility.code ?? facility.id}</option>)}
         </select>
         <button type="button" onClick={refresh} disabled={fleet.state === 'loading' || !facilityId} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 disabled:opacity-50 btn-tone btn-secondary"><Icon name="clock" size={16}/>Refresh</button>
         {canCreate && <button type="button" onClick={() => { setCreateRequestOpen((open) => !open); setCreateAmbulanceOpen(false); setFeedback(null); }} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-sky-700 px-3 text-sm font-semibold text-white hover:bg-sky-800 btn-tone btn-confirm"><Icon name="plus" size={16}/>New request</button>}
-      </div>
-    </header>
+      </div></>} />
 
     {facilityState === 'loading' && <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600" role="status">Loading permitted facilities…</p>}
     {facilityState === 'error' && <ErrorMessage message={facilityError || 'Facility access could not be loaded.'} retry={refresh}/>}
@@ -420,7 +418,7 @@ export function TransportWorkspace() {
         </form>}
       </section></div>;
     })()}
-  </main>;
+  </DsPage>;
 }
 
 function Empty({ label }: { label: string }) { return <p className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">{label}</p>; }
