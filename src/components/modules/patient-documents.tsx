@@ -15,7 +15,8 @@ const human = (v: string | null | undefined) => (v ? humanizeLabel(v, '') : '—
 const size = (bytes: number | null) => (bytes == null ? '' : bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 const when = (v: string | null) => (v ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v)) : '—');
 
-export function PatientDocuments({ patientId, token, permissions }: { patientId: string; token: string | null | undefined; permissions: Set<string> }) {
+/** Patient documents; with imagingStudyId it shows and attaches the files of one radiology study (M8). */
+export function PatientDocuments({ patientId, token, permissions, imagingStudyId = null, studyLabel = '' }: { patientId: string; token: string | null | undefined; permissions: Set<string>; imagingStudyId?: string | null; studyLabel?: string }) {
   const canRead = permissions.has('documents.read');
   const canUpload = permissions.has('documents.upload');
   const canRetract = permissions.has('documents.update');
@@ -24,7 +25,7 @@ export function PatientDocuments({ patientId, token, permissions }: { patientId:
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
-  const [form, setForm] = useState({ documentType: 'referral_letter', title: '' });
+  const [form, setForm] = useState({ documentType: imagingStudyId ? 'imaging_report' : 'referral_letter', title: '' });
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [retracting, setRetracting] = useState<string | null>(null);
@@ -44,10 +45,10 @@ export function PatientDocuments({ patientId, token, permissions }: { patientId:
   useEffect(() => {
     if (!token || !canRead) return;
     const c = new AbortController();
-    call<Doc[]>(`/api/v1/patients/${encodeURIComponent(patientId)}/documents${showRetracted ? '?includeRetracted=true' : ''}`, { signal: c.signal })
+    call<Doc[]>(`/api/v1/patients/${encodeURIComponent(patientId)}/documents?${new URLSearchParams({ ...(showRetracted ? { includeRetracted: 'true' } : {}), ...(imagingStudyId ? { imagingStudyId } : {}) })}`, { signal: c.signal })
       .then((d) => { setDocs(d); setError(''); }).catch((e) => { if (!c.signal.aborted) setError(e instanceof Error ? e.message : 'Documents could not be loaded.'); });
     return () => c.abort();
-  }, [call, token, canRead, patientId, reload, showRetracted]);
+  }, [call, token, canRead, patientId, reload, showRetracted, imagingStudyId]);
 
   async function upload(e: React.FormEvent) {
     e.preventDefault(); setError(''); setNotice('');
@@ -57,6 +58,7 @@ export function PatientDocuments({ patientId, token, permissions }: { patientId:
     if (form.title.trim().length < 2) { setError('Enter a title.'); return; }
     const data = new FormData();
     data.set('file', file); data.set('documentType', form.documentType); data.set('title', form.title.trim());
+    if (imagingStudyId) data.set('imagingStudyId', imagingStudyId);
     setBusy(true);
     try {
       await call(`/api/v1/patients/${encodeURIComponent(patientId)}/documents`, { method: 'POST', body: data }, 'The document could not be attached.');
@@ -78,9 +80,9 @@ export function PatientDocuments({ patientId, token, permissions }: { patientId:
   }
 
   if (!canRead) return null;
-  return <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="patient-documents-title">
+  return <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby={imagingStudyId ? `study-files-${imagingStudyId}` : 'patient-documents-title'}>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 id="patient-documents-title" className="text-lg font-semibold text-slate-950">Documents</h2><p className="text-sm text-slate-600">PDF, JPEG or PNG up to 20 MB. Files are private; every view is logged.</p></div>
+      <div><h2 id={imagingStudyId ? `study-files-${imagingStudyId}` : 'patient-documents-title'} className="text-lg font-semibold text-slate-950">{imagingStudyId ? `Study files${studyLabel ? ` · ${studyLabel}` : ''}` : 'Documents'}</h2><p className="text-sm text-slate-600">PDF, JPEG or PNG up to 20 MB. Files are private; every view is logged.</p></div>
       <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={showRetracted} onChange={(e) => setShowRetracted(e.target.checked)} />Show entered-in-error</label>
     </div>
     {notice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900">{notice}</p>}

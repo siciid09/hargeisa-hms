@@ -40,6 +40,7 @@ function mapDocument(row: Row) {
     mimeType: row.mime_type, fileSize: row.file_size == null ? null : Number(row.file_size), checksum: row.checksum, status: row.status,
     uploadedAt: iso(row.uploaded_at), uploaderName: row.uploader_name ?? null, originalFileName: (row.metadata?.originalFileName as string | undefined) ?? null,
     retractionReason: (row.metadata?.retractionReason as string | undefined) ?? null,
+    imagingStudyId: (row.metadata?.imagingStudyId as string | undefined) ?? null, // M8
   };
 }
 
@@ -55,11 +56,12 @@ export function safeFileName(name: string) {
   return base.normalize('NFKD').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/_+/g, '_').replace(/^[._]+/, '').slice(0, 80) || 'document';
 }
 
-export async function listDocuments(organizationId: string, patientId: string, includeRetracted = false) {
+export async function listDocuments(organizationId: string, patientId: string, includeRetracted = false, imagingStudyId: string | null = null) {
   await requirePatient(organizationId, patientId);
   const r = await query<Row>(`SELECT d.*, (SELECT NULLIF(concat_ws(' ', s.first_name, s.last_name), '') FROM hms.staff s WHERE s.user_id = d.uploaded_by_user_id AND s.organization_id = d.organization_id LIMIT 1) AS uploader_name
-    FROM hms.documents d WHERE d.organization_id = $1 AND d.patient_id = $2 AND ($3::boolean OR d.status = 'active') ORDER BY d.uploaded_at DESC`,
-    [organizationId, patientId, includeRetracted]);
+    FROM hms.documents d WHERE d.organization_id = $1 AND d.patient_id = $2 AND ($3::boolean OR d.status = 'active')
+      AND ($4::text IS NULL OR d.metadata->>'imagingStudyId' = $4) ORDER BY d.uploaded_at DESC`,
+    [organizationId, patientId, includeRetracted, imagingStudyId]);
   return r.rows.map(mapDocument);
 }
 
@@ -67,6 +69,7 @@ const uploadFields = z.object({
   documentType: z.enum(DOCUMENT_TYPES),
   title: z.string().trim().min(2, 'Enter a title.').max(200),
   encounterId: z.uuid().nullable().optional(),
+  imagingStudyId: z.uuid().nullable().optional(), // M8: file belongs to this radiology study
 });
 
 export async function uploadDocument(auth: Auth, patientId: string, form: FormData, now = new Date()) {
@@ -75,7 +78,7 @@ export async function uploadDocument(auth: Auth, patientId: string, form: FormDa
   if (!(file instanceof File)) throw new ValidationError('Attach a file.');
   if (file.size === 0) throw new ValidationError('The file is empty.');
   if (file.size > MAX_DOCUMENT_BYTES) throw new ValidationError('The file is larger than 20 MB.');
-  const fields = uploadFields.safeParse({ documentType: form.get('documentType'), title: form.get('title'), encounterId: form.get('encounterId') || null });
+  const fields = uploadFields.safeParse({ documentType: form.get('documentType'), title: form.get('title'), encounterId: form.get('encounterId') || null, imagingStudyId: form.get('imagingStudyId') || null });
   if (!fields.success) throw new ValidationError(fields.error.issues[0]?.message ?? 'Invalid document.', fields.error.issues);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const sniffed = sniffDocumentType(bytes);
@@ -83,6 +86,10 @@ export async function uploadDocument(auth: Auth, patientId: string, form: FormDa
   if (fields.data.encounterId) {
     const enc = await query('SELECT 1 FROM hms.encounters WHERE id = $1 AND patient_id = $2', [fields.data.encounterId, patientId]);
     if (!enc.rowCount) throw new ValidationError('The encounter does not belong to this patient.');
+  }
+  if (fields.data.imagingStudyId) {
+    const study = await query('SELECT 1 FROM hms.imaging_studies WHERE id = $1 AND patient_id = $2 AND organization_id = $3', [fields.data.imagingStudyId, patientId, auth.organizationId]);
+    if (!study.rowCount) throw new ValidationError('The radiology study does not belong to this patient.');
   }
   const uploader = await query<{ id: string }>(`SELECT u.id FROM hms.app_users u JOIN hms.staff s ON s.user_id = u.id AND s.organization_id = $2 WHERE u.auth_user_id = $1 LIMIT 1`, [auth.userId, auth.organizationId]);
   if (!uploader.rows[0]) throw new ForbiddenError('Your account must be linked to organization staff to attach documents.');
@@ -96,9 +103,9 @@ export async function uploadDocument(auth: Auth, patientId: string, form: FormDa
           storage_path, mime_type, file_size, checksum, status, uploaded_by_user_id, uploaded_at, metadata)
         VALUES ($1,$2,$3,$4,$5,$6,'supabase',$7,$8,$9,$10,$11,'active',$12,$13,$14::jsonb) RETURNING *`,
         [id, auth.organizationId, patientId, fields.data.encounterId ?? null, fields.data.documentType, fields.data.title, DOCUMENT_BUCKET, path, sniffed, file.size, checksum,
-          uploader.rows[0].id, now.toISOString(), JSON.stringify({ originalFileName: safeFileName(file.name) })]);
+          uploader.rows[0].id, now.toISOString(), JSON.stringify({ originalFileName: safeFileName(file.name), ...(fields.data.imagingStudyId ? { imagingStudyId: fields.data.imagingStudyId } : {}) })]);
       await writeAuditEvent(client, { organizationId: auth.organizationId, authUserId: auth.userId, action: 'document.upload', entityType: 'documents', entityId: id,
-        patientId, encounterId: fields.data.encounterId ?? undefined, newValues: { documentType: fields.data.documentType, title: fields.data.title, mimeType: sniffed, fileSize: file.size, checksum } });
+        patientId, encounterId: fields.data.encounterId ?? undefined, newValues: { documentType: fields.data.documentType, title: fields.data.title, mimeType: sniffed, fileSize: file.size, checksum, imagingStudyId: fields.data.imagingStudyId ?? null } });
       return mapDocument(inserted.rows[0]);
     });
   } catch (error) {
@@ -146,7 +153,9 @@ export async function retractDocument(auth: Auth, id: string, body: unknown, now
 export async function listDocumentsHandler(req: NextRequest, { patientId }: { patientId: string }) {
   try {
     const auth = await requirePermission(req, PERMISSIONS.DOCUMENTS.READ);
-    return successResponse(await listDocuments(auth.organizationId, patientId, req.nextUrl.searchParams.get('includeRetracted') === 'true'));
+    const study = req.nextUrl.searchParams.get('imagingStudyId');
+    if (study && !z.uuid().safeParse(study).success) throw new ValidationError('imagingStudyId must be a valid identifier.');
+    return successResponse(await listDocuments(auth.organizationId, patientId, req.nextUrl.searchParams.get('includeRetracted') === 'true', study || null));
   } catch (error) { return errorResponse(error); }
 }
 export async function uploadDocumentHandler(req: NextRequest, { patientId }: { patientId: string }) {
