@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { AddressListsAdmin } from './address-lists-admin';
@@ -297,18 +298,11 @@ export function SettingsWorkspace({ token, initialSection = 'general' }: { token
   const currentSection = sections.find((item) => item.id === section) ?? sections[0];
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] p-4 sm:p-6 lg:p-8" aria-labelledby="settings-title">
-      <header className="mb-7 flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-blue-700"><span className="h-2 w-2 rounded-full bg-blue-600" />Workspace preferences</p>
-          <h1 id="settings-title" className="text-3xl font-bold tracking-tight text-slate-950">Settings</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Manage your organization profile, account security, and access details.</p>
-        </div>
-        <div className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm">
+    <DsPage area="system" className="mx-auto w-full max-w-[1440px] p-4 sm:p-6 lg:p-8" aria-labelledby="settings-title">
+      <DsPageHeader title="Settings" description="Manage your organization profile, account security, and access details." icon="settings" titleId="settings-title" actions={<><div className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700"><Icon name="building" size={18} /></span>
           <span className="min-w-0"><span className="block text-xs font-semibold uppercase tracking-wider text-slate-400">Current workspace</span><span className="block truncate text-sm font-semibold text-slate-800">{context?.organizationName || 'Organization'}</span></span>
-        </div>
-      </header>
+        </div></>} />
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
         <nav aria-label="Settings sections" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
@@ -394,7 +388,7 @@ export function SettingsWorkspace({ token, initialSection = 'general' }: { token
           </>}
         </section>
       </div>
-    </main>
+    </DsPage>
   );
 }
 
