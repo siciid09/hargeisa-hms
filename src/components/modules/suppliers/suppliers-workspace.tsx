@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
@@ -187,11 +188,8 @@ export function SuppliersWorkspace() {
 
   if (!canRead) return <main className="mx-auto max-w-4xl p-6"><div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your role does not have permission to read Suppliers.</div></main>;
 
-  return <main className="mx-auto max-w-[1500px] space-y-5 p-4 sm:p-6">
-    <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">Operations / Directory</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">Suppliers</h1><p className="mt-1 max-w-2xl text-sm text-slate-600">Manage organization-scoped supplier details while retaining references in financial and inventory history.</p></div>
-      {canCreate && <button type="button" onClick={() => { setActionError(''); setFormMode('create'); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">Add supplier</button>}
-    </header>
+  return <DsPage area="operations" className="mx-auto max-w-[1500px] space-y-5 p-4 sm:p-6">
+    <DsPageHeader title="Suppliers" description="Manage organization-scoped supplier details while retaining references in financial and inventory history." icon="truck" actions={<>{canCreate && <button type="button" onClick={() => { setActionError(''); setFormMode('create'); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">Add supplier</button>}</>} />
 
     {summary && <section aria-label="Supplier summary" className="grid gap-3 sm:grid-cols-3">
       {([['Total suppliers', summary.total], ['Active', summary.active], ['Inactive', summary.inactive]] as const).map(([label, count]) => <article key={label} className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><p className="text-xs font-medium text-slate-500">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums text-slate-950">{count}</p></article>)}
@@ -254,5 +252,5 @@ export function SuppliersWorkspace() {
     </div>
 
     {formMode && <ClinicalFormDialog title={formMode === 'create' ? 'Add supplier' : 'Edit supplier'} description="Supplier records belong to your active organization. Status changes use explicit actions." fields={supplierFields} initialValues={formMode === 'edit' ? editValues : {}} submitLabel={formMode === 'create' ? 'Create supplier' : 'Save changes'} busy={busy} error={actionError} onClose={() => setFormMode(null)} onSubmit={saveSupplier} />}
-  </main>;
+  </DsPage>;
 }
