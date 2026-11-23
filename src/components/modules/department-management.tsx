@@ -33,7 +33,7 @@ async function readEnvelope<T>(response: Response, fallback: string): Promise<En
 }
 
 function titleCase(value: string) { return humanizeLabel(value, ''); }
-function dateLabel(value: string | null | undefined) { if (!value) return 'Not provided'; const date = new Date(value); return Number.isNaN(date.valueOf()) ? 'Not provided' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date); }
+function dateLabel(value: string | null | undefined) { if (!value) return 'Not provided'; const date = new Date(value); return Number.isNaN(date.valueOf()) ? 'Not provided' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(date); }
 
 export function DepartmentManagement({ token }: { token: string }) {
   const [session, setSession] = useState<Session>({ accessToken: token });

@@ -1,5 +1,6 @@
 'use client';
 
+import { DateField, DateTimeField } from '@/components/ui/date-field';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { StaffPickerField } from '@/components/ui/record-pickers';
@@ -98,7 +99,7 @@ function dateTime(value: string | null): string {
   const date = new Date(value);
   return Number.isNaN(date.valueOf())
     ? 'Not recorded'
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+    : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
 function bedStatusTone(status: string | null): string {
@@ -222,7 +223,7 @@ function clinicalFeedbackClass(tone: MutationFeedback['tone']): string {
 }
 
 function ClinicalTextInput({ label, name, maxLength, defaultValue, type = 'text', required = false }: { label: string; name: string; maxLength: number; defaultValue?: string | null; type?: string; required?: boolean }) {
-  return <label className="grid min-w-0 gap-1 text-xs font-medium text-slate-700"><span>{label}{required && <span className="text-rose-700"> *</span>}</span><input name={name} type={type} required={required} maxLength={maxLength} defaultValue={defaultValue ?? ''} className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" /></label>;
+  return <label className="grid min-w-0 gap-1 text-xs font-medium text-slate-700"><span>{label}{required && <span className="text-rose-700"> *</span>}</span>{type === 'date' ? <DateField name={name} required={required} defaultValue={defaultValue ?? ''} /> : type === 'datetime-local' ? <DateTimeField name={name} required={required} defaultValue={defaultValue ?? ''} /> : <input name={name} type={type} required={required} maxLength={maxLength} defaultValue={defaultValue ?? ''} className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" />}</label>;
 }
 
 function ClinicalTextArea({ label, name, maxLength, rows, defaultValue, required = false }: { label: string; name: string; maxLength: number; rows: number; defaultValue?: string | null; required?: boolean }) {

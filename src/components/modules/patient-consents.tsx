@@ -1,4 +1,5 @@
 'use client';
+import { DateField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useState } from 'react';
 import { CONSENT_TYPES, SIGNER_RELATIONSHIPS } from '@/modules/consents/consent-options';
@@ -17,7 +18,7 @@ const buttonClass = 'inline-flex min-h-9 items-center justify-center rounded-lg 
 const STATUS_STYLE = { granted: 'bg-emerald-50 text-emerald-900 border-emerald-200', withdrawn: 'bg-rose-50 text-rose-900 border-rose-200', expired: 'bg-slate-100 text-slate-700 border-slate-200' } as const;
 
 function human(value: string | null | undefined) { return value ? humanizeLabel(value, '') : '—'; }
-function when(value: string | null) { if (!value) return '—'; const d = new Date(value); return Number.isNaN(d.valueOf()) ? '—' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(d); }
+function when(value: string | null) { if (!value) return '—'; const d = new Date(value); return Number.isNaN(d.valueOf()) ? '—' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(d); }
 function staffLabel(staff: Staff) { return staff.displayName?.trim() || [staff.firstName, staff.lastName].filter(Boolean).join(' ') || 'Staff member'; }
 
 export function PatientConsents({ patientId, token, permissions }: { patientId: string; token: string | null | undefined; permissions: Set<string> }) {
@@ -126,7 +127,7 @@ function ConsentForm({ api, patientId, onSaved }: { api: Api; patientId: string;
       <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Signer’s full name</span><input className={inputClass} maxLength={200} value={form.signedByName} onChange={set('signedByName')} /></label>
       <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Staff witness</span><select className={inputClass} value={form.witnessStaffId} onChange={set('witnessStaffId')}><option value="">Choose witness</option>{staff.map((member) => <option key={member.id} value={member.id}>{staffLabel(member)}</option>)}</select></label>
       {guardian && <label className="block text-sm sm:col-span-2"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Why the patient did not sign</span><input className={inputClass} maxLength={500} value={form.signerCapacityNote} onChange={set('signerCapacityNote')} placeholder="e.g. patient is a minor / unconscious" /></label>}
-      <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Expires (optional)</span><input type="date" className={inputClass} value={form.expiresAt} onChange={set('expiresAt')} /></label>
+      <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Expires (optional)</span><DateField value={form.expiresAt} onChange={(nextDate) => setForm((current) => ({ ...current, expiresAt: nextDate }))} /></label>
     </div>
     <label className="block text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Notes (optional)</span><textarea className={`${inputClass} min-h-16 py-2`} maxLength={2000} value={form.notes} onChange={set('notes')} /></label>
     <button type="submit" disabled={saving} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>{saving ? 'Saving…' : 'Record consent'}</button>

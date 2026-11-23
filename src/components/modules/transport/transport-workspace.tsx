@@ -37,7 +37,7 @@ function StateMessage({ resource, label, retry }: { resource: Resource<unknown>;
 function dateTime(value: string | null | undefined) {
   if (!value) return 'Not recorded';
   const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? 'Not recorded' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return Number.isNaN(date.valueOf()) ? 'Not recorded' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 function humanize(value: string | null | undefined) { return value ? humanizeLabel(value, '') : 'Not recorded'; }
 function requestPriority(value: string | null) { return value ? humanize(value) : 'Unspecified priority'; }

@@ -1,4 +1,5 @@
 'use client';
+import { DateField, DateTimeField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -40,7 +41,7 @@ function human(value: string | null | undefined) { return value ? humanizeLabel(
 function when(value: string | null | undefined) {
   if (!value) return '—';
   const parsed = new Date(value);
-  return Number.isNaN(parsed.valueOf()) ? '—' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
+  return Number.isNaN(parsed.valueOf()) ? '—' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
 }
 function dayStartIso(value: string, end = false) { return value ? new Date(`${value}T${end ? '23:59:59' : '00:00:00'}`).toISOString() : ''; }
 function patientLabel(patient: Patient) { return patient.preferred_name?.trim() || [patient.first_name, patient.middle_name, patient.last_name].filter(Boolean).join(' '); }
@@ -128,8 +129,8 @@ export function ProceduresWorkspace() {
     </div>
     <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_160px_160px_auto]" onSubmit={(event) => { event.preventDefault(); setApplied({ q: q.trim(), ...dates }); setPage(1); }}>
       <Field label="Search"><input className={inputClass} value={q} onChange={(event) => setQ(event.target.value)} placeholder="Patient, MRN, procedure or code" /></Field>
-      <Field label="From"><input type="date" className={inputClass} value={dates.from} onChange={(event) => setDates((current) => ({ ...current, from: event.target.value }))} /></Field>
-      <Field label="To"><input type="date" className={inputClass} value={dates.to} onChange={(event) => setDates((current) => ({ ...current, to: event.target.value }))} /></Field>
+      <Field label="From"><DateField value={dates.from} onChange={(nextDate) => setDates((current) => ({ ...current, from: nextDate }))} /></Field>
+      <Field label="To"><DateField value={dates.to} onChange={(nextDate) => setDates((current) => ({ ...current, to: nextDate }))} /></Field>
       <div className="flex items-end"><button type="submit" className={`${buttonClass} w-full border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 btn-tone btn-view`}>Search</button></div>
     </form>
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
@@ -264,7 +265,7 @@ function CreateProcedureDialog({ api, onClose, onCreated }: { api: Api; onClose:
           <Field label="Procedure"><input className={inputClass} maxLength={255} value={form.name} onChange={set('name')} /></Field>
           <Field label="Code (optional)"><input className={inputClass} maxLength={255} value={form.code} onChange={set('code')} /></Field>
           <Field label="Status"><select className={inputClass} value={form.status} onChange={set('status')}><option value="scheduled">Scheduled</option><option value="in_progress">In progress now</option><option value="completed">Completed (recorded afterwards)</option></select></Field>
-          <Field label={form.status === 'scheduled' ? 'Planned start' : 'Started at'}><input type="datetime-local" className={inputClass} value={form.performedStart} onChange={set('performedStart')} /></Field>
+          <Field label={form.status === 'scheduled' ? 'Planned start' : 'Started at'}><DateTimeField value={form.performedStart} onChange={(nextDate) => setForm((current) => ({ ...current, performedStart: nextDate }))} /></Field>
         </div>
         <Field label="Reason"><textarea className={`${inputClass} min-h-20 py-2`} maxLength={2000} value={form.reason} onChange={set('reason')} /></Field>
         <div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={onClose} className={`${buttonClass} border border-slate-300 bg-white text-slate-700 btn-tone btn-danger`}>Cancel</button><button type="submit" disabled={saving} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>{saving ? 'Saving…' : 'Save procedure'}</button></div>

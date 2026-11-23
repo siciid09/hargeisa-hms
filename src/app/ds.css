@@ -281,3 +281,6 @@
 .ds-drawer-body { padding: 18px 20px 28px; }
 @media (prefers-reduced-motion: no-preference) { .ds-drawer { animation: ds-drawer-in .18s ease-out; } }
 @keyframes ds-drawer-in { from { transform: translateX(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+.ds-datetime { display: flex; gap: 6px; width: 100%; min-width: 0; flex-wrap: wrap; }
+.ds-datetime > .ds-date { flex: 1 1 150px; }
+.ds-datetime > .ds-time { flex: 0 0 108px; min-height: 42px !important; padding: 0 10px; border: 1px solid #b9c9bf; border-radius: 10px; background: #fff; color: #0f2a1f; font: inherit; font-size: 15px; }

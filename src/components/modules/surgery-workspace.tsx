@@ -1,4 +1,5 @@
 'use client';
+import { DateTimeField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -37,7 +38,7 @@ const buttonClass = 'inline-flex min-h-9 items-center justify-center rounded-lg 
 function human(value: string | null | undefined) { return value ? humanizeLabel(value, '') : '—'; }
 function when(value: string | null | undefined, timeOnly = false) {
   if (!value) return '—'; const d = new Date(value);
-  return Number.isNaN(d.valueOf()) ? '—' : new Intl.DateTimeFormat(undefined, timeOnly ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }).format(d);
+  return Number.isNaN(d.valueOf()) ? '—' : new Intl.DateTimeFormat('en-GB', timeOnly ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }).format(d);
 }
 function patientLabel(p: Patient) { return p.preferred_name?.trim() || [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(' '); }
 function staffLabel(s: Staff) { return s.displayName?.trim() || [s.firstName, s.lastName].filter(Boolean).join(' ') || 'Staff member'; }
@@ -218,7 +219,7 @@ function ScheduleDialog({ api, request, theatres, onClose, onDone }: { api: Api;
     {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label="Theatre"><select className={inputClass} value={form.theatreLocationId} onChange={set('theatreLocationId')}><option value="">Choose theatre</option>{theatres.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
-      <Field label="Start"><input type="datetime-local" className={inputClass} value={form.start} onChange={set('start')} /></Field>
+      <Field label="Start"><DateTimeField value={form.start} onChange={(nextDate) => setForm((current) => ({ ...current, start: nextDate }))} /></Field>
       <Field label="Expected duration"><select className={inputClass} value={form.durationMinutes} onChange={set('durationMinutes')}>{[30, 60, 90, 120, 180, 240, 360].map((m) => <option key={m} value={m}>{m} min</option>)}</select></Field>
       <Field label="Lead surgeon">{staffSelect('leadSurgeonStaffId', false)}</Field>
       <Field label="Anaesthetist">{staffSelect('anesthetistStaffId', false)}</Field>

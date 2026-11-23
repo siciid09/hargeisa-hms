@@ -1,4 +1,5 @@
 'use client';
+import { DateField } from '@/components/ui/date-field';
 
 // Daily cash-up (owner decision 7): each cashier's takings for a day split by method, to match the
 // cash drawer and the Zaad / eDahab merchant statements. Printable.
@@ -35,7 +36,7 @@ export function CashUp() {
       <div><p className="text-xs font-bold uppercase tracking-[.14em] text-blue-700">{shell?.context.organizationName}</p><h1 className="text-3xl font-bold text-slate-950">Daily cash-up</h1>
         <p className="text-slate-600">{report?.scope === 'mine' ? 'Your takings' : 'All cashiers'} for {report?.date ?? date}. Match against the cash drawer and the Zaad / eDahab statements.</p></div>
       <div className="flex flex-wrap items-end gap-2 print:hidden">
-        <label className="text-sm font-semibold text-slate-700">Day<input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="mt-1 block min-h-10 rounded-lg border border-slate-300 px-3" /></label>
+        <label className="text-sm font-semibold text-slate-700">Day<DateField value={date} onChange={(nextDate) => nextDate && setDate(nextDate)} /></label>
         <button type="button" onClick={() => window.print()} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-4 text-sm btn-tone btn-view"><Icon name="list" size={16} />Print</button>
       </div>
     </header>

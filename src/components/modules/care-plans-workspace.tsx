@@ -1,4 +1,5 @@
 'use client';
+import { DateField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -39,7 +40,7 @@ function human(value: string | null | undefined) { return value ? humanizeLabel(
 function when(value: string | null | undefined, withTime = false) {
   if (!value) return '—';
   const parsed = new Date(value);
-  return Number.isNaN(parsed.valueOf()) ? '—' : new Intl.DateTimeFormat(undefined, withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }).format(parsed);
+  return Number.isNaN(parsed.valueOf()) ? '—' : new Intl.DateTimeFormat('en-GB', withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }).format(parsed);
 }
 function patientLabel(patient: Patient) { return patient.preferred_name?.trim() || [patient.first_name, patient.middle_name, patient.last_name].filter(Boolean).join(' '); }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -246,14 +247,14 @@ function PlanDetail({ plan, api, canUpdate, canRevise, canReadGoals, canAddGoal,
         : <ul className="mt-2 space-y-2">{goals.map((goal) => <li key={goal.id} className="rounded-xl border border-slate-200 px-3 py-2 text-sm"><p className="text-slate-900">{goal.description}</p><p className="mt-0.5 text-xs text-slate-500">{human(goal.status)}{goal.targetDate ? ` · target ${when(goal.targetDate)}` : ''}{goal.outcome ? ` · ${goal.outcome}` : ''}</p></li>)}</ul>}
       {open && canAddGoal && <form onSubmit={addGoal} className="mt-3 grid gap-2 sm:grid-cols-[1fr_140px_auto]">
         <input className={inputClass} maxLength={2000} value={goalText} onChange={(event) => setGoalText(event.target.value)} placeholder="New goal" aria-label="New goal" />
-        <input className={inputClass} type="date" value={goalTarget} onChange={(event) => setGoalTarget(event.target.value)} aria-label="Goal target date" />
+        <DateField value={goalTarget} onChange={(nextDate) => setGoalTarget(nextDate)} aria-label="Goal target date" />
         <button type="submit" disabled={busy || !goalText.trim()} className={`${buttonClass} border border-slate-300 bg-white text-slate-800 btn-tone btn-confirm`}>Add</button>
       </form>}
     </div>
     <Link href={`/patients/${encodeURIComponent(plan.patientId)}`} className="inline-block text-sm font-semibold text-blue-700 hover:text-blue-900">Open patient record →</Link>
     {actions.some((item) => item.allowed) && <div className="space-y-3 border-t border-slate-100 pt-4">
       {pending ? <>
-        {pending === 'review' && <Field label="Next review date"><input type="date" className={inputClass} value={reviewDate} onChange={(event) => setReviewDate(event.target.value)} /></Field>}
+        {pending === 'review' && <Field label="Next review date"><DateField value={reviewDate} onChange={(nextDate) => setReviewDate(nextDate)} /></Field>}
         <Field label={pending === 'activate' ? 'Note (optional)' : 'Reason (required)'}><textarea className={`${inputClass} min-h-20 py-2`} maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
         {actionError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{actionError}</p>}
         <div className="flex gap-2">

@@ -30,7 +30,7 @@ const input = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 
 function label(value: unknown) { return humanizeLabel(String(value ?? ''), ''); }
 function when(value: unknown) {
   const date = value ? new Date(String(value)) : null;
-  return date && !Number.isNaN(date.valueOf()) ? date.toLocaleString() : '—';
+  return date && !Number.isNaN(date.valueOf()) ? date.toLocaleString('en-GB') : '—';
 }
 async function request<T>(token: string, path: string, options: { method?: string; body?: unknown; key?: string } = {}): Promise<T> {
   const headers: Record<string, string> = { Authorization: 'Bearer ' + token, Accept: 'application/json' };

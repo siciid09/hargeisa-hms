@@ -1,4 +1,5 @@
 'use client';
+import { DateField } from '@/components/ui/date-field';
 
 // Users & Access account controls (backlog 2026-11-21 item 5): edit name and phone, suspend or
 // reactivate, set a temporary password, change a role's start/end dates, and the audit history.
@@ -18,7 +19,7 @@ async function read<T>(response: Response, fallback: string): Promise<T> {
 }
 const field = 'mt-1 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
 const btn = 'inline-flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-bold btn-tone';
-const when = (value: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+const when = (value: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
 /** 12 characters from an unambiguous alphabet, always with letters and digits. */
 function generatePassword() {
@@ -151,8 +152,8 @@ export function RoleDatesEditor({ apiFetch, userId, assignmentId, startsAt, ends
   }
   if (!open) return <button type="button" onClick={() => setOpen(true)} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold btn-tone btn-secondary">Change dates</button>;
   return <form onSubmit={save} className="mt-2 flex flex-wrap items-end gap-2 rounded-lg bg-slate-50 p-2" aria-label="Role dates">
-    <label className="text-xs font-semibold text-slate-700">Starts<input type="date" value={start} onChange={(e) => setStart(e.target.value)} className="mt-1 block h-10 rounded-lg border border-slate-300 px-2 text-sm" /></label>
-    <label className="text-xs font-semibold text-slate-700">Ends<input type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} className="mt-1 block h-10 rounded-lg border border-slate-300 px-2 text-sm" /></label>
+    <label className="text-xs font-semibold text-slate-700">Starts<DateField value={start} onChange={(nextDate) => setStart(nextDate)} /></label>
+    <label className="text-xs font-semibold text-slate-700">Ends<DateField value={end} min={start || undefined} onChange={(nextDate) => setEnd(nextDate)} /></label>
     <button type="submit" disabled={busy} className="h-10 rounded-lg px-3 text-sm font-bold btn-tone btn-confirm">{busy ? 'Saving…' : 'Save dates'}</button>
     <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-lg px-3 text-sm font-bold btn-tone btn-secondary">Cancel</button>
     {error && <p role="alert" className="w-full text-xs text-rose-700">{error}</p>}

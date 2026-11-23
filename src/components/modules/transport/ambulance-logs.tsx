@@ -1,4 +1,5 @@
 'use client';
+import { DateField } from '@/components/ui/date-field';
 
 // Fleet → Fuel, trip log and equipment for one ambulance (backlog 2026-11-21 item 8).
 // Odometer and fuel entries come from ambulance_usage_logs; the equipment list (with condition and
@@ -10,7 +11,7 @@ import { getEquipment, getUsage, recordUsage, saveEquipment, type Ambulance, typ
 const CONDITIONS: Record<string, string> = { working: 'Working', needs_service: 'Needs service', broken: 'Broken', missing: 'Missing', removed: 'Removed' };
 const field = 'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-100';
 const btn = 'inline-flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-bold btn-tone';
-const when = (value: string | null) => (value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—');
+const when = (value: string | null) => (value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—');
 
 export function AmbulanceLogs({ token, organizationId, ambulances, canUpdate }: { token: string; organizationId: string; ambulances: Ambulance[]; canUpdate: boolean }) {
   const [ambulanceId, setAmbulanceId] = useState(ambulances[0]?.id ?? '');
@@ -105,7 +106,7 @@ export function AmbulanceLogs({ token, organizationId, ambulances, canUpdate }: 
         {canUpdate && <form onSubmit={submitEquipment} className="mt-2 grid gap-2 sm:grid-cols-[1fr_6rem_10rem]" aria-label="Add equipment">
           <label className="text-sm font-semibold text-slate-700">Item<input name="name" required maxLength={160} placeholder="e.g. Oxygen cylinder, stretcher" className={`${field} mt-1`} /></label>
           <label className="text-sm font-semibold text-slate-700">Qty<input name="quantity" type="number" min={1} max={1000} defaultValue={1} className={`${field} mt-1`} /></label>
-          <label className="text-sm font-semibold text-slate-700">Next check<input name="nextCheckAt" type="date" className={`${field} mt-1`} /></label>
+          <label className="text-sm font-semibold text-slate-700">Next check<DateField name="nextCheckAt" /></label>
           <button type="submit" disabled={busy} className={`${btn} btn-confirm sm:col-span-3`}>Add equipment</button>
         </form>}
       </div>

@@ -12,7 +12,7 @@ type Report = { generatedAt: string; balanced: boolean; summary: { positionsChec
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
 
 const STATUS_LABEL: Record<string, string> = { mismatch: 'Balance ≠ ledger', balance_without_history: 'Balance with no movements', history_without_balance: 'Movements with no balance row' };
-const when = (v: string | null) => (v ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v)) : '—');
+const when = (v: string | null) => (v ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v)) : '—');
 const qty = (v: number | null, unit: string | null) => (v == null ? '—' : `${Number(v.toFixed(3))}${unit ? ` ${unit}` : ''}`);
 
 export function InventoryReconciliation() {

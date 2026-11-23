@@ -10,7 +10,7 @@ type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
 type Donor = { id: string; name: string; detail: string };
 
 const human = (v: unknown) => String(v ?? '—').replaceAll('_', ' ');
-const when = (v: unknown) => (v ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(String(v))) : '—');
+const when = (v: unknown) => (v ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(String(v))) : '—');
 
 function Table({ title, rows, columns }: { title: string; rows: Row[]; columns: Array<[string, string, 'date'?]> }) {
   return <section className="space-y-2"><h4 className="text-sm font-semibold text-slate-900">{title} <span className="font-normal text-slate-500">({rows.length})</span></h4>

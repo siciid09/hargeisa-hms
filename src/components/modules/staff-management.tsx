@@ -1,4 +1,5 @@
 'use client';
+import { DateField, DateTimeField } from '@/components/ui/date-field';
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -30,7 +31,7 @@ function titleCase(value: string) { return humanizeLabel(value, ''); }
 function dateLabel(value: string | null) {
   if (!value) return 'Not provided';
   const date = new Date(`${value.slice(0, 10)}T00:00:00`);
-  return Number.isNaN(date.valueOf()) ? 'Not provided' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date);
+  return Number.isNaN(date.valueOf()) ? 'Not provided' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(date);
 }
 function isCurrent(assignment: Assignment) {
   const now = Date.now();
@@ -318,7 +319,7 @@ export function StaffManagement({ token }: { token: string }) {
 }
 
 function Detail({ label, value }: { label: string; value: string }) { return <div><span>{label}</span><strong>{value}</strong></div>; }
-function Field({ label, value, onChange, type = 'text', required = false }: { label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean }) { return <label className="staff-field"><span>{label}{required && <i>*</i>}</span><input required={required} type={type} value={value} onChange={(event) => onChange(event.target.value)}/></label>; }
+function Field({ label, value, onChange, type = 'text', required = false }: { label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean }) { return <label className="staff-field"><span>{label}{required && <i>*</i>}</span>{type === 'date' ? <DateField required={required} value={value} onChange={onChange} /> : type === 'datetime-local' ? <DateTimeField required={required} value={value} onChange={onChange} /> : <input required={required} type={type} value={value} onChange={(event) => onChange(event.target.value)}/>}</label>; }
 function Metric({ label, value, icon, tone, note, loading }: { label: string; value: string; icon: string; tone: string; note: string; loading: boolean }) { return <article className="metric-card staff-metric-card"><div className="metric-top"><span className={`metric-icon ${tone}`}><Icon name={icon} size={17}/></span><span className="metric-menu" aria-hidden="true">·</span></div>{loading ? <span className="staff-metric-skeleton"/> : <div className="metric-value">{value}</div>}<div className="metric-label">{label}</div><div className="metric-note"><i className="note-dot"/>{note}</div></article>; }
 function StaffLoadingScreen() { return <main className="dashboard"><div className="staff-panel"><div className="staff-skeleton-title"/><div className="staff-skeleton-toolbar"/> <StaffTableSkeleton/></div></main>; }
 function StaffTableSkeleton({ detail = false }: { detail?: boolean }) { return <div className={`staff-skeleton-table ${detail ? 'staff-skeleton-detail' : ''}`} aria-label="Loading staff records">{Array.from({ length: detail ? 3 : 5 }, (_, index) => <div className="staff-skeleton-row" key={index}><i/><span><b/><b/></span><i/><i/><i/></div>)}</div>; }

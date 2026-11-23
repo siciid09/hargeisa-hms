@@ -1,4 +1,5 @@
 'use client';
+import { DateTimeField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
@@ -46,7 +47,7 @@ async function read<T>(response: Response, fallback: string): Promise<Envelope<T
   return result;
 }
 function human(value: string | null | undefined) { return value ? humanizeLabel(value, '') : '—'; }
-function when(value: string | null | undefined) { if (!value) return '—'; const d = new Date(value); return Number.isNaN(d.valueOf()) ? '—' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(d); }
+function when(value: string | null | undefined) { if (!value) return '—'; const d = new Date(value); return Number.isNaN(d.valueOf()) ? '—' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(d); }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block min-w-0"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</span>{children}</label>;
 }
@@ -238,7 +239,7 @@ function ReportDialog({ api, onClose, onReported }: { api: Api; onClose: () => v
           <Field label="Department (optional)"><select className={inputClass} value={form.departmentId} onChange={set('departmentId')}><option value="">Not specific</option>{departments.filter((d) => !facilityId || d.facilityId === facilityId).map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></Field>
           <Field label="Type"><select className={inputClass} value={form.incidentType} onChange={set('incidentType')}>{INCIDENT_TYPES.map((type) => <option key={type} value={type}>{human(type)}</option>)}</select></Field>
           <Field label="Severity"><select className={inputClass} value={form.severity} onChange={set('severity')}>{INCIDENT_SEVERITIES.map((severity) => <option key={severity} value={severity}>{human(severity)}</option>)}</select></Field>
-          <Field label="When did it happen?"><input type="datetime-local" className={inputClass} value={form.occurredAt} onChange={set('occurredAt')} /></Field>
+          <Field label="When did it happen?"><DateTimeField value={form.occurredAt} onChange={(nextDate) => setForm((current) => ({ ...current, occurredAt: nextDate }))} /></Field>
         </div>
         <Field label="What happened?"><textarea className={`${inputClass} min-h-28 py-2`} maxLength={5000} value={form.description} onChange={set('description')} /></Field>
         <Field label="Immediate action taken (optional)"><textarea className={`${inputClass} min-h-16 py-2`} maxLength={2000} value={form.immediateAction} onChange={set('immediateAction')} /></Field>

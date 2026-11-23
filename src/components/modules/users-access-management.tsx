@@ -43,7 +43,7 @@ function uniqueRoleSummaries(roles: UserRoleSummary[] | undefined) {
 function formatDate(value: string | null) {
   if (!value) return 'Never';
   const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? 'Not recorded' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return Number.isNaN(date.valueOf()) ? 'Not recorded' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
 async function readEnvelope<T>(response: Response, fallback: string): Promise<Envelope<T>> {

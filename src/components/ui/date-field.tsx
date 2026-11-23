@@ -9,7 +9,7 @@ import { formatDateNumeric, parseDayMonthYear } from '@/lib/dates';
 
 type Props = {
   value?: string; defaultValue?: string; onChange?: (iso: string) => void; name?: string; required?: boolean;
-  min?: string; max?: string; disabled?: boolean; id?: string; 'aria-label'?: string; className?: string;
+  min?: string; max?: string; disabled?: boolean; id?: string; 'aria-label'?: string; 'aria-invalid'?: boolean | 'true' | 'false'; 'aria-describedby'?: string; className?: string;
 };
 const WEEK = ['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr']; // the Somaliland working week starts on Saturday
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -63,7 +63,7 @@ export function DateField({ value, defaultValue = '', onChange, name, required, 
 
   return <div ref={wrap} className={`ds-date ${className}`}>
     <input id={inputId} type="text" inputMode="numeric" autoComplete="off" placeholder="dd/mm/yyyy" value={text} disabled={disabled} required={required}
-      aria-label={rest['aria-label']} aria-invalid={error ? true : undefined} onChange={(e) => typed(e.target.value)} onBlur={() => { if (!error && iso) setText(formatDateNumeric(iso)); }} />
+      aria-label={rest['aria-label']} aria-describedby={rest['aria-describedby']} aria-invalid={error || rest['aria-invalid'] === true || rest['aria-invalid'] === 'true' ? true : undefined} onChange={(e) => typed(e.target.value)} onBlur={() => { if (!error && iso) setText(formatDateNumeric(iso)); }} />
     <button type="button" className="ds-date-button" aria-label="Choose a date" aria-expanded={open} disabled={disabled} onClick={() => { setMonth((iso || todayIso()).slice(0, 7)); setOpen((v) => !v); }}><Icon name="calendar" size={17} /></button>
     {name && <input type="hidden" name={name} value={iso} />}
     {error && <span className="ds-date-error" role="alert">{error}</span>}
@@ -81,5 +81,29 @@ export function DateField({ value, defaultValue = '', onChange, name, required, 
       </div>
       <div className="ds-date-foot"><button type="button" onClick={() => { const t = todayIso(); commit(t); setText(formatDateNumeric(t)); setOpen(false); }}>Today</button>{!required && <button type="button" onClick={() => { commit(''); setText(''); setOpen(false); }}>Clear</button>}</div>
     </div>}
+  </div>;
+}
+
+/** Date and time (value yyyy-mm-ddThh:mm, like datetime-local): dd/mm/yyyy field plus a 24-hour time box. */
+export function DateTimeField({ value, defaultValue = '', onChange, name, required, min, max, disabled, id, className = '', ...rest }: Props) {
+  const controlled = value !== undefined;
+  const [inner, setInner] = useState(defaultValue);
+  const current = (controlled ? value : inner) || '';
+  const [day, setDay] = useState(current.slice(0, 10));
+  const [time, setTime] = useState(current.slice(11, 16));
+  const [shown, setShown] = useState(current);
+  if (shown !== current) { setShown(current); setDay(current.slice(0, 10)); setTime(current.slice(11, 16)); }
+  function commit(nextDay: string, nextTime: string) {
+    setDay(nextDay); setTime(nextTime);
+    const next = nextDay ? `${nextDay}T${nextTime || '00:00'}` : '';
+    setShown(next);
+    if (!controlled) setInner(next);
+    onChange?.(next);
+  }
+  const label = rest['aria-label'];
+  return <div className={`ds-datetime ${className}`}>
+    <DateField id={id} value={day} onChange={(d) => commit(d, time)} required={required} disabled={disabled} min={min?.slice(0, 10)} max={max?.slice(0, 10)} aria-label={label ? `${label} date` : undefined} />
+    <input type="time" className="ds-time" value={time} required={required} disabled={disabled} aria-label={label ? `${label} time` : 'Time'} onChange={(e) => commit(day || todayIso(), e.target.value)} />
+    {name && <input type="hidden" name={name} value={current} />}
   </div>;
 }

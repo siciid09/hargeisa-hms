@@ -1,4 +1,5 @@
 'use client';
+import { DateField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -34,9 +35,9 @@ function dateTime(value: string, timeZone: string, dateStyle: Intl.DateTimeForma
   const parsed = new Date(value);
   if (Number.isNaN(parsed.valueOf())) return value;
   try {
-    return new Intl.DateTimeFormat(undefined, { dateStyle, timeStyle, timeZone }).format(parsed);
+    return new Intl.DateTimeFormat('en-GB', { dateStyle, timeStyle, timeZone }).format(parsed);
   } catch {
-    return new Intl.DateTimeFormat(undefined, { dateStyle, timeStyle, timeZone: 'UTC' }).format(parsed);
+    return new Intl.DateTimeFormat('en-GB', { dateStyle, timeStyle, timeZone: 'UTC' }).format(parsed);
   }
 }
 
@@ -162,7 +163,7 @@ export function AuditActivity() {
         })}>
           <option value="all">All time</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="last7">Last 7 days</option><option value="last30">Last 30 days</option><option value="custom">Custom range</option>
         </select></label>
-        {range === 'custom' && <div className="audit-custom-dates"><label><span>From</span><input aria-label="Start date" type="date" value={from} onChange={(event) => { const value = event.target.value; setFrom(value); setData(null); setError(''); setBusy(Boolean(value && to)); setPage(1); }}/></label><label><span>To</span><input aria-label="End date" type="date" value={to} min={from || undefined} onChange={(event) => { const value = event.target.value; setTo(value); setData(null); setError(''); setBusy(Boolean(from && value)); setPage(1); }}/></label></div>}
+        {range === 'custom' && <div className="audit-custom-dates"><label><span>From</span><DateField aria-label="Start date" value={from} onChange={(nextDate) => { const value = nextDate; setFrom(value); setData(null); setError(''); setBusy(Boolean(value && to)); setPage(1); }} /></label><label><span>To</span><DateField aria-label="End date" value={to} min={from || undefined} onChange={(nextDate) => { const value = nextDate; setTo(value); setData(null); setError(''); setBusy(Boolean(from && value)); setPage(1); }} /></label></div>}
         {(query || action || entityType || range !== 'all') && <button className="audit-clear" type="button" onClick={resetFilters}>Clear filters</button>}
       </div>
 

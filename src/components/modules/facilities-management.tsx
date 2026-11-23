@@ -72,7 +72,7 @@ function titleCase(value: string) { return humanizeLabel(value, ''); }
 function dateLabel(value: string | null | undefined) {
   if (!value) return 'Not provided';
   const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? 'Not provided' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date);
+  return Number.isNaN(date.valueOf()) ? 'Not provided' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(date);
 }
 function facilityIcon(type: string | null) { return type?.toLowerCase().includes('hospital') || type?.toLowerCase().includes('clinic') ? 'hospital' : 'building'; }
 function numberOrNull(value: string) { if (!value.trim()) return null; const parsed = Number(value); return Number.isFinite(parsed) ? parsed : null; }

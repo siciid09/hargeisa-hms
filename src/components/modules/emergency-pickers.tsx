@@ -22,7 +22,7 @@ export function LeadClinicianField({ token }: { token: string }) {
 
 type Row = Record<string, unknown>;
 const s = (r: Row, ...k: string[]) => { for (const key of k) if (r[key] != null && r[key] !== '') return String(r[key]); return ''; };
-const when = (v: string) => (v ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v)) : '');
+const when = (v: string) => (v ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v)) : '');
 
 /** The discharge or transfer record for this patient and visit that completes the disposition (writes resourceId). */
 export function OwnerRecordSelect({ token, patientId, encounterId, disposition }: { token: string; patientId: string; encounterId: string; disposition: string }) {

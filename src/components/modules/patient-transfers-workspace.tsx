@@ -46,7 +46,7 @@ function human(value: string | null | undefined) { return value ? humanizeLabel(
 function when(value: string | null | undefined) {
   if (!value) return '—';
   const parsed = new Date(value);
-  return Number.isNaN(parsed.valueOf()) ? '—' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
+  return Number.isNaN(parsed.valueOf()) ? '—' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
 }
 function from(t: Transfer) { return [t.fromDepartmentName, t.fromBedLabel].filter(Boolean).join(' · ') || t.fromFacilityName || 'Source not recorded'; }
 function to(t: Transfer) { return t.externalDestinationName || [t.toDepartmentName, t.toBedLabel].filter(Boolean).join(' · ') || t.toFacilityName || 'Destination not recorded'; }

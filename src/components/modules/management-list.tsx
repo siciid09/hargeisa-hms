@@ -29,7 +29,7 @@ function asText(value: unknown, type?: 'date' | 'status' | 'boolean') {
   if (value === null || value === undefined || value === '') return '—';
   if (type === 'date') {
     const date = new Date(String(value));
-    return Number.isNaN(date.valueOf()) ? String(value) : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+    return Number.isNaN(date.valueOf()) ? String(value) : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
   }
   if (type === 'boolean') return value === true ? 'Active' : 'Inactive';
   return String(value);

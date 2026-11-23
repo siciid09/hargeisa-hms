@@ -13,7 +13,7 @@ const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white 
 const buttonClass = 'inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50';
 const human = (v: string | null | undefined) => (v ? humanizeLabel(v, '') : '—');
 const size = (bytes: number | null) => (bytes == null ? '' : bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
-const when = (v: string | null) => (v ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v)) : '—');
+const when = (v: string | null) => (v ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v)) : '—');
 
 export function PatientDocuments({ patientId, token, permissions }: { patientId: string; token: string | null | undefined; permissions: Set<string> }) {
   const canRead = permissions.has('documents.read');

@@ -27,7 +27,8 @@ test('billing officer: finds the patient, charges the visit, invoices it and iss
   await expect(visit.locator(`option[value="${encounter.id}"]`)).toHaveCount(1);
   await visit.selectOption(encounter.id);
   const service = chargeForm.locator('select[name="serviceId"]');
-  await service.selectOption(await service.locator('option:not([value=""])').first().getAttribute('value'));
+  // A priced TEST- service (the unpriced bed-day service can sort first and is refused).
+  await service.selectOption(await service.locator('option', { hasText: /TEST-CONS-/ }).last().getAttribute('value'));
   await chargeForm.getByRole('button', { name: 'Record charge' }).click();
   await expect(page.getByText('Billing record saved.')).toBeVisible();
   expect(await visibleErrors(page)).toEqual([]);

@@ -22,7 +22,7 @@ const BADGE = {
   free: 'bg-emerald-600 text-white',
   unavailable: 'bg-slate-500 text-white',
 } as const;
-const since = (iso: string | null) => iso ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(iso)) : '';
+const since = (iso: string | null) => iso ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(iso)) : '';
 
 export function BedBoard({ token, facilityId }: { token: string; facilityId?: string }) {
   const [wards, setWards] = useState<Ward[] | null>(null);

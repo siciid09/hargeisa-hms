@@ -6,7 +6,7 @@ import { useHospitalContext } from '@/components/shell/hospital-shell';
 type Entry = { id: string; name: string; title: string | null; phone: string | null; email: string | null;
   departments: Array<{ id: string; name: string; jobTitle: string | null; primary: boolean }>; onDuty: boolean; onDutyIn: string | null; onDutyUntil: string | null };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
-const time = (v: string | null) => (v ? new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(new Date(v)) : '');
+const time = (v: string | null) => (v ? new Intl.DateTimeFormat('en-GB', { timeStyle: 'short' }).format(new Date(v)) : '');
 
 export function StaffDirectory() {
   const shell = useHospitalContext();

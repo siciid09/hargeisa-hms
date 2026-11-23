@@ -140,7 +140,7 @@ export function DonorMessagesPanel({ apiFetch, canUpdate, hospitalName }: { apiF
           <div className="min-w-0 flex-1">
             <p className="text-sm"><span className={`mr-2 rounded px-2 py-0.5 text-xs font-bold uppercase ${STATUS_STYLE[m.status] ?? ''}`}>{m.status}</span><strong>{m.messageType === 'thank_you' ? 'Thank-you' : 'Blood needed'}</strong> · {m.donorName}{m.donorNumber ? ` (${m.donorNumber})` : ''} · {m.recipientPhone}</p>
             <p className="mt-1 text-base text-slate-800">{m.body}</p>
-            <p className="text-xs text-slate-500">{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(m.createdAt))}</p>
+            <p className="text-xs text-slate-500">{new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(m.createdAt))}</p>
           </div>
           {canUpdate && m.status === 'queued' && <button type="button" disabled={busy} onClick={() => void cancel(m.id)} className={`${btn} btn-secondary`}>Cancel</button>}
         </li>)}</ul>}

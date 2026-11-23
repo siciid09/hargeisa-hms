@@ -1,4 +1,5 @@
 'use client';
+import { DateField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -25,7 +26,7 @@ const STAGE_STYLE: Record<string, string> = { antenatal: 'bg-sky-100 text-sky-90
 const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
 const buttonClass = 'inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50';
 const human = (v: string | null | undefined) => (v ? humanizeLabel(v, '') : '—');
-const when = (v: string | null | undefined) => { if (!v) return '—'; const d = new Date(v); return Number.isNaN(d.valueOf()) ? '—' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(d); };
+const when = (v: string | null | undefined) => { if (!v) return '—'; const d = new Date(v); return Number.isNaN(d.valueOf()) ? '—' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(d); };
 const ga = (g: Pregnancy['gestationalAge']) => (g ? `${g.weeks}+${g.days} wk` : '—');
 const patientLabel = (p: Patient) => p.preferred_name?.trim() || [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(' ');
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -154,8 +155,8 @@ function RegisterDialog({ api, onClose, onDone }: { api: Api; onClose: () => voi
     <Field label="Patient">{patient ? <p>{patientLabel(patient)} <span className="text-slate-500">MRN {patient.medical_record_number}</span> <button type="button" className="ml-2 font-semibold text-blue-700" onClick={() => setPatient(null)}>Change</button></p>
       : <><input className={inputClass} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search by name, phone or MRN" autoFocus />{visible.length > 0 && <ul className="mt-1 max-h-40 divide-y overflow-y-auto rounded-lg border">{visible.map((m) => <li key={m.id}><button type="button" className="w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => setPatient(m)}>{patientLabel(m)} <span className="text-slate-500">MRN {m.medical_record_number}</span></button></li>)}</ul>}</>}</Field>
     <div className="grid gap-3 sm:grid-cols-2">
-      <Field label="Last menstrual period"><input type="date" className={inputClass} value={f.lmpDate} onChange={(e) => setF({ ...f, lmpDate: e.target.value })} /></Field>
-      <Field label="…or expected delivery date"><input type="date" className={inputClass} value={f.eddDate} onChange={(e) => setF({ ...f, eddDate: e.target.value })} /></Field>
+      <Field label="Last menstrual period"><DateField value={f.lmpDate} onChange={(nextDate) => setF({ ...f, lmpDate: nextDate })} /></Field>
+      <Field label="…or expected delivery date"><DateField value={f.eddDate} onChange={(nextDate) => setF({ ...f, eddDate: nextDate })} /></Field>
       <Field label="Gravida (incl. this pregnancy)"><input type="number" min={1} className={inputClass} value={f.gravida} onChange={(e) => setF({ ...f, gravida: e.target.value })} /></Field>
       <Field label="Para"><input type="number" min={0} className={inputClass} value={f.para} onChange={(e) => setF({ ...f, para: e.target.value })} /></Field>
       <Field label="Blood group"><select className={inputClass} value={f.bloodGroup} onChange={(e) => setF({ ...f, bloodGroup: e.target.value })}><option value="">Unknown</option>{['A', 'B', 'AB', 'O'].map((g) => <option key={g}>{g}</option>)}</select></Field>

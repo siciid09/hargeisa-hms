@@ -38,7 +38,7 @@ type ApiEnvelope<T> = {
 const PAGE_SIZE = 30;
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 }
 
 function humanize(value: string) {

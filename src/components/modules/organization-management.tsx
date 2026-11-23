@@ -96,7 +96,7 @@ function displayDate(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.valueOf())
     ? 'Not available'
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+    : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
 function fieldValue(value: string | null) {

@@ -22,7 +22,7 @@ function shiftDateKey(value: string, days: number) {
 }
 
 function localDateKey(timeZone: string, now: Date) {
-  const parts = new Intl.DateTimeFormat('en-US', {
+  const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone,
     year: 'numeric',
     month: '2-digit',

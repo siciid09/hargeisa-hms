@@ -1,4 +1,5 @@
 'use client';
+import { DateField } from '@/components/ui/date-field';
 
 // Medical Gas (backlog 2026-11-21 item 10): redesigned after a professional review.
 // - Plain language instead of engineering jargon and state codes.
@@ -26,7 +27,7 @@ type Tab = 'gases' | 'systems' | 'components' | 'checklists' | 'inspections' | '
 const val = (value: unknown) => (value === null || value === undefined || value === '' ? '—' : String(value));
 const id = (value: unknown) => String(value ?? '');
 const message = (value: unknown, fallback: string) => (value instanceof Error ? value.message : fallback);
-const when = (value: unknown) => { if (!value) return '—'; const d = new Date(String(value)); return Number.isNaN(d.valueOf()) ? String(value) : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(d); };
+const when = (value: unknown) => { if (!value) return '—'; const d = new Date(String(value)); return Number.isNaN(d.valueOf()) ? String(value) : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(d); };
 
 // Plain words for stored codes.
 const SERVICE_KINDS: Record<string, string> = { medical_gas: 'Piped medical gas', vacuum: 'Medical vacuum (suction)', agss: 'Anaesthetic gas scavenging (AGSS)', other: 'Other service' };
@@ -451,7 +452,7 @@ function InspectionsTab({ s, can, busy, mutate }: StepProps) {
         </Field>)}
       </fieldset>}
       <Field label="Certificate or report reference (optional)"><input name="documentationReference" maxLength={1000} placeholder="e.g. Report 2025-031" className={input} /></Field>
-      <Field label="Next inspection due (optional)"><input name="nextDueAt" type="date" className={input} /></Field>
+      <Field label="Next inspection due (optional)"><DateField name="nextDueAt" /></Field>
       <Field label="Notes (optional)" wide><input name="notes" maxLength={4000} className={input} /></Field>
     </FormCard> : <Empty>Add a system first (setup step 2).</Empty>)}
     {s.inspections.length ? <ul className="space-y-3">{s.inspections.map((inspection) => {

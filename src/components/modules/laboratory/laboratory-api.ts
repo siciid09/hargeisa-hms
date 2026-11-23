@@ -145,7 +145,7 @@ export function formatLabDate(value: unknown, withTime = true): string {
   if (typeof value !== 'string' && !(value instanceof Date)) return 'Not recorded';
   const date = value instanceof Date ? value : new Date(value);
   if (!Number.isFinite(date.getTime())) return 'Not recorded';
-  return new Intl.DateTimeFormat(undefined, withTime
+  return new Intl.DateTimeFormat('en-GB', withTime
     ? { dateStyle: 'medium', timeStyle: 'short' }
     : { dateStyle: 'medium' }).format(date);
 }

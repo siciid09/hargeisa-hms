@@ -22,7 +22,7 @@ function idempotencyKey() { return crypto.randomUUID(); }
 function displayDate(value: unknown) {
   if (typeof value !== 'string' && !(value instanceof Date)) return 'Time not recorded';
   const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? 'Time not recorded' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return Number.isNaN(date.valueOf()) ? 'Time not recorded' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
 async function api<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {

@@ -52,7 +52,7 @@ function formatLabel(input: string) {
 function formatDate(input: unknown) {
   if (typeof input !== 'string' && !(input instanceof Date)) return 'Not recorded';
   const date = new Date(input);
-  return Number.isNaN(date.valueOf()) ? 'Not recorded' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return Number.isNaN(date.valueOf()) ? 'Not recorded' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
 function asPage(data: unknown): PageResult {

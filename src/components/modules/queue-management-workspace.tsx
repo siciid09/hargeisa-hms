@@ -63,7 +63,7 @@ function formatDate(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.valueOf())
     ? 'Date unavailable'
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+    : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
 export function QueueManagementWorkspace() {

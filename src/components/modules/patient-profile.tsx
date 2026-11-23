@@ -44,7 +44,7 @@ function date(value: string | null | undefined, withTime = false, timeZone = 'UT
   if (!value) return 'Not recorded';
   const parsed = new Date(value);
   if (Number.isNaN(parsed.valueOf())) return value;
-  return new Intl.DateTimeFormat(undefined, withTime ? { dateStyle: 'medium', timeStyle: 'short', timeZone } : { dateStyle: 'medium', timeZone: 'UTC' }).format(parsed);
+  return new Intl.DateTimeFormat('en-GB', withTime ? { dateStyle: 'medium', timeStyle: 'short', timeZone } : { dateStyle: 'medium', timeZone: 'UTC' }).format(parsed);
 }
 function age(dob: string | null, now: Date | null) {
   if (!dob || !now) return null;
@@ -167,7 +167,7 @@ export function PatientProfile({ patientId }: { patientId: string }) {
     if (permissions.has('appointments.read')) {
       void apiFetch('/api/v1/appointments/filters')
         .then((response) => read<{ timezone?: string }>(response, 'Appointment settings could not be loaded.'))
-        .then((settings) => { if (active && settings.timezone) { try { new Intl.DateTimeFormat(undefined, { timeZone: settings.timezone }); setTimeZone(settings.timezone); } catch { setTimeZone('UTC'); } } })
+        .then((settings) => { if (active && settings.timezone) { try { new Intl.DateTimeFormat('en-GB', { timeZone: settings.timezone }); setTimeZone(settings.timezone); } catch { setTimeZone('UTC'); } } })
         .catch(() => undefined);
     }
     return () => { active = false; };

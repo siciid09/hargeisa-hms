@@ -20,7 +20,7 @@ function value(row: Row | undefined, key: string, fallback = '—') {
 function date(valueToFormat: unknown) {
   if (typeof valueToFormat !== 'string' && !(valueToFormat instanceof Date)) return '—';
   const parsed = new Date(valueToFormat);
-  return Number.isNaN(parsed.valueOf()) ? String(valueToFormat) : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(parsed);
+  return Number.isNaN(parsed.valueOf()) ? String(valueToFormat) : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(parsed);
 }
 
 async function api<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {

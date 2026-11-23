@@ -75,8 +75,8 @@ function waitTone(minutes: number | null) {
   return minutes >= 60 ? 'text-rose-700 font-bold' : minutes >= 30 ? 'text-amber-700 font-semibold' : 'text-slate-600';
 }
 function patientLabel(patient: Patient) { return patient.preferred_name?.trim() || [patient.first_name, patient.middle_name, patient.last_name].filter(Boolean).join(' '); }
-function time(value: string | null) { return value ? new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date(value)) : ''; }
-function dateTime(value: string | null) { return value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : ''; }
+function time(value: string | null) { return value ? new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(new Date(value)) : ''; }
+function dateTime(value: string | null) { return value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : ''; }
 const STATUS_LABEL: Record<string, string> = { waiting: 'Waiting', called: 'Called', in_service: 'In consultation', completed: 'Done', no_show: 'No-show', cancelled: 'Cancelled' };
 const outcomeLabel = (value: string) => (CONSULT_OUTCOME_RULES as Record<string, { label: string }>)[value]?.label ?? value;
 

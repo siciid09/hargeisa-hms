@@ -88,12 +88,12 @@ function dateTime(value: unknown) {
   if (typeof value !== 'string' && !(value instanceof Date)) return 'Date not recorded';
   const parsed = new Date(value);
   if (Number.isNaN(parsed.valueOf())) return 'Date not recorded';
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
+  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
 }
 
 function dateOnly(value: string) {
   const parsed = new Date(`${value.slice(0, 10)}T00:00:00Z`);
-  return Number.isNaN(parsed.valueOf()) ? 'Date of birth not recorded' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(parsed);
+  return Number.isNaN(parsed.valueOf()) ? 'Date of birth not recorded' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }).format(parsed);
 }
 
 function age(value: string | undefined) {
