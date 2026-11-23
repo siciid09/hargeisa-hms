@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateTimeField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -123,8 +124,8 @@ export function RadiologyWorkspace() {
   const setListSearch = (value: string) => { setSearch(value); setOffset(0); };
   const setListStatus = (value: string) => { setStatus(value); setOffset(0); };
 
-  return <main className="mx-auto max-w-7xl space-y-5 p-4 pb-12 sm:p-6 lg:p-8">
-    <header className="flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[.14em] text-slate-500">Imaging services</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">Radiology</h1><p className="mt-1 text-sm text-slate-600">Orders, studies, reporting, and critical finding follow-up.</p></div><div className="text-sm text-slate-500">{shell?.context?.organizationName}</div></header>
+  return <DsPage area="clinical" className="mx-auto max-w-7xl space-y-5 p-4 pb-12 sm:p-6 lg:p-8">
+    <DsPageHeader title="Radiology" description="Orders, studies, reporting, and critical finding follow-up." icon="scan" actions={<><div className="text-sm text-slate-500">{shell?.context?.organizationName}</div></>} />
     <div className="flex flex-wrap gap-2 border-b border-slate-200" role="tablist" aria-label="Radiology sections">{tabs.map((item) => <button key={item} role="tab" aria-selected={tab === item} onClick={() => changeTab(item)} className={`border-b-2 px-4 py-3 text-sm font-semibold ${tab === item ? 'border-blue-700 text-blue-800' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>{item}</button>)}</div>
     {error && <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900" role="alert" aria-live="assertive">{error}</div>}
     {notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status" aria-live="polite">{notice}</div>}
@@ -151,7 +152,7 @@ export function RadiologyWorkspace() {
       {!can('imaging_reports.read') ? <Empty>Your role needs Imaging report read access to view reports and critical-finding history.</Empty> : !filteredReports.length ? <Empty>No imaging reports match this view.</Empty> : <div className="space-y-3">{filteredReports.map((row) => <ReportCard key={row.id} report={row} busy={busy} can={can} organizationWidePermissions={organizationWidePermissions} api={api} mutate={mutate} />)}</div>}
       <Pagination offset={offset} limit={25} total={totals.reports} busy={loading} onChange={setOffset} />
     </section>}
-  </main>;
+  </DsPage>;
 }
 
 function OverviewPanel({ overview, onSelect }: { overview: Overview | null; onSelect: (tab: Tab) => void }) {
