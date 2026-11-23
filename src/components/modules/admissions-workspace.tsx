@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField, DateTimeField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
@@ -176,11 +177,8 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
     finally { createInFlightRef.current = false; setSaving(false); }
   }
 
-  return <main className="mx-auto w-full max-w-[1500px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
-    <header className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-end sm:justify-between sm:p-7">
-      <div><p className="text-xs font-semibold uppercase tracking-[.13em] text-blue-700">Patient care</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">{isDischargeView ? 'Discharge management' : 'Admissions'}</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{isDischargeView ? 'Review admitted patients and open an admission record to complete its discharge workflow.' : 'Manage inpatient stays, bed assignments, transfers and discharge records linked to each patient encounter.'}</p></div>
-      {!isDischargeView && canCreate && <button type="button" onClick={() => { resetCreate(); setCreateOpen(true); }} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 btn-tone btn-confirm"><Icon name="plus"/>New admission</button>}
-    </header>
+  return <DsPage area="clinical" className="mx-auto w-full max-w-[1500px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+    <DsPageHeader title={isDischargeView ? 'Discharge management' : 'Admissions'} description={isDischargeView ? 'Review admitted patients and open an admission record to complete its discharge workflow.' : 'Manage inpatient stays, bed assignments, transfers and discharge records linked to each patient encounter.'} icon={isDischargeView ? 'door-exit' : 'bed'} actions={<>{!isDischargeView && canCreate && <button type="button" onClick={() => { resetCreate(); setCreateOpen(true); }} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 btn-tone btn-confirm"><Icon name="plus"/>New admission</button>}</>} />
 
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
 
@@ -193,7 +191,7 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
         <Field label="Facility"><input className={inputClass} value={filters.facilityName} onChange={(event) => updateFilter('facilityName', event.target.value)} placeholder="Facility name" /></Field>
         <Field label="Department"><input className={inputClass} value={filters.departmentName} onChange={(event) => updateFilter('departmentName', event.target.value)} placeholder="Department name" /></Field>
         <Field label="Ward"><input className={inputClass} value={filters.wardName} onChange={(event) => updateFilter('wardName', event.target.value)} placeholder="Ward name" /></Field>
-        <div className="grid grid-cols-2 gap-2"><Field label="Admitted from"><DateField value={filters.admittedFrom} onChange={(nextDate) => updateFilter('admittedFrom', nextDate)} /></Field><Field label="Admitted to"><DateField value={filters.admittedTo} onChange={(nextDate) => updateFilter('admittedTo', nextDate)} /></Field></div>
+        <div className="grid grid-cols-2 gap-2 sm:col-span-2"><Field label="Admitted from"><DateField value={filters.admittedFrom} onChange={(nextDate) => updateFilter('admittedFrom', nextDate)} /></Field><Field label="Admitted to"><DateField value={filters.admittedTo} onChange={(nextDate) => updateFilter('admittedTo', nextDate)} /></Field></div>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-500">{loading ? 'Loading admissions…' : `${total.toLocaleString()} ${total === 1 ? 'record' : 'records'}`}</p><div className="flex gap-2"><button type="button" className="min-h-10 rounded-xl border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 btn-tone btn-secondary" onClick={() => { setFilters(viewFilters); setApplied(viewFilters); setPage(1); }}>Clear filters</button><button type="submit" className="min-h-10 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800 btn-tone btn-secondary">Apply filters</button></div></div>
     </form>
@@ -219,5 +217,5 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
         <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end"><button type="button" disabled={saving} onClick={() => setCreateOpen(false)} className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 btn-tone btn-danger">Cancel</button><button type="submit" disabled={saving || !selectedPatient || !form.encounterId || !permissions.has('patients.read') || !permissions.has('encounters.read')} className="min-h-11 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50 btn-tone btn-confirm">{saving ? 'Creating admission…' : 'Create admission'}</button></div>
       </form>}
     </section></div>}
-  </main>;
+  </DsPage>;
 }

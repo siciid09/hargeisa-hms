@@ -2,23 +2,23 @@
 
 // Hargeisa Group Hospital design system components (backlog 2026-11-22c item 4). Styles: src/app/ds.css.
 // Wrap a page in <DsPage area="…"> and build it from these pieces so every module looks the same.
-import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/icon';
 
 export type DsArea = 'overview' | 'clinical' | 'finance' | 'operations' | 'people' | 'organization' | 'system';
 
 /** Page root: sets the area colour and the design-system typeface. */
-export function DsPage({ area, children, label }: { area: DsArea; children: ReactNode; label?: string }) {
-  return <main className="ds" data-area={area} aria-label={label}>{children}</main>;
+export function DsPage({ area, children, label, className = '', ...rest }: HTMLAttributes<HTMLElement> & { area: DsArea; children: ReactNode; label?: string }) {
+  return <main {...rest} className={`ds ${className}`.trim()} data-area={area} aria-label={label ?? rest['aria-label']}>{children}</main>;
 }
 
 /** Area header band: the coloured opening of every page. */
-export function DsPageHeader({ title, description, icon, actions, meta }: { title: string; description?: string; icon?: string; actions?: ReactNode; meta?: ReactNode }) {
-  return <section className="ds-band" aria-label={title}>
+export function DsPageHeader({ title, description, icon, actions, meta, titleId, label }: { title: ReactNode; description?: ReactNode; icon?: string; actions?: ReactNode; meta?: ReactNode; titleId?: string; label?: string }) {
+  return <section className="ds-band" aria-label={label ?? (typeof title === 'string' ? title : undefined)}>
     <div className="ds-band-title">
       {icon && <span className="ds-band-icon" aria-hidden="true"><Icon name={icon} size={26} /></span>}
-      <div className="min-w-0"><h1>{title}</h1>{description && <p>{description}</p>}{meta && <div className="ds-band-meta">{meta}</div>}</div>
+      <div className="min-w-0"><h1 id={titleId}>{title}</h1>{description && <p>{description}</p>}{meta && <div className="ds-band-meta">{meta}</div>}</div>
     </div>
     {actions && <div className="ds-band-actions">{actions}</div>}
   </section>;

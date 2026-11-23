@@ -7,6 +7,8 @@ import { hasCredentials, login, settle, visibleErrors } from './roles-lib.mjs';
 const PAGES = [['design-preview', '/design-preview', 'ADMIN'], ['patients', '/patients', 'RECEPTION'], ['my-schedule', '/my-schedule', 'DOCTOR'], ['expenses', '/expenses', 'ADMIN']];
 const only = (process.env.HMS_SHOT_PAGES ?? '').split(',').filter(Boolean);
 
+// Step 4b: any other page passed in HMS_SHOT_PAGES is opened as ADMIN (sees every module).
+for (const h of only) if (!PAGES.some(([, p]) => p === h)) PAGES.push([h.replace(/^\//, '').replaceAll('/', '-').replaceAll('?', '-').replaceAll('=', '-'), h, 'ADMIN']);
 for (const [name, href, role] of PAGES.filter(([, h]) => !only.length || only.includes(h))) {
   for (const [label, width] of [['desktop', 1366], ['phone', 390]]) {
     test(`${name} at ${label}`, async ({ page }) => {
