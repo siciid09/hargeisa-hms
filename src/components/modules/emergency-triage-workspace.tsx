@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -274,11 +275,8 @@ export function EmergencyTriageWorkspace() {
 
   if (!shell) return <main className="mx-auto max-w-7xl px-4 py-8"><div className={`${panel} p-6`}><h1 className="text-lg font-semibold text-slate-900">Loading Emergency workspace</h1><p className="mt-2 text-sm text-slate-600">Checking your hospital access…</p></div></main>;
 
-  return <main className="mx-auto max-w-[1500px] space-y-5 px-4 py-6 lg:px-7">
-    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
-      <div><p className="text-xs font-bold uppercase tracking-[0.17em] text-blue-700">Acute care · {shell.context.organizationName}</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">Emergency &amp; Triage</h1><p className="mt-1 max-w-2xl text-sm text-slate-600">Coordinate arrival, acuity, clinical care, and disposition in the patient’s encounter.</p></div>
-      <div className="flex flex-wrap gap-2"><Link className={secondary} href="/patients">Patients</Link><Link className={secondary} href="/appointments">Encounters</Link><button className={`${secondary} btn-tone btn-secondary`} type="button" onClick={refresh}>Refresh queue</button></div>
-    </header>
+  return <DsPage area="clinical" className="mx-auto max-w-[1500px] space-y-5 px-4 py-6 lg:px-7">
+    <DsPageHeader title="Emergency & Triage" description="Coordinate arrival, acuity, clinical care, and disposition in the patient’s encounter." icon="siren" actions={<><div className="flex flex-wrap gap-2"><Link className={secondary} href="/patients">Patients</Link><Link className={secondary} href="/appointments">Encounters</Link><button className={`${secondary} btn-tone btn-secondary`} type="button" onClick={refresh}>Refresh queue</button></div></>} />
 
     {(notice || error) && <div role={error ? 'alert' : 'status'} className={`rounded-lg border px-4 py-3 text-sm ${error ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{error || notice}<button type="button" className="ml-3 font-semibold underline" onClick={() => { setError(''); setNotice(''); }}>Dismiss</button></div>}
 
@@ -363,7 +361,7 @@ export function EmergencyTriageWorkspace() {
         </>}
       </div>
     </div>
-  </main>;
+  </DsPage>;
 }
 
 function isDraftAssessment(row: Row | null) { return Boolean(row && str(row, 'assessmentStatus') === 'draft'); }
