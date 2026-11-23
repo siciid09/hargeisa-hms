@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 // Medical Records (backlog 2026-11-22 item 7): one large search box (name, phone or MRN) that
 // searches as you type, patient cards with the key facts, and the records this browser opened
@@ -110,26 +111,20 @@ export function ClinicalPatientSearch() {
   }
 
   const showResults = Boolean(submitted);
-  return <main className="mx-auto w-full max-w-6xl space-y-6 p-4 pb-12 sm:p-6 lg:p-8">
-    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-800 via-blue-700 to-sky-600 p-5 text-white shadow-lg sm:p-8">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" />
-      <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-white/5" />
-      <div className="relative">
-        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-blue-100"><Icon name="hospital" size={16} /> {shell?.context.organizationName ?? 'Clinical workspace'}</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Medical Records</h1>
-        <p className="mt-1 max-w-2xl text-base text-blue-50">Find a patient by name, phone number or MRN, then open their clinical record.</p>
-        <form role="search" className="mt-5 flex flex-col gap-3 sm:flex-row" onSubmit={(event) => { event.preventDefault(); const query = term.trim(); if (!query) { setError('Type a patient name, phone number or MRN.'); inputRef.current?.focus(); return; } setSubmitted(query); }}>
+  return <DsPage area="clinical" className="mx-auto w-full max-w-6xl space-y-6 p-4 pb-12 sm:p-6 lg:p-8">
+    <DsPageHeader title="Medical Records" icon="folder" description="Find a patient by name, phone number or MRN, then open their clinical record." meta={<span>{shell?.context.organizationName ?? 'Clinical workspace'}</span>} />
+    <section className="ds-panel" aria-label="Find a patient"><div className="ds-panel-body">
+        <form role="search" className="flex flex-col gap-3 sm:flex-row" onSubmit={(event) => { event.preventDefault(); const query = term.trim(); if (!query) { setError('Type a patient name, phone number or MRN.'); inputRef.current?.focus(); return; } setSubmitted(query); }}>
           <label className="sr-only" htmlFor="clinical-patient-search">Search patients by name, phone or MRN</label>
           <div className="relative flex-1">
             <span aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"><Icon name="search" size={20} /></span>
             <input ref={inputRef} id="clinical-patient-search" type="search" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Patient name, phone or MRN" autoComplete="off" autoFocus
-              className="min-h-14 w-full rounded-xl border-0 bg-white py-2 pl-12 pr-4 text-lg text-slate-900 shadow-md outline-none placeholder:text-slate-400 focus:ring-4 focus:ring-white/40" />
+              className="min-h-14 w-full rounded-xl border-2 border-[#b9c9bf] bg-white py-2 pl-12 pr-4 text-lg text-slate-900 outline-none placeholder:text-slate-500 focus:border-[#0b6b3a] focus:ring-4 focus:ring-[#0b6b3a]/15" />
           </div>
-          <button type="submit" disabled={loading} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 text-base font-bold text-white shadow-md hover:bg-slate-800 disabled:cursor-wait disabled:opacity-70"><Icon name="search" size={18} />{loading ? 'Searching…' : 'Search'}</button>
+          <button type="submit" disabled={loading} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[#0b6b3a] px-6 text-base font-bold text-white hover:bg-[#084f2b] disabled:cursor-wait disabled:opacity-70"><Icon name="search" size={18} />{loading ? 'Searching…' : 'Search'}</button>
         </form>
-        <p className="mt-2 text-sm text-blue-100">Tip: phone numbers work in any form — 063 412 3456, +252 63 412 3456 or just the last digits.</p>
-      </div>
-    </section>
+        <p className="mt-2 text-sm text-[#3f5449]">Tip: phone numbers work in any form — 063 412 3456, +252 63 412 3456 or just the last digits.</p>
+    </div></section>
 
     {error && <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900" role="alert">{error}</p>}
 
@@ -181,5 +176,5 @@ export function ClinicalPatientSearch() {
         </li>;
       })}</ul>
     </section>}
-  </main>;
+  </DsPage>;
 }
