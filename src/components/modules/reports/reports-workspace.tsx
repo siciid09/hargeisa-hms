@@ -1,5 +1,6 @@
 'use client';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { DateField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
@@ -172,10 +173,10 @@ export function ReportsWorkspace() {
           <label className="grid gap-1 text-xs font-medium text-slate-700"><span>Report</span><select className="min-h-10 rounded-md border border-slate-300 bg-white px-3 text-sm" value={reportType} onChange={(event) => { setReportType(event.target.value); setFilters(dateDefaults(categoryId, event.target.value)); setResult(null); setResultState('idle'); }}>
             {category?.reports.map((item) => <option key={item.type} value={item.type}>{item.title}</option>)}
           </select></label>
-          {visibleFilters.map((key) => <label key={key} className="grid gap-1 text-xs font-medium text-slate-700"><span>{labelForFilter(key)}</span><input
+          {visibleFilters.map((key) => key === 'from' || key === 'to' ? <div key={key} className="grid gap-1 text-xs font-medium text-slate-700"><span id={`report-filter-${key}`}>{labelForFilter(key)}</span><DateField aria-label={labelForFilter(key)} value={filters[key] || ''} onChange={(iso) => setFilter(key, iso)} /></div> : <label key={key} className="grid gap-1 text-xs font-medium text-slate-700"><span>{labelForFilter(key)}</span><input
             className="min-h-10 rounded-md border border-slate-300 px-3 text-sm font-normal text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
             aria-label={labelForFilter(key)}
-            type={key === 'from' || key === 'to' ? 'date' : 'text'}
+            type="text"
             maxLength={key === 'search' ? 100 : 120}
             value={filters[key] || ''}
             onChange={(event) => setFilter(key, event.target.value)}

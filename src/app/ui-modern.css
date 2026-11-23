@@ -17,16 +17,22 @@
   box-shadow: 0 1px 2px rgb(15 23 42 / .06);
   transition: background-color .15s, border-color .15s, color .15s;
 }
-.hospital-content :is([role="tablist"] > button[role="tab"], nav[aria-label$=" sections"] > button, nav[aria-label$=" sections"] > a, nav.lab-tabs > button):hover:not(:disabled) {
+.hospital-content :is([role="tablist"] > button[role="tab"], nav[aria-label$=" sections"] > button, nav[aria-label$=" sections"] > a, nav.lab-tabs > button):hover:not(:disabled):not(:is([aria-selected="true"], [aria-current="page"], [aria-pressed="true"], .selected, .is-on, .text-white)) {
   border-color: #64748b;
   background: #f8fafc;
 }
-.hospital-content :is([role="tablist"] > button[role="tab"], nav[aria-label$=" sections"] > button, nav[aria-label$=" sections"] > a, nav.lab-tabs > button):is([aria-selected="true"], [aria-current="page"], .selected) {
+.hospital-content :is([role="tablist"] > button[role="tab"], nav[aria-label$=" sections"] > button, nav[aria-label$=" sections"] > a, nav.lab-tabs > button):is([aria-selected="true"], [aria-current="page"], [aria-pressed="true"], .selected, .is-on, .text-white) {
   border-color: #0f5132;
   background: #166534;
   color: #fff;
   box-shadow: 0 2px 6px rgb(22 101 52 / .3);
 }
+/* The selected tab stays white-on-colour while hovered, focused or pressed (older pages mark it with
+   aria-pressed or text-white only); on design-system pages it takes the page's area colour. */
+.hospital-content .ds :is([role="tablist"] > button[role="tab"], nav[aria-label$=" sections"] > button, nav[aria-label$=" sections"] > a, nav.lab-tabs > button):is([aria-selected="true"], [aria-current="page"], [aria-pressed="true"], .selected, .is-on, .text-white) {
+  border-color: var(--ds-area); background: var(--ds-area); color: #fff;
+}
+.hospital-content .ds :is([role="tablist"] > button[role="tab"], nav[aria-label$=" sections"] > button, nav[aria-label$=" sections"] > a, nav.lab-tabs > button):is([aria-selected="true"], [aria-current="page"], [aria-pressed="true"], .selected, .is-on, .text-white) * { color: inherit; }
 .hospital-content :is([role="tablist"] > button[role="tab"], nav[aria-label$=" sections"] > button, nav.lab-tabs > button):focus-visible {
   outline: 3px solid rgb(37 99 235 / .5);
   outline-offset: 2px;

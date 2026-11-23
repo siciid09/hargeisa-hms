@@ -17,7 +17,7 @@ for (const [name, href, role] of PAGES.filter(([, h]) => !only.length || only.in
       // Desktop: a tall normal window (full-page capture squashes the fixed sidebar).
       await page.setViewportSize({ width, height: label === 'phone' ? 844 : 1500 });
       await page.goto(href); await settle(page, 6_000);
-      await expect(page.locator('main.ds')).toBeVisible();
+      await expect(page.locator('main.ds:not([aria-busy="true"])')).toBeVisible({ timeout: 30_000 });
       await page.screenshot({ path: `${process.env.HMS_SHOT_DIR}/${name}-${label}.png`, fullPage: label === 'phone' });
       // Fix 4: nothing wider than the screen.
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
