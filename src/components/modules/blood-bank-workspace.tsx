@@ -1,4 +1,5 @@
 "use client";
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField, DateTimeField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -408,17 +409,14 @@ export function BloodBankWorkspace() {
   if (!shell || !token) return <div className="p-8 text-sm text-slate-600">Loading authenticated workspace…</div>;
   if (!visibleSections.length) return <main className="mx-auto max-w-5xl p-5"><section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950"><h1 className="text-lg font-semibold">Blood Bank access required</h1><p className="mt-2">Your account has no Blood Bank read permission. Ask an administrator to assign the appropriate role.</p></section></main>;
 
-  return <main className="mx-auto max-w-[1600px] space-y-5 p-4 sm:p-6 lg:p-8">
-    <header className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-rose-700">Clinical operations</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">Blood Bank &amp; Transfusion</h1><p className="mt-1 text-sm text-slate-600">Donor qualification, inventory, compatibility evidence, issue, administration and traceability.</p></div>
-      <div className="flex flex-wrap items-end gap-3">
+  return <DsPage area="clinical" className="mx-auto max-w-[1600px] space-y-5 p-4 sm:p-6 lg:p-8">
+    <DsPageHeader title="Blood Bank & Transfusion" description="Donor qualification, inventory, compatibility evidence, issue, administration and traceability." icon="droplet" actions={<><div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-xs font-medium text-slate-600">Facility
           {facilities.length ? <select value={facilityId} onChange={(event) => { setFacilityId(event.target.value); setReload((count) => count + 1); }} className="min-w-48 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">{facilities.map((facility) => <option key={facility.id} value={facility.id}>{facility.name}{facility.code ? ` · ${facility.code}` : ''}</option>)}</select>
             : <span role="alert" className="flex min-h-9 items-center gap-2 text-sm text-amber-900">Facilities could not be loaded.<button type="button" onClick={() => setFacilityRetry((count) => count + 1)} className="rounded border border-amber-300 px-2 py-1 text-xs font-semibold btn-tone btn-secondary">Try again</button></span>}
         </label>
         <button type="button" onClick={() => setReload((count) => count + 1)} disabled={!facilityId || loading} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 disabled:opacity-50 btn-tone btn-secondary">Refresh</button>
-      </div>
-    </header>
+      </div></>} />
 
     {(section === 'overview' || section === 'settings') && <PolicyStatusBanner approval={(overview?.policyApproval as PolicyApproval | undefined) ?? null} canManage={has('blood_policies.manage')} onOpenPolicies={() => { setRequestedSection('settings'); setError(''); setStatus(''); }} />}
     {facilityError && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{facilityError}</div>}
@@ -471,5 +469,5 @@ export function BloodBankWorkspace() {
         {formError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{formError}</p>}
         <div className="flex justify-end gap-2 border-t border-slate-200 pt-4"><button type="button" onClick={() => setOperation(null)} disabled={formBusy} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 btn-tone btn-danger">Cancel</button><button disabled={formBusy} className="rounded-lg bg-rose-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 btn-tone btn-confirm">{formBusy ? 'Saving…' : 'Record action'}</button></div>
       </form></section></div>}
-  </main>;
+  </DsPage>;
 }
