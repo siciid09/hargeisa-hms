@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -281,21 +282,12 @@ export function OrganizationManagement({ token }: { token: string }) {
   }
 
   return (
-    <section className="mx-auto max-w-7xl space-y-6 p-4 sm:p-7" aria-labelledby="organization-title">
-      <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-xs font-bold tracking-[.16em] text-blue-700">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 ring-4 ring-emerald-100" /> ADMINISTRATION · ORGANIZATION
-          </div>
-          <h1 id="organization-title" className="text-3xl font-bold tracking-tight text-slate-900">Organization</h1>
-          <p className="mt-2 text-sm text-slate-500">Manage your organization’s profile, contact information, and operational settings.</p>
-        </div>
-        {organization && canUpdate && !editing && (
+    <DsPage area="organization" className="mx-auto max-w-7xl space-y-6 p-4 sm:p-7" aria-labelledby="organization-title">
+      <DsPageHeader title="Organization" description="Manage your organization’s profile, contact information, and operational settings." icon="landmark" titleId="organization-title" actions={<>{organization && canUpdate && !editing && (
           <button onClick={startEditing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 btn-tone btn-view">
             <Icon name="settings" size={16} /> Edit organization
           </button>
-        )}
-      </header>
+        )}</>} />
 
       {loading ? (
         <div className="grid gap-5 lg:grid-cols-[1.35fr_.85fr]" aria-label="Loading organization profile">
@@ -379,6 +371,6 @@ export function OrganizationManagement({ token }: { token: string }) {
           )}
         </>
       )}
-    </section>
+    </DsPage>
   );
 }
