@@ -200,7 +200,7 @@ export function HospitalShell({ children }: { children: ReactNode }) {
               <Icon name="chevron" size={14}/>
               <span>{sectionName}</span>
               <Icon name="chevron" size={14}/>
-              <strong>{currentItem?.label || 'Dashboard'}</strong>
+              <strong>{(currentItem ?? activeNavigationItem)?.label || 'Dashboard'}</strong>
             </nav>
           </div>
           <div className="hospital-topbar-right">
