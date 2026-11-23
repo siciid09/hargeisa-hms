@@ -40,3 +40,24 @@ test('out-of-range vital is refused before saving', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Save vital signs' }).click();
   await expect(dialog.getByRole('alert')).toContainText('Diastolic pressure must be lower than systolic.');
 });
+
+// M2 (owner 2026-11-23): abnormal values are highlighted (usual adult ranges, red when critical).
+test('abnormal vital signs are highlighted on the record', async ({ page }) => {
+  test.skip(!['DOCTOR', 'RECEPTION'].every(hasCredentials), 'TEST- logins not configured');
+  const { patient } = await testPatientWithVisit('TEST-PW-VITALFLAG', 'male', 'outpatient');
+  await login(page, 'DOCTOR');
+  await page.goto(`/clinical/${patient.id}`); await settle(page);
+  await page.getByRole('navigation', { name: 'Clinical record sections' }).getByRole('button', { name: /Clinical observations/ }).click();
+  await page.getByRole('button', { name: 'Record vital signs' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Visit')).not.toHaveValue('');
+  await dialog.getByLabel('Temperature (°C)').fill('39.8');
+  await dialog.getByLabel('Oxygen saturation (SpO₂) (%)').fill('92');
+  await dialog.getByLabel('Pulse rate (beats/min)').fill('72');
+  await dialog.getByRole('button', { name: 'Save vital signs' }).click();
+  await expect(dialog).toHaveCount(0);
+  const temperature = page.getByRole('listitem').filter({ hasText: '39.8 °C' });
+  await expect(temperature.getByLabel(/^Very high/)).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: '92 %' }).getByLabel(/^Low/)).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: '72 beats/min' }).getByLabel(/^(Low|High|Very)/)).toHaveCount(0);
+});

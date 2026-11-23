@@ -40,3 +40,35 @@ export function vitalsToObservations(values: Record<string, unknown>): { observa
   if (sys && dia && Number(dia) >= Number(sys)) return { observations: [], error: 'Diastolic pressure must be lower than systolic.' };
   return { observations };
 }
+
+/**
+ * M2 (owner 2026-11-23): highlight abnormal vital signs. Usual ADULT ranges (low-high) and critical
+ * limits (very low / very high); the hospital's clinicians may adjust these. Children differ, so
+ * the label says "adult range".
+ */
+export type VitalRange = { low?: number; high?: number; criticalLow?: number; criticalHigh?: number };
+export const VITAL_RANGES: Record<string, VitalRange> = {
+  temperature: { low: 36.0, high: 37.5, criticalLow: 35.0, criticalHigh: 39.5 },
+  pulse: { low: 60, high: 100, criticalLow: 40, criticalHigh: 130 },
+  systolic: { low: 90, high: 140, criticalLow: 80, criticalHigh: 180 },
+  diastolic: { low: 60, high: 90, criticalLow: 40, criticalHigh: 110 },
+  respiratory: { low: 12, high: 20, criticalLow: 8, criticalHigh: 30 },
+  spo2: { low: 94, criticalLow: 90 },
+  glucose: { low: 4.0, high: 11.0, criticalLow: 3.0, criticalHigh: 20.0 },
+  pain: { high: 6, criticalHigh: 8 },
+};
+
+export type VitalFlag = { level: 'low' | 'high'; critical: boolean; label: string; range: string };
+
+/** Finds the vital by LOINC code (preferred) or name, then flags a value outside the usual adult range. */
+export function vitalFlag(codeOrName: unknown, rawValue: unknown): VitalFlag | null {
+  const key = String(codeOrName ?? '').trim().toLowerCase();
+  const vital = VITALS.find((v) => v.code === key || v.name.toLowerCase() === key || v.key === key);
+  const value = typeof rawValue === 'number' ? rawValue : Number(String(rawValue ?? '').trim());
+  if (!vital || !Number.isFinite(value) || String(rawValue ?? '').trim() === '') return null;
+  const r = VITAL_RANGES[vital.key]; if (!r) return null;
+  const range = r.low !== undefined && r.high !== undefined ? `adult range ${r.low}–${r.high} ${vital.unit}` : r.low !== undefined ? `adult range ≥ ${r.low}${vital.unit === '%' ? '%' : ` ${vital.unit}`}` : `adult range ≤ ${r.high} ${vital.unit}`;
+  if (r.low !== undefined && value < r.low) { const critical = r.criticalLow !== undefined && value < r.criticalLow; return { level: 'low', critical, label: critical ? 'Very low' : 'Low', range }; }
+  if (r.high !== undefined && value > r.high) { const critical = r.criticalHigh !== undefined && value > r.criticalHigh; return { level: 'high', critical, label: critical ? 'Very high' : 'High', range }; }
+  return null;
+}
