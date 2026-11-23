@@ -49,3 +49,13 @@ test('live: the SQL runs and matches as described (read-only)', { skip: !process
   assert.equal((await run('test-reg zzzz')).length, 0, 'every word must match');
   assert.ok((await run('%test-reg%')).length > 0, 'callers that wrap the value in % still work');
 });
+
+// 2026-11-23: an unidentified emergency patient has no name and no MRN (NULLs). Inside
+// "NOT EXISTS (word WHERE NOT (... OR mrn ILIKE word))" a NULL made every word "not failing",
+// so these patients matched every search. Every column compared per word must be null-safe.
+test('patient search: a patient without an MRN or name does not match every search', () => {
+  const sql = patientSearchSql('p', '$2');
+  assert.doesNotMatch(sql, /OR p\.medical_record_number ILIKE/);
+  assert.match(sql, /coalesce\(p\.medical_record_number, ''\) ILIKE/);
+  assert.match(sql, /concat_ws\(' ', p\.first_name/); // concat_ws skips NULLs, so names are safe
+});
