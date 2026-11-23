@@ -305,6 +305,8 @@ async function applyTransition(client: PoolClient, auth: Auth, current: EntryRow
   // Completing straight from "called" still records when service started.
   if (action === 'complete') { values.push(now.toISOString()); sets += `, service_started_at = COALESCE(qe.service_started_at, $${values.length}::timestamptz)`; }
   if (extra.assignStaffId) { values.push(extra.assignStaffId); sets += `, assigned_staff_id = COALESCE(qe.assigned_staff_id, $${values.length}::uuid)`; }
+  // Call later: no longer called; counted again from now, so the next patient is called first.
+  if (action === 'call_later') sets += ', called_at = NULL';
   const updated = await client.query<EntryRow>(`
     UPDATE hms.queue_entries qe SET ${sets}
     WHERE qe.id = $1 AND qe.status = $2
@@ -395,7 +397,8 @@ export async function actOnQueueEntry(auth: Auth, entryId: string, action: Queue
     const current = await lockEntry(client, auth.organizationId, entryId);
     const staffId = action === 'call' || action === 'start' ? await callerStaffId(auth, client) : null;
     if (action === 'start' || (action === 'complete' && current.status !== 'in_service')) await checkPayFirst(client, auth, current);
-    const row = await applyTransition(client, auth, current, action, parsed.data.reason?.trim() || null, now, { assignStaffId: staffId });
+    const callLater = action === 'call_later' ? { metadata: { callLaterAt: now.toISOString(), callLaterCount: Number(current.metadata?.callLaterCount ?? 0) + 1 } } : {};
+    const row = await applyTransition(client, auth, current, action, parsed.data.reason?.trim() || null, now, { assignStaffId: staffId, ...callLater });
     // Lab/radiology "Done" when the doctor asked to see the results: back to the doctor's queue.
     const returnTo = action === 'complete' ? current.metadata?.returnTo as ReturnTo | undefined : undefined;
     const returned = returnTo?.queueId ? await returnToDoctor(client, auth, row, returnTo, 'results_ready', now) : null;

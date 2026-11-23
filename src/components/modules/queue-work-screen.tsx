@@ -159,7 +159,7 @@ export function QueueWorkScreen() {
     const entry = await post<Entry>('call-next', `/api/v1/queues/${encodeURIComponent(queueId)}/actions/call-next`, mine ? { mine: true } : {}, 'Could not call the next patient.');
     if (entry) setNotice(`Called ${entry.ticketNumber ?? ''} — ${entry.patientName ?? 'patient'}. Ask them to come in.`);
   }
-  async function act(entry: Entry, action: 'call' | 'start' | 'complete' | 'no_show', message: string) {
+  async function act(entry: Entry, action: 'call' | 'start' | 'complete' | 'no_show' | 'call_later', message: string) {
     const updated = await post<Entry>(`${entry.id}:${action}`, `/api/v1/queue-entries/${encodeURIComponent(entry.id)}/actions/${action}`, {}, 'The queue could not be updated.');
     if (updated) setNotice(`${updated.ticketNumber ?? 'Patient'} ${message}.${updated.returned?.returned ? ` Sent back to the doctor: ${updated.returned.queueName} (ticket ${updated.returned.ticketNumber ?? '—'}).` : updated.returned ? ` ${updated.returned.reason}` : ''}`);
   }
@@ -256,6 +256,7 @@ export function QueueWorkScreen() {
               ? <button type="button" disabled={Boolean(busy)} onClick={() => setFinishing(entry)} className={`${btn} btn-confirm`}>Finish consult…</button>
               : <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'complete', 'done')} className={`${btn} btn-confirm`}>Done</button>}
             {!isConsultQueue && entry.fromEntryId && !entry.returnToDoctor && <button type="button" disabled={Boolean(busy)} onClick={() => void sendBack(entry)} className={`${btn} btn-warn`}>Send back to doctor</button>}
+            {entry.status === 'called' && <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'call_later', 'will be called later; the next patient comes first')} className={`${btn} btn-secondary`}>Call later</button>}
             {entry.status === 'called' && <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'no_show', 'marked as no-show')} className={`${btn} btn-secondary`}>No-show</button>}
             {entry.payStatus && UNPAID.has(entry.payStatus.state) && <button type="button" disabled={Boolean(busy)} onClick={() => { setAllowing(entry); setAllowReason(''); }} className={`${btn} btn-warn`}>Allow without payment</button>}
           </>}

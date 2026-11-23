@@ -4,6 +4,7 @@
 //   waiting -> called -> in_service -> completed
 //   waiting | called -> no_show
 //   waiting | called -> cancelled          (patient left / entered in error)
+//   called -> waiting  ("Call later": not here yet; back in line after the others of the same priority)
 
 export const QUEUE_PRIORITIES = ['emergency', 'urgent', 'routine'] as const;
 export type QueuePriority = (typeof QUEUE_PRIORITIES)[number];
@@ -12,7 +13,7 @@ export const QUEUE_ENTRY_STATUSES = ['waiting', 'called', 'in_service', 'complet
 export type QueueEntryStatus = (typeof QUEUE_ENTRY_STATUSES)[number];
 export const ACTIVE_QUEUE_STATUSES: readonly QueueEntryStatus[] = ['waiting', 'called', 'in_service'];
 
-export const QUEUE_ENTRY_ACTIONS = ['call', 'start', 'complete', 'no_show', 'cancel'] as const;
+export const QUEUE_ENTRY_ACTIONS = ['call', 'start', 'complete', 'no_show', 'cancel', 'call_later'] as const;
 export type QueueEntryAction = (typeof QUEUE_ENTRY_ACTIONS)[number];
 
 interface Rule { from: readonly QueueEntryStatus[]; to: QueueEntryStatus; reasonRequired: boolean; label: string }
@@ -22,6 +23,7 @@ export const QUEUE_ENTRY_RULES: Record<QueueEntryAction, Rule> = {
   complete: { from: ['in_service', 'called'], to: 'completed', reasonRequired: false, label: 'Complete' },
   no_show: { from: ['waiting', 'called'], to: 'no_show', reasonRequired: false, label: 'No-show' },
   cancel: { from: ['waiting', 'called'], to: 'cancelled', reasonRequired: true, label: 'Cancel' },
+  call_later: { from: ['called'], to: 'waiting', reasonRequired: false, label: 'Call later' },
 };
 
 export function isQueueEntryAction(value: string): value is QueueEntryAction {
@@ -44,7 +46,7 @@ export function normalizeQueuePriority(value: string | null | undefined): QueueP
 export const QUEUE_ORDER_SQL = `CASE lower(coalesce(qe.priority, ''))
     WHEN 'emergency' THEN 0 WHEN 'stat' THEN 0 WHEN 'critical' THEN 0 WHEN 'resuscitation' THEN 0
     WHEN 'urgent' THEN 1 WHEN 'high' THEN 1 WHEN 'priority' THEN 1
-    ELSE 2 END, qe.joined_at ASC, qe.id ASC`;
+    ELSE 2 END, COALESCE((qe.metadata->>'callLaterAt')::timestamptz, qe.joined_at) ASC, qe.id ASC`;
 
 /** Which timestamp an action stamps. */
 export function timestampColumnFor(action: QueueEntryAction): 'called_at' | 'service_started_at' | 'completed_at' | null {

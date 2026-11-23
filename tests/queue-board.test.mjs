@@ -83,13 +83,13 @@ test('priorities: emergency, urgent, routine; legacy free text is normalised', (
   assert.equal(workflow.normalizeQueuePriority('STAT'), 'emergency');
   assert.equal(workflow.normalizeQueuePriority('High'), 'urgent');
   assert.equal(workflow.normalizeQueuePriority(null), 'routine');
-  assert.match(workflow.QUEUE_ORDER_SQL, /WHEN 'emergency' THEN 0[\s\S]*WHEN 'urgent' THEN 1[\s\S]*ELSE 2 END, qe\.joined_at ASC/);
+  assert.match(workflow.QUEUE_ORDER_SQL, /WHEN 'emergency' THEN 0[\s\S]*WHEN 'urgent' THEN 1[\s\S]*ELSE 2 END, COALESCE\(\(qe\.metadata->>'callLaterAt'\)::timestamptz, qe\.joined_at\) ASC/);
   assert.equal(workflow.formatTicket('emergency', 7), 'E-007');
 });
 
 test('lifecycle: waiting -> called -> in_service -> completed, no-show and cancel from waiting/called', () => {
   assert.deepEqual(workflow.availableQueueEntryActions('waiting'), ['call', 'no_show', 'cancel']);
-  assert.deepEqual(workflow.availableQueueEntryActions('called'), ['start', 'complete', 'no_show', 'cancel']);
+  assert.deepEqual(workflow.availableQueueEntryActions('called'), ['start', 'complete', 'no_show', 'cancel', 'call_later']);
   assert.deepEqual(workflow.availableQueueEntryActions('in_service'), ['complete']);
   for (const closed of ['completed', 'no_show', 'cancelled']) assert.deepEqual(workflow.availableQueueEntryActions(closed), []);
 });
