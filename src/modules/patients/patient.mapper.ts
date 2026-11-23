@@ -36,6 +36,7 @@ export interface PatientRow {
   merged_into_patient_id: string | null;
   identity_status?: string | null;
   provisional_code?: string | null;
+  mother_patient_id?: string | null;
   metadata: Record<string, unknown>;
   created_at: Date;
   updated_at: Date;
@@ -148,6 +149,7 @@ export function mapToPatientDTO(row: PatientRow): Patient {
     identity_status: row.identity_status ?? 'identified',
     merged_into_patient_id: row.merged_into_patient_id ?? null,
     provisional_code: row.provisional_code ?? null,
+    mother_patient_id: row.mother_patient_id ?? null,
     created_at: row.created_at.toISOString(),
     updated_at: row.updated_at.toISOString(),
   };

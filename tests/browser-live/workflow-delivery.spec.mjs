@@ -5,7 +5,7 @@ import { apiAs, hasCredentials, login, settle, testPatientWithVisit, visibleErro
 
 const localDateTime = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
-test('maternity: midwife records the delivery and newborn', async ({ page }) => {
+test('maternity: midwife records the delivery and newborn; the baby is registered as a patient linked to the mother', async ({ page, browser }) => {
   test.skip(!['MIDWIFE', 'OBSTETRICIAN', 'RECEPTION'].every(hasCredentials), 'TEST- logins not configured');
   const { patient, name } = await testPatientWithVisit('TEST-PW-MAT', 'female');
   const midwife = await apiAs('MIDWIFE'); const obstetrician = await apiAs('OBSTETRICIAN');
@@ -37,4 +37,23 @@ test('maternity: midwife records the delivery and newborn', async ({ page }) => 
   expect(detail.stage ?? detail.pregnancy?.stage).toBe('postnatal');
   expect(problems, problems.join('\n')).toEqual([]);
   expect(await visibleErrors(page)).toEqual([]);
+
+  // M7 (owner 2026-11-23): the baby gets their own patient record (own MRN), linked to the mother.
+  test.skip(!hasCredentials('ADMIN'), 'admin login not configured');
+  const adminContext = await browser.newContext(); const admin = await adminContext.newPage();
+  await login(admin, 'ADMIN');
+  await admin.goto(`/maternity?open=${pregnancy.id}`); await settle(admin);
+  await admin.getByRole('button', { name: 'Register as patient' }).first().click();
+  await expect(admin.getByRole('status').filter({ hasText: /registered as a patient \(MRN-\d+\), linked to the mother/ })).toBeVisible({ timeout: 30_000 });
+  const baby = admin.getByRole('link', { name: "Open baby's record" }).first();
+  await expect(baby).toBeVisible();
+  await baby.click(); await settle(admin);
+  await expect(admin.getByRole('heading', { level: 1 })).toContainText(`Baby of ${name}`);
+  await expect(admin.getByRole('region', { name: 'Mother' })).toBeVisible();
+  await admin.getByRole('link', { name: "Open the mother's record" }).click(); await settle(admin);
+  await expect(admin.getByRole('region', { name: 'Babies' })).toContainText(`Baby of ${name}`);
+  // Registering the same baby twice is refused.
+  const newborn = (await midwife('GET', `/maternity/pregnancies/${pregnancy.id}`)).newborns[0];
+  await expect((await apiAs('ADMIN'))('POST', `/newborns/${newborn.id}/register-patient`, {})).rejects.toThrow(/-> 409 This baby is already registered/);
+  await adminContext.close();
 });

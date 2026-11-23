@@ -327,13 +327,13 @@ export async function getPregnancy(organizationId: string, id: string, now = new
   const result = await query<Record<string, unknown>>(`${PREGNANCY_SELECT} WHERE ar.id = $1 AND p.organization_id = $2`, [id, organizationId]);
   if (!result.rows[0]) throw new NotFoundError('Pregnancy record was not found.');
   const newborns = await query<Record<string, unknown>>(`SELECT nb.id, nb.newborn_number, nb.birth_order, nb.sex_at_birth, nb.birth_at, nb.birth_weight_g, nb.apgar_1_minute, nb.apgar_5_minute,
-      nb.resuscitation_required, nb.nicu_required, nb.metadata FROM hms.newborn_records nb JOIN hms.delivery_records d ON d.id = nb.delivery_id WHERE d.antenatal_id = $1 ORDER BY nb.birth_order`, [id]);
+      nb.resuscitation_required, nb.nicu_required, nb.metadata, nb.newborn_patient_id FROM hms.newborn_records nb JOIN hms.delivery_records d ON d.id = nb.delivery_id WHERE d.antenatal_id = $1 ORDER BY nb.birth_order`, [id]);
   const checks = await query<Record<string, unknown>>(`SELECT postpartum_number, assessed_at, postpartum_day, blood_pressure_systolic, blood_pressure_diastolic, bleeding_status, breastfeeding_status, status
       FROM hms.postpartum_records WHERE antenatal_id = $1 ORDER BY assessed_at`, [id]);
   return {
     ...mapPregnancy(result.rows[0], now),
     newborns: newborns.rows.map((n) => ({ id: n.id, newbornNumber: n.newborn_number, birthOrder: n.birth_order, sexAtBirth: n.sex_at_birth, birthAt: iso(n.birth_at),
-      birthWeightG: num(n.birth_weight_g), apgar1: n.apgar_1_minute, apgar5: n.apgar_5_minute, resuscitationRequired: n.resuscitation_required, needsReview: n.nicu_required,
+      birthWeightG: num(n.birth_weight_g), apgar1: n.apgar_1_minute, apgar5: n.apgar_5_minute, resuscitationRequired: n.resuscitation_required, needsReview: n.nicu_required, newbornPatientId: n.newborn_patient_id ?? null,
       alerts: (n.metadata as Record<string, unknown> | null)?.alerts ?? [] })),
     postnatalChecks: checks.rows.map((c) => ({ number: c.postpartum_number, assessedAt: iso(c.assessed_at), day: c.postpartum_day,
       bp: c.blood_pressure_systolic ? `${c.blood_pressure_systolic}/${c.blood_pressure_diastolic}` : null, bleeding: c.bleeding_status, breastfeeding: c.breastfeeding_status, status: c.status })),

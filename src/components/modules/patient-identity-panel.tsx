@@ -13,11 +13,12 @@ const s = (r: Row | null | undefined, k: string) => (r && r[k] != null ? String(
 const when = (v: string) => (v ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Mogadishu' }).format(new Date(v)) : '');
 
 export function PatientIdentityPanel({ token, patient, canLink, onLinked }: {
-  token: string; patient: { id: string; identity_status?: string | null; merged_into_patient_id?: string | null; provisional_code?: string | null; preferred_name?: string | null };
+  token: string; patient: { id: string; identity_status?: string | null; merged_into_patient_id?: string | null; provisional_code?: string | null; preferred_name?: string | null; mother_patient_id?: string | null };
   canLink: boolean; onLinked: (realPatientId: string) => void;
 }) {
   const status = patient.identity_status ?? 'identified';
   const [linked, setLinked] = useState<Row[]>([]);
+  const [babies, setBabies] = useState<Row[]>([]);
   const [open, setOpen] = useState(false);
   const [real, setReal] = useState<PickedPatient | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,7 +28,7 @@ export function PatientIdentityPanel({ token, patient, canLink, onLinked }: {
     if (status !== 'identified') return;
     const c = new AbortController();
     fetch(`/api/v1/patients/${encodeURIComponent(patient.id)}/linked-records`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: c.signal })
-      .then((r) => r.json()).then((b: { data?: Row[] }) => setLinked(Array.isArray(b.data) ? b.data : [])).catch(() => { /* optional panel */ });
+      .then((r) => r.json()).then((b: { data?: { temporaryRecords?: Row[]; babies?: Row[] } }) => { setLinked(b.data?.temporaryRecords ?? []); setBabies(b.data?.babies ?? []); }).catch(() => { /* optional panel */ });
     return () => c.abort();
   }, [token, patient.id, status]);
 
@@ -66,10 +67,13 @@ export function PatientIdentityPanel({ token, patient, canLink, onLinked }: {
     <p className="mt-1 text-sm">Its visits and notes are kept here with their history. <Link className="font-bold underline" href={`/patients/${encodeURIComponent(patient.merged_into_patient_id)}`}>Open the real patient record</Link></p>
   </section>;
 
-  if (!linked.length) return null;
-  return <section aria-label="Linked temporary records" className="rounded-2xl border border-sky-200 bg-white p-4">
+  // M7: mother and baby links.
+  const family = <>{patient.mother_patient_id && <section aria-label="Mother" className="rounded-2xl border border-pink-200 bg-pink-50 p-4 text-pink-950"><p className="font-bold">Newborn registered from Maternity</p><p className="mt-1 text-sm"><Link className="font-bold underline" href={`/patients/${encodeURIComponent(patient.mother_patient_id)}`}>Open the mother's record</Link></p></section>}
+    {babies.length > 0 && <section aria-label="Babies" className="rounded-2xl border border-pink-200 bg-white p-4"><p className="font-bold text-slate-900">Babies registered as patients</p><ul className="mt-2 grid gap-1 text-sm">{babies.map((b) => <li key={s(b, 'id')}><Link className="font-semibold text-pink-800 underline" href={`/patients/${encodeURIComponent(s(b, 'id'))}`}>{s(b, 'preferred_name') || 'Baby'}</Link><span className="text-slate-600"> · {s(b, 'medical_record_number')} · {s(b, 'newborn_number')}{s(b, 'birth_at') ? ` · born ${when(s(b, 'birth_at'))}` : ''}</span></li>)}</ul></section>}</>;
+  if (!linked.length) return patient.mother_patient_id || babies.length ? family : null;
+  return <>{family}<section aria-label="Linked temporary records" className="rounded-2xl border border-sky-200 bg-white p-4">
     <p className="font-bold text-slate-900">Earlier temporary records linked to this patient</p>
     <ul className="mt-2 grid gap-1 text-sm">{linked.map((r) => <li key={s(r, 'id')}><Link className="font-semibold text-sky-800 underline" href={`/patients/${encodeURIComponent(s(r, 'id'))}`}>{s(r, 'temporary_name') || 'Temporary record'}</Link>
       <span className="text-slate-600"> · linked {when(s(r, 'linked_at'))}{s(r, 'evidence_reference') ? ` · ${s(r, 'evidence_reference')}` : ''}</span></li>)}</ul>
-  </section>;
+  </section></>;
 }

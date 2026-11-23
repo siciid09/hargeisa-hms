@@ -183,7 +183,10 @@ export class PatientController {
         LEFT JOIN LATERAL (SELECT occurred_at, reason, evidence_reference FROM hms.patient_identity_history
           WHERE patient_id = p.id AND action_type = 'identity_reconciled' ORDER BY occurred_at DESC LIMIT 1) h ON true
         WHERE p.organization_id = $1 AND p.merged_into_patient_id = $2 ORDER BY p.created_at DESC`, [organizationId, patientId]);
-      return successResponse(result.rows);
+      const babies = await query(`SELECT b.id, b.medical_record_number, b.preferred_name, nb.newborn_number, nb.birth_at
+        FROM hms.newborn_records nb JOIN hms.patients b ON b.id = nb.newborn_patient_id AND b.organization_id = $1
+        WHERE nb.mother_patient_id = $2 ORDER BY nb.birth_at DESC`, [organizationId, patientId]);
+      return successResponse({ temporaryRecords: result.rows, babies: babies.rows });
     } catch (error) {
       return errorResponse(error);
     }

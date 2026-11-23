@@ -110,6 +110,8 @@ export const PatientManagementRecordSchema = z.object({
   identity_status: z.string().optional(),
   merged_into_patient_id: z.string().nullable().optional(),
   provisional_code: z.string().nullable().optional(),
+  // M7: a baby registered from Maternity keeps a link to the mother.
+  mother_patient_id: z.string().nullable().optional(),
   created_at: z.string(),
   updated_at: z.string(),
 });

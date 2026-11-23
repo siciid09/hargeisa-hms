@@ -15,7 +15,7 @@ type Pregnancy = {
   lmpDate: string | null; eddDate: string | null; gestationalAge: { weeks: number; days: number } | null; highRisk: boolean; highRiskReasons: string | null;
   lastBp: string | null; nextVisitAt: string | null; labourAdmittedAt: string | null; dilationCm: number | null; deliveredAt: string | null; deliveryMode: string | null;
   newbornCount: number; alerts: Array<{ at: string; message: string }>; closeReason: { reason: string; details: string } | null; availableActions: MaternityAction[];
-  newborns?: Array<{ id: string; newbornNumber: string; sexAtBirth: string; birthWeightG: number | null; apgar1: number; apgar5: number; needsReview: boolean; alerts: string[] }>;
+  newborns?: Array<{ id: string; newbornNumber: string; sexAtBirth: string; birthWeightG: number | null; apgar1: number; apgar5: number; needsReview: boolean; newbornPatientId?: string | null; alerts: string[] }>;
   postnatalChecks?: Array<{ number: string; assessedAt: string; day: number; bp: string | null; bleeding: string | null; breastfeeding: string | null; status: string }>;
   labourProgress?: Array<{ at: string; cervicalDilationCm: number; fetalHeartRate: number }>;
 };
@@ -76,6 +76,13 @@ export function MaternityWorkspace() {
   async function open(id: string) {
     try { setSelected(await api<Pregnancy>(`/api/v1/maternity/pregnancies/${encodeURIComponent(id)}`)); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not open the record.'); }
   }
+  // M7: the baby gets their own patient record (own MRN), linked to the mother.
+  async function registerBaby(newbornId: string, pregnancyId: string) {
+    try {
+      const r = await api<{ medicalRecordNumber: string; newbornNumber: string }>(`/api/v1/newborns/${encodeURIComponent(newbornId)}/register-patient`, { method: 'POST', body: '{}' }, 'The baby could not be registered.');
+      setNotice(`${r.newbornNumber} registered as a patient (${r.medicalRecordNumber}), linked to the mother.`); await open(pregnancyId);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The baby could not be registered.'); }
+  }
   async function afterAction(message: string, id: string) { setNotice(message); setActing(null); setReload((v) => v + 1); await open(id); }
 
   if (!canRead) return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account does not have permission to view maternity.</p>;
@@ -112,7 +119,7 @@ export function MaternityWorkspace() {
           </dl>
           {selected.alerts.length > 0 && <div className="rounded-xl bg-rose-50 p-3"><h3 className="text-xs font-semibold uppercase text-rose-800">Alerts</h3><ul className="mt-1 space-y-0.5 text-sm text-rose-900">{selected.alerts.map((a, i) => <li key={i}>{when(a.at)} — {a.message}</li>)}</ul></div>}
           {selected.labourProgress && selected.labourProgress.length > 0 && <div><h3 className="text-xs font-semibold uppercase text-slate-500">Partograph</h3><ul className="text-sm">{selected.labourProgress.map((p, i) => <li key={i}>{when(p.at)} — {p.cervicalDilationCm} cm, FHR {p.fetalHeartRate}</li>)}</ul></div>}
-          {selected.newborns && selected.newborns.length > 0 && <div><h3 className="text-xs font-semibold uppercase text-slate-500">Newborns</h3><ul className="text-sm">{selected.newborns.map((n) => <li key={n.id} className={n.needsReview ? 'text-rose-800' : ''}>{n.newbornNumber} · {human(n.sexAtBirth)} · {n.birthWeightG} g · Apgar {n.apgar1}/{n.apgar5}{n.needsReview ? ' · needs review' : ''}</li>)}</ul></div>}
+          {selected.newborns && selected.newborns.length > 0 && <div><h3 className="text-xs font-semibold uppercase text-slate-500">Newborns</h3><ul className="text-sm">{selected.newborns.map((n) => <li key={n.id} className={n.needsReview ? 'text-rose-800' : ''}>{n.newbornNumber} · {human(n.sexAtBirth)} · {n.birthWeightG} g · Apgar {n.apgar1}/{n.apgar5}{n.needsReview ? ' · needs review' : ''}{n.newbornPatientId ? <a href={`/patients/${encodeURIComponent(n.newbornPatientId)}`} className="ml-2 font-semibold text-emerald-800 underline">Open baby's record</a> : permissions.has('patients.create') ? <button type="button" onClick={() => void registerBaby(n.id, selected.id)} className="ml-2 rounded-md border border-emerald-700 px-2 py-0.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50">Register as patient</button> : null}</li>)}</ul></div>}
           {selected.postnatalChecks && selected.postnatalChecks.length > 0 && <div><h3 className="text-xs font-semibold uppercase text-slate-500">Postnatal checks</h3><ul className="text-sm">{selected.postnatalChecks.map((c) => <li key={c.number}>Day {c.day} · BP {c.bp ?? '—'} · bleeding {c.bleeding} · {human(c.breastfeeding)}{c.status === 'discharged' ? ' · discharged' : ''}</li>)}</ul></div>}
           {selected.availableActions.length > 0 && <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">{selected.availableActions.filter((a) => permissions.has(MATERNITY_RULES[a].permission)).map((a) =>
             <button key={a} type="button" onClick={() => setActing(a)} className={`${buttonClass} ${a === 'close' ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-700 text-white'}`}>{MATERNITY_RULES[a].label}</button>)}</div>}
