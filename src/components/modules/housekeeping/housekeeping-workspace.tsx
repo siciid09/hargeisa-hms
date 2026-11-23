@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateTimeField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -133,11 +134,8 @@ export function HousekeepingWorkspace() {
   function act(action: string, payload: Row) { if (!selectedTask) return; return mutate(`${selectedId}:${action}`, `/api/v1/housekeeping/${encodeURIComponent(selectedId)}/${action}`, payload); }
   const scheduledEditable = ['requested', 'scheduled', 'assigned'].includes(status);
 
-  return <main className={styles.page}>
-    <header className={styles.pageHeader}>
-      <div><p className={styles.eyebrow}>Facilities operations <span>•</span> Housekeeping</p><h1>Housekeeping operations</h1><p className={styles.intro}>Manage room and area cleaning requests, assignments, completion, and optional operational verification.</p></div>
-      <label className={styles.scopeLabel}>Facility<select value={facilityId} onChange={(event) => { setFacilityId(event.target.value); setDepartmentId(''); }} disabled={loadingOptions}><option value="">All authorized facilities</option>{facilities.map((item) => <option key={value(item, 'id')} value={value(item, 'id')}>{value(item, 'name')}</option>)}</select></label>
-    </header>
+  return <DsPage area="operations" className={styles.page}>
+    <DsPageHeader title="Housekeeping operations" description="Manage room and area cleaning requests, assignments, completion, and optional operational verification." icon="broom" actions={<><label className={styles.scopeLabel}>Facility<select value={facilityId} onChange={(event) => { setFacilityId(event.target.value); setDepartmentId(''); }} disabled={loadingOptions}><option value="">All authorized facilities</option>{facilities.map((item) => <option key={value(item, 'id')} value={value(item, 'id')}>{value(item, 'name')}</option>)}</select></label></>} />
     {(error || notice) && <div className={error ? styles.errorNotice : styles.successNotice} role={error ? 'alert' : 'status'}>{error || notice}</div>}
 
     <section className={styles.metricGrid} aria-label="Operational Housekeeping summary">
@@ -201,7 +199,7 @@ export function HousekeepingWorkspace() {
     </section>}
     {!loadingOptions && !facilities.length && <div className={styles.accessNotice} role="status"><strong>No Housekeeping scope is configured for this account.</strong><span>Ask an administrator to assign the minimum Housekeeping permissions at the appropriate facility or department scope.</span></div>}
     <footer className={styles.footer}><span>Housekeeping V1 · Operational workflow</span><span>Task versioning and server-attributed history enabled</span></footer>
-  </main>;
+  </DsPage>;
 }
 
 function Metric({ label, value: count, hint, tone }: { label: string; value: number; hint: string; tone: string }) { return <article className={styles.metricCard}><div className={`${styles.metricTop} ${styles[`metric_${tone}`]}`}><span className={styles.metricIcon} aria-hidden="true">{label.slice(0, 1)}</span><span className={styles.metricTotal}>{count}</span></div><h2>{label}</h2><p>{hint}</p></article>; }
