@@ -13,11 +13,11 @@ import {
   type SessionAction,
 } from '@/modules/surgery/surgery.workflow';
 import { humanizeLabel } from '@/lib/labels';
-import { RecordLink } from '@/components/ui/record-link';
+import { RecordLink, useOpenFromUrl } from '@/components/ui/record-link';
 
 type SurgeryRequest = { id: string; requestNumber: string; procedureName: string; urgency: string | null; requestedAt: string | null; reason: string | null;
   patientId: string; patientName: string | null; patientMrn: string | null; facilityId: string; requestedByName: string | null; hasEncounter: boolean };
-type Session = { id: string; sessionNumber: string; status: string; procedureName: string | null; urgency: string | null; scheduledStartAt: string | null; scheduledEndAt: string | null;
+type Session = { id: string; requestId?: string | null; sessionNumber: string; status: string; procedureName: string | null; urgency: string | null; scheduledStartAt: string | null; scheduledEndAt: string | null;
   actualStartAt: string | null; actualEndAt: string | null; cancellationReason: string | null; patientId: string; patientName: string | null; patientMrn: string | null;
   theatreName: string | null; surgeonName: string | null; anaesthetistName: string | null; scrubNurseName: string | null; circulatingNurseName: string | null;
   hasSurgicalConsent: boolean; checklist: { signIn: string | null; timeOut: string | null; signOut: string | null }; availableActions: SessionAction[] };
@@ -61,6 +61,9 @@ export function SurgeryWorkspace() {
   const [requesting, setRequesting] = useState(false);
   const [scheduling, setScheduling] = useState<SurgeryRequest | null>(null);
   const [acting, setActing] = useState<{ session: Session; action: SessionAction } | null>(null);
+  // Opened from a link (?open=<request or session id>): find the view that holds it, then scroll to it.
+  const [focusId, setFocusId] = useState<string | null>(null);
+  useOpenFromUrl((id) => { setFocusId(id); });
 
   const api = useCallback(async <T,>(path: string, init?: RequestInit, fallback = 'Surgery could not be loaded.') => {
     const headers = new Headers(init?.headers);
@@ -86,6 +89,25 @@ export function SurgeryWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, token, view, reload, requestKey, permissions]);
 
+  useEffect(() => {
+    if (!focusId || !token) return;
+    let cancelled = false;
+    void (async () => {
+      for (const v of VIEWS.map((x) => x.value)) {
+        const b = await api<Board>(`/api/v1/surgery/board?view=${v}`).catch(() => null);
+        if (cancelled || !b) continue;
+        if (b.requests.some((r) => r.id === focusId) || b.sessions.some((x) => x.id === focusId || x.requestId === focusId)) { setView(v); return; }
+      }
+      if (!cancelled) setNotice('That surgery record is not on the board (it may belong to another facility).');
+    })();
+    return () => { cancelled = true; };
+  }, [focusId, token, api]);
+  useEffect(() => {
+    if (!focusId || loading) return;
+    document.querySelector(`[data-record-id="${focusId}"], [data-request-id="${focusId}"]`)?.scrollIntoView({ block: 'center' });
+  }, [focusId, loading, board]);
+  const focusRing = (ids: (string | null | undefined)[]) => (focusId && ids.includes(focusId) ? ' ring-4 ring-emerald-400' : '');
+
   const done = (message: string) => { setNotice(message); setActing(null); setScheduling(null); setRequesting(false); setReload((v) => v + 1); };
   if (!can('surgery.read')) return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account does not have permission to view surgery.</p>;
 
@@ -99,7 +121,7 @@ export function SurgeryWorkspace() {
     {loading ? <p className="text-sm text-slate-500">Loading…</p> : error ? <p role="alert" className="text-sm text-rose-800">{error}</p> : board && <>
       {(view === 'active' || view === 'requests') && board.requests.length > 0 && <section aria-label="Awaiting scheduling" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Awaiting scheduling ({board.requests.length})</h2>
-        <ul className="mt-2 divide-y divide-slate-100">{board.requests.map((r) => <li key={r.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <ul className="mt-2 divide-y divide-slate-100">{board.requests.map((r) => <li key={r.id} data-record-id={r.id} className={`flex flex-col gap-2 rounded-lg py-3 sm:flex-row sm:items-center sm:justify-between${focusRing([r.id])}`}>
           <div><p className="font-medium text-slate-900">{r.procedureName} <span className="ml-1 rounded bg-slate-100 px-1.5 text-xs font-bold uppercase text-slate-600">{r.urgency ?? 'elective'}</span></p>
             <p className="text-xs text-slate-500">{r.requestNumber} · <Link className="text-blue-700" href={`/patients/${encodeURIComponent(r.patientId)}`}>{r.patientName}</Link> (MRN {r.patientMrn}) · requested {when(r.requestedAt)}{r.requestedByName ? ` by ${r.requestedByName}` : ''}</p></div>
           {can('surgery.schedule') && <button type="button" onClick={() => setScheduling(r)} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>Schedule</button>}
@@ -107,7 +129,7 @@ export function SurgeryWorkspace() {
       </section>}
       {view !== 'requests' && <section aria-label="Theatre sessions" className="space-y-3">
         {board.sessions.length === 0 ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">No theatre sessions in this view.</p>
-          : board.sessions.map((s) => <article key={s.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          : board.sessions.map((s) => <article key={s.id} data-record-id={s.id} data-request-id={s.requestId ?? undefined} className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm${focusRing([s.id, s.requestId])}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div><p className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm font-semibold">{s.sessionNumber}</span><span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLE[s.status] ?? ''}`}>{STATUS_LABEL[s.status] ?? s.status}</span>
                 {s.urgency && s.urgency !== 'elective' && <span className="rounded bg-rose-100 px-1.5 text-xs font-bold uppercase text-rose-800">{s.urgency}</span>}</p>

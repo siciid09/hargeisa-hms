@@ -27,6 +27,10 @@ test('recordHref: every record kind opens a real page', async () => {
   assert.equal(recordHref('incident', ID), `/incidents?open=${ID}`);
   assert.equal(recordHref('transfer', ID), `/patient-transfers?open=${ID}`);
   assert.equal(recordHref('invoice', ID), `/billing?open=${ID}`);
+  // 2026-11-23: surgery requests/sessions, transport requests/trips and payments (receipt) open too.
+  assert.equal(recordHref('surgery', ID), `/surgery?open=${ID}`);
+  assert.equal(recordHref('transport', ID), `/transport?open=${ID}`);
+  assert.equal(recordHref('payment', ID), `/billing/receipts/${ID}`);
   assert.equal(recordHref('lab-order', ID), `/laboratory?open=${ID}`);
   assert.equal(recordHref('prescription', ID), `/pharmacy?open=${ID}`);
   assert.equal(recordHref('patient', ''), null);

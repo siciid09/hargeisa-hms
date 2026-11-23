@@ -1,4 +1,5 @@
 'use client';
+import { RecordLink } from '@/components/ui/record-link';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import Link from 'next/link';
@@ -93,7 +94,7 @@ export function ServiceRequestsOverview() {
         : <div className="overflow-x-auto"><table className="w-full min-w-[920px] text-left text-sm">
             <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr>{['Request', 'Patient', 'From → to', 'Status', 'Age', 'Worked in'].map((heading) => <th key={heading} className="px-4 py-3">{heading}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100">{rows.map((row) => <tr key={row.id} className="align-top">
-              <td className="px-4 py-3"><p className="font-semibold text-slate-900">{row.serviceName}</p><p className="text-xs text-slate-500">{row.requestNumber} · {human(row.requestType)}{row.priority ? ` · ${row.priority}` : ''}</p></td>
+              <td className="px-4 py-3"><p className="font-semibold text-slate-900">{row.serviceName}</p><p className="text-xs text-slate-500">{row.requestType === 'surgery' ? <RecordLink kind="surgery" id={row.id}>{row.requestNumber}</RecordLink> : row.requestNumber} · {human(row.requestType)}{row.priority ? ` · ${row.priority}` : ''}</p></td>
               <td className="px-4 py-3"><Link href={`/patients/${encodeURIComponent(row.patientId)}`} className="font-medium text-blue-800 hover:text-blue-950">{row.patientName || 'Patient'}</Link><p className="text-xs text-slate-500">MRN {row.patientMrn || '—'}</p></td>
               <td className="px-4 py-3 text-slate-700">{row.requestedDepartmentName || '—'} → {row.performerDepartmentName || '—'}{row.requestedByName && <p className="text-xs text-slate-500">by {row.requestedByName}</p>}</td>
               <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${row.isClosed ? 'bg-slate-100 text-slate-700' : 'bg-blue-50 text-blue-900'}`}>{human(row.status)}</span></td>

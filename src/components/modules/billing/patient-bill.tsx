@@ -1,4 +1,5 @@
 'use client';
+import { RecordLink } from '@/components/ui/record-link';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 // One clear patient bill (BILLING-PROPOSAL.md 2.5): totals, unpaid items by visit / stay, Take
@@ -96,7 +97,7 @@ export function PatientBill({ patientId }: { patientId: string }) {
     <section aria-label="Payments" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <h2 className="text-lg font-bold text-slate-900">Payments and receipts</h2>
       {bill.payments.length ? <table className="mt-2 w-full text-sm"><thead className="text-left text-xs uppercase text-slate-500"><tr><th className="py-2">Receipt</th><th>Date</th><th>Method</th><th className="text-right">Amount</th><th className="print:hidden" /></tr></thead>
-        <tbody className="divide-y divide-slate-100">{bill.payments.map((p) => <tr key={p.id}><td className="py-2 font-mono font-semibold">{p.receiptNumber}</td><td>{date(p.paidAt)}</td><td>{methodLabel(p.method)}{p.reference ? ` · ${p.reference}` : ''}{p.status !== 'completed' ? ` (${p.status})` : ''}</td>
+        <tbody className="divide-y divide-slate-100">{bill.payments.map((p) => <tr key={p.id}><td className="py-2 font-mono font-semibold"><RecordLink kind="payment" id={p.id}>{p.receiptNumber}</RecordLink></td><td>{date(p.paidAt)}</td><td>{methodLabel(p.method)}{p.reference ? ` · ${p.reference}` : ''}{p.status !== 'completed' ? ` (${p.status})` : ''}</td>
           <td className="text-right font-semibold tabular-nums">{money(p.amount, p.currency)}</td><td className="text-right print:hidden"><Link href={`/billing/receipts/${encodeURIComponent(p.id)}`} className="rounded-lg px-3 py-1.5 text-sm btn-tone btn-view">Receipt</Link></td></tr>)}</tbody></table>
         : <p className="mt-2 text-slate-500">No payments yet.</p>}
     </section>
@@ -142,7 +143,7 @@ function TakePayment({ bill, api, onClose, onDone }: { bill: Bill; api: <T>(path
     <aside role="dialog" aria-modal="true" aria-label="Take payment" className="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl">
       <header className="flex items-center justify-between border-b border-slate-200 p-5"><div><p className="text-xs font-bold uppercase tracking-[.14em] text-blue-700">Take payment</p><h2 className="text-xl font-bold">{bill.patient.name}</h2></div>
         <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full border border-slate-200"><Icon name="close" size={18} /></button></header>
-      {done ? <div className="flex-1 space-y-4 p-5"><p className="rounded-xl bg-emerald-50 p-4 text-lg font-bold text-emerald-900">Payment saved · {done.receiptNumber}</p>
+      {done ? <div className="flex-1 space-y-4 p-5"><p className="rounded-xl bg-emerald-50 p-4 text-lg font-bold text-emerald-900">Payment saved · <RecordLink kind="payment" id={done.paymentId}>{done.receiptNumber}</RecordLink></p>
         {Number(done.credit) > 0 && <p className="text-sm text-slate-700">{money(done.credit, cur)} was more than owed and is kept as credit on the account.</p>}
         <div className="flex gap-2"><Link href={`/billing/receipts/${encodeURIComponent(done.paymentId)}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm btn-tone btn-view"><Icon name="list" size={16} />Print receipt</Link><button type="button" onClick={onClose} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Done</button></div></div>
       : <div className="flex-1 space-y-4 overflow-y-auto p-5">
@@ -188,7 +189,7 @@ function TakeDeposit({ bill, api, onClose, onDone }: { bill: Bill; api: <T>(path
   return <div className="fixed inset-0 z-[120] flex justify-end bg-slate-950/40 print:hidden" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <aside role="dialog" aria-modal="true" aria-label="Take deposit" className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
       <header className="border-b border-slate-200 p-5"><p className="text-xs font-bold uppercase tracking-[.14em] text-blue-700">Admission deposit</p><h2 className="text-xl font-bold">{bill.patient.name}</h2><p className="text-sm text-slate-600">Kept as credit on the account and used against the stay invoice.</p></header>
-      {done ? <div className="flex-1 space-y-4 p-5"><p className="rounded-xl bg-emerald-50 p-4 text-lg font-bold text-emerald-900">Deposit saved · {done.receiptNumber}</p>
+      {done ? <div className="flex-1 space-y-4 p-5"><p className="rounded-xl bg-emerald-50 p-4 text-lg font-bold text-emerald-900">Deposit saved · <RecordLink kind="payment" id={done.paymentId}>{done.receiptNumber}</RecordLink></p>
         <div className="flex gap-2"><Link href={`/billing/receipts/${encodeURIComponent(done.paymentId)}`} className="inline-flex min-h-11 items-center rounded-xl px-4 text-sm btn-tone btn-view">Print receipt</Link><button type="button" onClick={onClose} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Done</button></div></div>
       : <div className="flex-1 space-y-4 p-5">
         <label className="block text-sm font-semibold text-slate-700">Amount (USD)<input className={field} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>

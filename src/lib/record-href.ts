@@ -2,7 +2,7 @@
 export type RecordKind =
   | 'patient' | 'clinical' | 'admission' | 'encounter' | 'staff'
   | 'incident' | 'referral' | 'transfer' | 'procedure' | 'pregnancy' | 'care-plan' | 'handover'
-  | 'prescription' | 'lab-order' | 'invoice';
+  | 'prescription' | 'lab-order' | 'invoice' | 'surgery' | 'transport' | 'payment';
 
 /** URL that opens a record. List pages open `?open=<id>` on load (see useOpenFromUrl). */
 export function recordHref(kind: RecordKind, id: string, opts: { patientId?: string | null } = {}): string | null {
@@ -24,5 +24,8 @@ export function recordHref(kind: RecordKind, id: string, opts: { patientId?: str
     case 'prescription': return `/pharmacy?open=${e}`;
     case 'lab-order': return `/laboratory?open=${e}`;
     case 'invoice': return `/billing?open=${e}`;
+    case 'surgery': return `/surgery?open=${e}`; // surgery request (case) or theatre session
+    case 'transport': return `/transport?open=${e}`; // transport request or trip
+    case 'payment': return `/billing/receipts/${e}`; // the payment's receipt
   }
 }
