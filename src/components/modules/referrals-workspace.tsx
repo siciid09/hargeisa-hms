@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -149,15 +150,8 @@ export function ReferralsWorkspace() {
     return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account does not have permission to view referrals.</p>;
   }
 
-  return <div className="space-y-5">
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Care coordination</p>
-        <h1 className="mt-1 text-2xl font-semibold text-slate-950">Referrals</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-600">Track referrals from request to completion. Accept or decline incoming requests, then complete them once the patient has been seen.</p>
-      </div>
-      {canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>New referral</button>}
-    </header>
+  return <DsPage area="clinical" className="space-y-5">
+    <DsPageHeader title="Referrals" description="Track referrals from request to completion. Accept or decline incoming requests, then complete them once the patient has been seen." icon="share" actions={<>{canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800 btn-tone btn-confirm`}>New referral</button>}</>} />
 
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
 
@@ -235,7 +229,7 @@ export function ReferralsWorkspace() {
     {createOpen && <CreateReferralDialog api={api} canReadDepartments={permissions.has('departments.read')}
       onClose={() => setCreateOpen(false)}
       onCreated={(row) => { setCreateOpen(false); setNotice('Referral created.'); setStatus('open'); setPage(1); setSelectedId(row.id); setReload((value) => value + 1); }} />}
-  </div>;
+  </DsPage>;
 }
 
 type Api = <T>(path: string, init?: RequestInit, fallback?: string) => Promise<Envelope<T>>;
