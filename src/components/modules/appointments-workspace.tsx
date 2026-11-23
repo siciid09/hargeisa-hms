@@ -1,4 +1,5 @@
 "use client";
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
@@ -720,11 +721,8 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
 
   if (!canRead) return <section className="mx-auto max-w-7xl p-6"><div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900"><strong>Appointment access is restricted</strong><p className="mt-2">Your account needs the appointments.read permission to view this organization’s schedule.</p></div></section>;
 
-  return <section className="mx-auto w-full max-w-[1680px] px-3 py-5 sm:px-5 lg:px-7" aria-labelledby="appointments-title">
-    <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div><div className="mb-2 flex items-center gap-2 text-xs font-bold tracking-[.16em] text-blue-700"><span className="h-2 w-2 rounded-full bg-emerald-500 ring-4 ring-emerald-100"/> OPERATIONS · {context.organizationName}</div><h1 id="appointments-title" className="text-3xl font-bold tracking-tight text-slate-900">Appointments</h1><p className="mt-1 text-sm text-slate-500">Manage patient appointments, schedules, and upcoming visits.</p></div>
-      <div className="flex items-center gap-2">{canCreate && <button disabled={!filtersReady} onClick={beginBooking} className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 btn-tone btn-confirm"><Icon name="plus" size={16}/> New Appointment</button>}</div>
-    </div>
+  return <DsPage area="clinical" className="mx-auto w-full max-w-[1680px] px-3 py-5 sm:px-5 lg:px-7" aria-labelledby="appointments-title">
+    <DsPageHeader title="Appointments" description="Manage patient appointments, schedules, and upcoming visits." icon="calendar-check" titleId="appointments-title" actions={<><div className="flex items-center gap-2">{canCreate && <button disabled={!filtersReady} onClick={beginBooking} className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 btn-tone btn-confirm"><Icon name="plus" size={16}/> New Appointment</button>}</div></>} />
 
     {dragError && <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><span>{dragError}</span><button onClick={() => setDragError('')} className="text-xs font-semibold text-amber-800 underline">Dismiss</button></div>}
     <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs" aria-label="Today's appointment summary">
@@ -905,5 +903,5 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
     {askReason && <ClinicalFormDialog title={askReason.title} description="The reason is saved with the appointment history." fields={[{ name: 'reason', label: askReason.label, type: 'textarea', required: true }]} submitLabel={askReason.submit}
       onClose={() => { askReason.cancel?.(); setAskReason(null); }}
       onSubmit={async (values) => { const why = String(values.reason ?? '').trim(); if (why.length < 3) throw new Error('Give a reason (at least 3 characters).'); await askReason.run(why); setAskReason(null); }} />}
-  </section>;
+  </DsPage>;
 }
