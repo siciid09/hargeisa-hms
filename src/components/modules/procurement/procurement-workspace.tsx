@@ -250,7 +250,7 @@ export function ProcurementWorkspace() {
   const pageCount = Math.max(1, Math.ceil(page.total / 25));
   const currentPage = Math.floor(offset / 25) + 1;
   const canEditSelected = selected?.kind === 'order' ? can('purchase_orders.update') && selected.data.status === 'draft' : selected?.kind === 'receipt' ? can('goods_receipts.update') && selected.data.status === 'draft' : false;
-  if (!canReadPO && !canReadGR) return <main className="mx-auto max-w-4xl p-6"><div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your role does not have permission to read Procurement records.</div></main>;
+  if (!canReadPO && !canReadGR) return <DsPage area="auto" className="mx-auto max-w-4xl p-6"><div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your role does not have permission to read Procurement records.</div></DsPage>;
 
   return <DsPage area="operations" className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
     <DsPageHeader title="Procurement" description="Purchase Orders, approval history, and controlled goods receiving into Inventory." icon="cart" actions={<><div className="flex gap-2">{tab === 'orders' && canCreatePO && <Button onClick={startCreateOrder}>New Purchase Order</Button>}{tab === 'receipts' && canCreateGR && <Button onClick={startCreateReceipt}>New Goods Receipt</Button>}</div></>} />

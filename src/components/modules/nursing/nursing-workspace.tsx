@@ -284,8 +284,8 @@ export function NursingWorkspace({ initialPatientId = '' }: { initialPatientId?:
   const selectedRequests=list(summary,'medicationRequests').filter((row)=>value(row,'status')==='active');
   const selectedPlans=list(summary,'carePlans');
 
-  if(!shell)return <main className="mx-auto max-w-7xl p-6"><p role="status" className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">Loading authenticated Nursing context…</p></main>;
-  if(!permissions.has('nursing_workspace.read'))return <main className="mx-auto max-w-4xl p-4 sm:p-8"><Panel title="Nursing workspace unavailable"><p className="text-sm text-slate-600">Your active role does not have permission to view the Nursing workspace.</p><Link className="mt-3 inline-block text-sm font-semibold text-blue-700 hover:underline" href="/dashboard">Return to dashboard</Link></Panel></main>;
+  if(!shell)return <DsPage area="auto" aria-busy="true" className="mx-auto max-w-7xl p-6"><p role="status" className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">Loading authenticated Nursing context…</p></DsPage>;
+  if(!permissions.has('nursing_workspace.read'))return <DsPage area="auto" className="mx-auto max-w-4xl p-4 sm:p-8"><Panel title="Nursing workspace unavailable"><p className="text-sm text-slate-600">Your active role does not have permission to view the Nursing workspace.</p><Link className="mt-3 inline-block text-sm font-semibold text-blue-700 hover:underline" href="/dashboard">Return to dashboard</Link></Panel></DsPage>;
 
   const sectionRows=(key:string)=>list(summary,key);
   const hasRead=(permission:string)=>permissions.has(permission);

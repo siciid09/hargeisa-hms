@@ -338,7 +338,7 @@ export function FacilitiesManagement({ token }: { token: string }) {
   }
 
   if (contextLoading) return <FacilitiesLoadingScreen/>;
-  if (contextError || !context) return <main className="dashboard"><div className="connection-notice dashboard-error" role="alert"><div className="notice-icon"><Icon name="shield" size={18}/></div><div><strong>Facility access could not be loaded</strong><p>{contextError || 'Your account context is unavailable.'}</p></div><button className="text-action" onClick={() => window.location.reload()}>Retry</button></div></main>;
+  if (contextError || !context) return <DsPage area="auto" className="dashboard"><div className="connection-notice dashboard-error" role="alert"><div className="notice-icon"><Icon name="shield" size={18}/></div><div><strong>Facility access could not be loaded</strong><p>{contextError || 'Your account context is unavailable.'}</p></div><button className="text-action" onClick={() => window.location.reload()}>Retry</button></div></DsPage>;
 
   return <>
       <DsPage area="organization" className="dashboard staff-workspace facilities-workspace facility-workspace">
@@ -430,5 +430,5 @@ function Field({ name, label, value, onChange, type = 'text', required = false, 
   </label>;
 }
 function Metric({ label, value, icon, tone, note, loading }: { label: string; value: string; icon: string; tone: string; note: string; loading: boolean }) { return <article className="metric-card staff-metric-card"><div className="metric-top"><span className={`metric-icon ${tone}`}><Icon name={icon} size={17}/></span><span className="metric-menu" aria-hidden="true">·</span></div>{loading ? <span className="staff-metric-skeleton"/> : <div className="metric-value">{value}</div>}<div className="metric-label">{label}</div><div className="metric-note"><i className="note-dot"/>{note}</div></article>; }
-function FacilitiesLoadingScreen() { return <main className="dashboard"><div className="staff-panel"><div className="staff-skeleton-title"/><div className="staff-skeleton-toolbar"/> <FacilitiesSkeleton/></div></main>; }
+function FacilitiesLoadingScreen() { return <DsPage area="auto" aria-busy="true" className="dashboard"><div className="staff-panel"><div className="staff-skeleton-title"/><div className="staff-skeleton-toolbar"/> <FacilitiesSkeleton/></div></DsPage>; }
 function FacilitiesSkeleton({ detail = false }: { detail?: boolean }) { return <div className={`staff-skeleton-table facility-skeleton ${detail ? 'facility-skeleton-detail' : ''}`} aria-label="Loading facility records">{Array.from({ length: detail ? 4 : 5 }, (_, index) => <div className="staff-skeleton-row" key={index}><i/><span><b/><b/></span><i/><i/><i/></div>)}</div>; }

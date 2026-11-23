@@ -55,7 +55,7 @@ export function PatientBill({ patientId }: { patientId: string }) {
     return () => window.clearTimeout(timer);
   }, [api, patientId, tick, token]);
 
-  if (!bill) return <main className="mx-auto max-w-6xl p-6">{error ? <p role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-800">{error}</p> : <p className="text-slate-500">Loading the bill…</p>}</main>;
+  if (!bill) return <DsPage area="auto" aria-busy={!error} className="mx-auto max-w-6xl p-6">{error ? <p role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-800">{error}</p> : <p className="text-slate-500">Loading the bill…</p>}</DsPage>;
   const cur = bill.currency;
   const owed = Number(bill.totals.owed);
   const tiles: [string, string, string][] = [['Charged', bill.totals.charged, 'text-slate-900'], ['Paid', bill.totals.paid, 'text-emerald-700'], ['Owed', bill.totals.owed, owed > 0 ? 'text-rose-700' : 'text-slate-900'], ['Credit', bill.totals.credit, 'text-blue-700']];

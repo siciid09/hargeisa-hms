@@ -185,8 +185,8 @@ export function EquipmentWorkspace({ mode }: Props) {
     void mutate(`/api/v1/asset-maintenance/${encodeURIComponent(String(detail.id))}/actions/${action}`, { expectedVersion: Number(detail.version), ...values });
   };
 
-  if (!shell) return <main className="p-6 text-sm text-slate-600">Loading authenticated workspace…</main>;
-  if (!canRead) return <main className="mx-auto max-w-5xl p-5 sm:p-8"><h1 className="text-2xl font-semibold text-slate-950">{mode === 'equipment' ? 'Equipment' : 'Asset Maintenance'}</h1><p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Your account does not have permission to view this workspace.</p></main>;
+  if (!shell) return <DsPage area="auto" aria-busy="true" className="p-6 text-sm text-slate-600">Loading authenticated workspace…</DsPage>;
+  if (!canRead) return <DsPage area="auto" className="mx-auto max-w-5xl p-5 sm:p-8"><h1 className="text-2xl font-semibold text-slate-950">{mode === 'equipment' ? 'Equipment' : 'Asset Maintenance'}</h1><p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Your account does not have permission to view this workspace.</p></DsPage>;
 
   const lifecycle = text(detail, 'lifecycleStatus');
   const workStatus = text(detail, 'workflowStatus');

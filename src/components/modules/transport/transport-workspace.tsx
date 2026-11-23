@@ -302,7 +302,7 @@ export function TransportWorkspace() {
     { id: 'active', label: 'Active trips' }, { id: 'history', label: 'History' },
   ];
 
-  if (!session) return <main className="p-6"><p role="status" className="text-sm text-slate-600">Loading your secure transport workspace…</p></main>;
+  if (!session) return <DsPage area="auto" aria-busy="true" className="p-6"><p role="status" className="text-sm text-slate-600">Loading your secure transport workspace…</p></DsPage>;
 
   return <DsPage area="clinical" className="mx-auto max-w-[1500px] space-y-5 p-4 sm:p-6 lg:p-8">
     <DsPageHeader title="Ambulance & Transport" description="Coordinate the local fleet, incoming transport requests, dispatches, and trip milestones." icon="ambulance" actions={<><div className="flex flex-wrap items-center gap-2">

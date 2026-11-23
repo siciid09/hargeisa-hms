@@ -157,8 +157,8 @@ export function MedicalGasWorkspace() {
     finally { setBusy(false); }
   }, [apiFetch, facilityId, read]);
 
-  if (!shell) return <main className="p-6 text-base text-slate-600">Loading…</main>;
-  if (!can('medical_gas.read')) return <main className="mx-auto max-w-5xl p-5 sm:p-8"><h1 className="text-2xl font-bold text-slate-950">Medical Gas</h1><p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-base text-amber-900">Your role does not include Medical Gas. Ask an administrator if you need it.</p></main>;
+  if (!shell) return <DsPage area="auto" aria-busy="true" className="p-6 text-base text-slate-600">Loading…</DsPage>;
+  if (!can('medical_gas.read')) return <DsPage area="auto" className="mx-auto max-w-5xl p-5 sm:p-8"><h1 className="text-2xl font-bold text-slate-950">Medical Gas</h1><p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-base text-amber-900">Your role does not include Medical Gas. Ask an administrator if you need it.</p></DsPage>;
 
   const s = snapshot;
   const counts = { gases: s?.services.length ?? 0, systems: s?.systems.length ?? 0, components: s?.components.length ?? 0, checklists: s?.templates.length ?? 0 };

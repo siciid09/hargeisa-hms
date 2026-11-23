@@ -248,16 +248,14 @@ export function ManagementDashboard() {
   ];
 
   if (!session || !context) {
-    return <main className="dashboard">
-      <div className="page-heading">
-        <div><div className="eyebrow"><span className="live-dot"/> HOSPITAL WORKSPACE</div><h1>Dashboard</h1><p>{error || 'Loading your organization overview…'}</p></div>
-      </div>
+    return <DsPage area="overview" className="dashboard" aria-busy={!error}>
+      <DsPageHeader title="Dashboard" description={error || 'Loading your organization overview…'} icon="grid" />
       {error ? <div role="alert" className="connection-notice dashboard-error"><div className="notice-icon"><Icon name="shield" size={18}/></div><div><strong>Account context could not be loaded</strong><p>{error}</p></div><button className="text-action" onClick={retryDashboard}>Retry</button></div> : <>
         <div className="metric-grid dashboard-metrics">{metricCards.map((card) => <MetricCard key={card.key} icon={card.icon} tone={card.tone} label={card.label} value={null} note={card.note} loading/>)}</div>
         <div className="dashboard-content-grid"><SectionSkeleton title="Today's schedule"/><SectionSkeleton title="Upcoming appointments"/></div>
         <div className="dashboard-bottom-grid"><SectionSkeleton title="Recent patients"/><SectionSkeleton title="Recent activity"/></div>
       </>}
-    </main>;
+    </DsPage>;
   }
 
   const cards = metricCards.filter((card) => card.permissions.every((permission) => permissionSet.has(permission)));

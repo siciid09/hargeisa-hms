@@ -418,7 +418,7 @@ export function RolesPermissionsManagement({ token }: { token: string }) {
   const selectedRolePermissionCount = draftIsDirty ? draftIds.length : (selectedRole?.permissionCount ?? assigned.length);
 
   if (!canReadRoles) {
-    return <main className="mx-auto max-w-5xl p-4 sm:p-7"><RestrictedState title="Roles access is restricted" detail="Your account needs roles.read to open the Roles & Permissions workspace." /></main>;
+    return <DsPage area="auto" className="mx-auto max-w-5xl p-4 sm:p-7"><RestrictedState title="Roles access is restricted" detail="Your account needs roles.read to open the Roles & Permissions workspace." /></DsPage>;
   }
 
   return (

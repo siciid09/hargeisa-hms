@@ -96,7 +96,7 @@ export function MySchedule() {
     return map;
   }, [data, days]);
 
-  if (!shell) return <main className="p-6">Loading…</main>;
+  if (!shell) return <DsPage area="auto" aria-busy="true" className="p-6">Loading…</DsPage>;
   const current = data?.shifts.find((s) => str(s, 'workflowStatus') === 'in_progress') ?? data?.shifts.find((s) => str(s, 'workflowStatus') === 'scheduled');
   const onShift = current && str(current, 'workflowStatus') === 'in_progress';
   const todaysAppointments = (data?.appointments ?? []).filter((a) => str(a, 'startsAt').slice(0, 10) === today);

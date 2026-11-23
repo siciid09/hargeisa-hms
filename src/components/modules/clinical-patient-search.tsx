@@ -107,7 +107,7 @@ export function ClinicalPatientSearch() {
   }, [submitted, token]);
 
   if (!canReadPatients) {
-    return <main className="mx-auto max-w-4xl p-4 sm:p-8"><section className="rounded-xl border border-amber-200 bg-white p-6" role="alert"><h1 className="text-lg font-semibold text-slate-900">Patient access required</h1><p className="mt-2 text-sm text-slate-600">Patient search is not available for your current permissions.</p></section></main>;
+    return <DsPage area="auto" className="mx-auto max-w-4xl p-4 sm:p-8"><section className="rounded-xl border border-amber-200 bg-white p-6" role="alert"><h1 className="text-lg font-semibold text-slate-900">Patient access required</h1><p className="mt-2 text-sm text-slate-600">Patient search is not available for your current permissions.</p></section></DsPage>;
   }
 
   const showResults = Boolean(submitted);

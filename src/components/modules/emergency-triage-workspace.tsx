@@ -273,7 +273,7 @@ export function EmergencyTriageWorkspace() {
     } finally { admissionCreationInFlightRef.current = false; setBusy(false); }
   }
 
-  if (!shell) return <main className="mx-auto max-w-7xl px-4 py-8"><div className={`${panel} p-6`}><h1 className="text-lg font-semibold text-slate-900">Loading Emergency workspace</h1><p className="mt-2 text-sm text-slate-600">Checking your hospital access…</p></div></main>;
+  if (!shell) return <DsPage area="auto" aria-busy="true" className="mx-auto max-w-7xl px-4 py-8"><div className={`${panel} p-6`}><h1 className="text-lg font-semibold text-slate-900">Loading Emergency workspace</h1><p className="mt-2 text-sm text-slate-600">Checking your hospital access…</p></div></DsPage>;
 
   return <DsPage area="clinical" className="mx-auto max-w-[1500px] space-y-5 px-4 py-6 lg:px-7">
     <DsPageHeader title="Emergency & Triage" description="Coordinate arrival, acuity, clinical care, and disposition in the patient’s encounter." icon="siren" actions={<><div className="flex flex-wrap gap-2"><Link className={secondary} href="/patients">Patients</Link><Link className={secondary} href="/appointments">Encounters</Link><button className={`${secondary} btn-tone btn-secondary`} type="button" onClick={refresh}>Refresh queue</button></div></>} />

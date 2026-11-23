@@ -386,7 +386,7 @@ export function QueueManagementWorkspace() {
     }
   }
 
-  if (!shell) return <main className="p-6" role="status">Loading your queue workspace…</main>;
+  if (!shell) return <DsPage area="auto" aria-busy="true" className="p-6" role="status">Loading your queue workspace…</DsPage>;
 
   return <DsPage area="clinical" className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
     <DsPageHeader title="Queue Management" description=<>Set up queues and see each live line. Mark every queue with what it is for (OPD clinic, pharmacy, laboratory, radiology, ward) so a doctor&rsquo;s consult outcome sends the patient to the right queue automatically. Doctors and department staff work their line on the <Link href="/queues/work" className="font-semibold text-blue-700 underline">My queue</Link> screen.</> icon="ticket" />

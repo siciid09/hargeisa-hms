@@ -186,7 +186,7 @@ export function SuppliersWorkspace() {
     notes: detail.supplier.notes,
   } : {};
 
-  if (!canRead) return <main className="mx-auto max-w-4xl p-6"><div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your role does not have permission to read Suppliers.</div></main>;
+  if (!canRead) return <DsPage area="auto" className="mx-auto max-w-4xl p-6"><div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your role does not have permission to read Suppliers.</div></DsPage>;
 
   return <DsPage area="operations" className="mx-auto max-w-[1500px] space-y-5 p-4 sm:p-6">
     <DsPageHeader title="Suppliers" description="Manage organization-scoped supplier details while retaining references in financial and inventory history." icon="truck" actions={<>{canCreate && <button type="button" onClick={() => { setActionError(''); setFormMode('create'); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">Add supplier</button>}</>} />

@@ -174,8 +174,8 @@ export function QueueWorkScreen() {
     if (updated?.returned?.returned) setNotice(`${updated.ticketNumber ?? 'Patient'} sent back to the doctor: ${updated.returned.queueName} (ticket ${updated.returned.ticketNumber ?? '—'}).`);
   }
 
-  if (!shell) return <main className="p-6" role="status">Loading…</main>;
-  if (!canRead) return <main className="mx-auto max-w-3xl p-6"><p className="rounded-xl bg-amber-50 p-4 text-amber-900">Your role does not include access to patient queues. Ask an administrator if you need it.</p></main>;
+  if (!shell) return <DsPage area="auto" aria-busy="true" className="p-6" role="status">Loading…</DsPage>;
+  if (!canRead) return <DsPage area="auto" className="mx-auto max-w-3xl p-6"><p className="rounded-xl bg-amber-50 p-4 text-amber-900">Your role does not include access to patient queues. Ask an administrator if you need it.</p></DsPage>;
 
   const waiting = board?.entries.filter((e) => e.status === 'waiting') ?? [];
   const serving = board?.entries.filter((e) => e.status === 'called' || e.status === 'in_service') ?? [];

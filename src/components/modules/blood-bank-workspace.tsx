@@ -407,7 +407,7 @@ export function BloodBankWorkspace() {
   };
 
   if (!shell || !token) return <div className="p-8 text-sm text-slate-600">Loading authenticated workspace…</div>;
-  if (!visibleSections.length) return <main className="mx-auto max-w-5xl p-5"><section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950"><h1 className="text-lg font-semibold">Blood Bank access required</h1><p className="mt-2">Your account has no Blood Bank read permission. Ask an administrator to assign the appropriate role.</p></section></main>;
+  if (!visibleSections.length) return <DsPage area="auto" className="mx-auto max-w-5xl p-5"><section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950"><h1 className="text-lg font-semibold">Blood Bank access required</h1><p className="mt-2">Your account has no Blood Bank read permission. Ask an administrator to assign the appropriate role.</p></section></DsPage>;
 
   return <DsPage area="clinical" className="mx-auto max-w-[1600px] space-y-5 p-4 sm:p-6 lg:p-8">
     <DsPageHeader title="Blood Bank & Transfusion" description="Donor qualification, inventory, compatibility evidence, issue, administration and traceability." icon="droplet" actions={<><div className="flex flex-wrap items-end gap-3">
