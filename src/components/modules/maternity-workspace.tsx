@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
@@ -78,12 +79,8 @@ export function MaternityWorkspace() {
   async function afterAction(message: string, id: string) { setNotice(message); setActing(null); setReload((v) => v + 1); await open(id); }
 
   if (!canRead) return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account does not have permission to view maternity.</p>;
-  return <div className="space-y-5">
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div><p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Maternity</p><h1 className="mt-1 text-2xl font-semibold text-slate-950">Maternity</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-600">Antenatal → labour → delivery → postnatal. Danger signs (hypertension, abnormal fetal heart rate, haemorrhage, low Apgar) are flagged automatically.</p></div>
-      {permissions.has('antenatal.create') && <button type="button" onClick={() => setRegistering(true)} className={`${buttonClass} bg-blue-700 px-4 text-white btn-tone btn-confirm`}>Register pregnancy</button>}
-    </header>
+  return <DsPage area="clinical" className="space-y-5">
+    <DsPageHeader title="Maternity" description="Antenatal → labour → delivery → postnatal. Danger signs (hypertension, abnormal fetal heart rate, haemorrhage, low Apgar) are flagged automatically." icon="baby" actions={<>{permissions.has('antenatal.create') && <button type="button" onClick={() => setRegistering(true)} className={`${buttonClass} bg-blue-700 px-4 text-white btn-tone btn-confirm`}>Register pregnancy</button>}</>} />
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
     <div className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Maternity view">
       {VIEWS.map((v) => <button key={v.value} type="button" role="tab" aria-selected={view === v.value} onClick={() => { setView(v.value); setSelected(null); }}
@@ -124,7 +121,7 @@ export function MaternityWorkspace() {
     </div>
     {registering && <RegisterDialog api={api} onClose={() => setRegistering(false)} onDone={(n) => { setRegistering(false); setNotice(`Pregnancy registered (${n}).`); setReload((v) => v + 1); }} />}
     {acting && selected && <ActionDialog api={api} pregnancy={selected} action={acting} onClose={() => setActing(null)} onDone={(m) => void afterAction(m, selected.id)} />}
-  </div>;
+  </DsPage>;
 }
 
 type Api = <T>(path: string, init?: RequestInit, fallback?: string) => Promise<T>;
