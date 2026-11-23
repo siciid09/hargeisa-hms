@@ -22,7 +22,7 @@ test('reception registers a patient with the new form', async ({ page }, testInf
   await dialog.getByLabel(/^Clan/).fill('TEST-clan');
   await sex.selectOption('female');
   await dialog.getByLabel('…or age in years').fill('34');
-  await expect(dialog.getByLabel('Date of birth')).toHaveValue(`${new Date().getFullYear() - 34}-01-01`);
+  await expect(dialog.getByLabel('Date of birth')).toHaveValue(`01/01/${new Date().getFullYear() - 34}`); // dd/mm/yyyy date field
 
   await dialog.getByLabel('Region', { exact: true }).selectOption('Maroodi Jeex');
   await dialog.getByLabel('District', { exact: true }).selectOption('Hargeisa');
@@ -43,7 +43,7 @@ test('reception registers a patient with the new form', async ({ page }, testInf
   await expect(record.getByRole('heading', { name: `TEST-Reg${stamp} Ahmed Hassan` })).toBeVisible();
   await expect(record.getByText('+252 63 412 3456')).toBeVisible();
   await expect(record.getByText(/Hargeisa/).first()).toBeVisible();
-  await expect(record.getByText(`Jan 1, ${new Date().getFullYear() - 34} (estimated)`)).toBeVisible();
+  await expect(record.getByText(`1 Jan ${new Date().getFullYear() - 34} (estimated)`)).toBeVisible();
   await expect(record.getByText('TEST-clan')).toBeVisible();
   expect(await visibleErrors(page)).toEqual([]);
   expect(problems.filter((p) => !/favicon/.test(p))).toEqual([]);

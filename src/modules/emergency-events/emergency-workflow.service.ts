@@ -724,7 +724,9 @@ export async function createProvisionalPatient(actor: Actor, body: Record<string
   return transaction(async (client) => {
     const actorRow = await resolveActor(client, actor);
     const keyValue = requireKey(key);
-    const idemHash = hash({ reason });
+    const sexAtBirth = body.sexAtBirth === 'male' || body.sexAtBirth === 'female' ? body.sexAtBirth : 'unknown';
+    const age = typeof body.approximateAgeYears === 'number' ? body.approximateAgeYears : null;
+    const idemHash = hash(sexAtBirth === 'unknown' && age === null ? { reason } : { reason, sexAtBirth, age });
     const provisionalIdentifier = createHash('sha256').update(`${actor.organizationId}:${keyValue}`).digest('hex').slice(0, 32);
     const existing = await client.query<{ id: string; identity_status: string }>(`SELECT id,identity_status FROM hms.patients WHERE organization_id=$1 AND provisional_identifier=$2 FOR UPDATE`, [actor.organizationId, provisionalIdentifier]);
     if (existing.rows[0]) {
@@ -735,9 +737,15 @@ export async function createProvisionalPatient(actor: Actor, body: Record<string
     const inserted = await client.query<{ id: string }>(`INSERT INTO hms.patients (organization_id,medical_record_number,first_name,last_name,status,identity_status,provisional_identifier,metadata) VALUES ($1,NULL,NULL,NULL,'active','provisional',$2,'{}'::jsonb) ON CONFLICT (organization_id,provisional_identifier) WHERE provisional_identifier IS NOT NULL DO NOTHING RETURNING id`, [actor.organizationId, provisionalIdentifier]);
     const patientId = inserted.rows[0]?.id;
     if (!patientId) throw new ConflictError('A provisional patient request with this key is already being processed. Retry the same request.');
+    // M1: a readable temporary name, e.g. "Unidentified male, about 40 (U-1A2B3C)"; MRN and first name stay empty until identified.
+    const code = `U-${provisionalIdentifier.slice(0, 6).toUpperCase()}`;
+    const label = `Unidentified ${sexAtBirth === 'unknown' ? 'patient' : sexAtBirth}${age !== null ? `, about ${age}` : ''} (${code})`;
+    const birthYear = age !== null ? new Date().getUTCFullYear() - age : null;
+    await client.query(`UPDATE hms.patients SET preferred_name=$2, sex_at_birth=$3, date_of_birth=$4, date_of_birth_estimated=$5, metadata = metadata || jsonb_build_object('provisionalCode', $6::text, 'arrivalNote', $7::text) WHERE id=$1`,
+      [patientId, label, sexAtBirth, birthYear !== null ? `${birthYear}-01-01` : null, birthYear !== null, code, reason]);
     await client.query(`INSERT INTO hms.patient_identity_history (patient_id,action_type,reason,evidence_reference,actor_user_id,request_id) VALUES ($1,'provisional_created',$2,$3,$4,$5)`, [patientId,reason,idemHash,actorRow.id,requestId(reqId)]);
     await writeAuditEvent(client, { organizationId: actor.organizationId, authUserId: actor.userId, action: 'patient.provisional_created', entityType: 'patient', entityId: patientId, newValues: { identityStatus: 'provisional' }, reason, requestId: requestId(reqId) ?? undefined });
-    return { id: patientId, identityStatus: 'provisional', replayed: false };
+    return { id: patientId, identityStatus: 'provisional', displayName: label, provisionalCode: code, replayed: false };
   });
 }
 

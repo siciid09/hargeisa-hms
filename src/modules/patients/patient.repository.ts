@@ -17,6 +17,7 @@ const patientManagementColumns = [
   'preferred_name', 'sex_at_birth', 'gender_identity', 'date_of_birth',
   'date_of_birth_estimated', 'marital_status', 'nationality', 'occupation',
   'preferred_language', 'blood_group', 'rhesus_factor', 'status', 'created_at', 'updated_at',
+  'identity_status', 'merged_into_patient_id', `metadata->>'provisionalCode' AS provisional_code`,
   `metadata->>'clan' AS clan`,
 ].join(', ');
 
@@ -163,6 +164,7 @@ export class PatientRepository {
           OR EXISTS (SELECT 1 FROM hms.patient_contacts pc WHERE pc.patient_id = p.id
             AND pc.active = true AND pc.contact_value ILIKE '%' || $2 || '%'))
         AND ($3::text IS NULL OR lower(p.sex_at_birth) = $3)
+        AND p.identity_status <> 'merged'
     `;
     const dataQuery = `
       SELECT ${patientManagementColumns},
@@ -174,6 +176,7 @@ export class PatientRepository {
           OR EXISTS (SELECT 1 FROM hms.patient_contacts pc WHERE pc.patient_id = p.id
             AND pc.active = true AND pc.contact_value ILIKE '%' || $2 || '%'))
         AND ($5::text IS NULL OR lower(p.sex_at_birth) = $5)
+        AND p.identity_status <> 'merged'
       ORDER BY p.created_at DESC, p.id DESC
       LIMIT $3 OFFSET $4
     `;

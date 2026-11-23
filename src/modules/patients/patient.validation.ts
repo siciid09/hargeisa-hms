@@ -106,6 +106,10 @@ export const PatientManagementRecordSchema = z.object({
   blood_group: z.string().nullable(),
   rhesus_factor: z.string().nullable(),
   status: z.string(),
+  // M1: identified, provisional (unidentified emergency patient) or merged (linked to the real record).
+  identity_status: z.string().optional(),
+  merged_into_patient_id: z.string().nullable().optional(),
+  provisional_code: z.string().nullable().optional(),
   created_at: z.string(),
   updated_at: z.string(),
 });

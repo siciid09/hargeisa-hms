@@ -170,6 +170,25 @@ export class PatientController {
     }
   }
 
+  /** M1: temporary records linked to this patient, with when and why they were linked. */
+  async getLinkedRecords(req: NextRequest, { params }: { params: Promise<{ patientId: string }> | { patientId: string } }) {
+    try {
+      const { organizationId } = await requirePermission(req, PERMISSIONS.PATIENTS.READ);
+      const { patientId } = await params;
+      validatePatientId(patientId);
+      const { query } = await import('@/lib/database');
+      const result = await query(`SELECT p.id, p.preferred_name AS temporary_name, p.metadata->>'provisionalCode' AS provisional_code, p.created_at,
+          h.occurred_at AS linked_at, h.reason, h.evidence_reference
+        FROM hms.patients p
+        LEFT JOIN LATERAL (SELECT occurred_at, reason, evidence_reference FROM hms.patient_identity_history
+          WHERE patient_id = p.id AND action_type = 'identity_reconciled' ORDER BY occurred_at DESC LIMIT 1) h ON true
+        WHERE p.organization_id = $1 AND p.merged_into_patient_id = $2 ORDER BY p.created_at DESC`, [organizationId, patientId]);
+      return successResponse(result.rows);
+    } catch (error) {
+      return errorResponse(error);
+    }
+  }
+
   async updatePatient(
     req: NextRequest,
     { params }: { params: Promise<{ patientId: string }> | { patientId: string } },

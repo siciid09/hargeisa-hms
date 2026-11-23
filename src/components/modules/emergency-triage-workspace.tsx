@@ -4,7 +4,8 @@ import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
-import { ArrivalVisitFields, LeadClinicianField, OwnerRecordSelect } from './emergency-pickers';
+import { ArrivalVisitFields, LeadClinicianField, OwnerRecordSelect, UnknownPatientRegistration } from './emergency-pickers';
+import type { PickedPatient } from '@/components/ui/record-pickers';
 import { triageHistoryActionLabel, type EmergencyTriageHistoryEntry } from './emergency-triage-history';
 import { RecordLink } from '@/components/ui/record-link';
 
@@ -73,6 +74,7 @@ export function EmergencyTriageWorkspace() {
   const [queueState, setQueueState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [arrivalPatient, setArrivalPatient] = useState<PickedPatient | null>(null);
   const [error, setError] = useState('');
   const [matchingAdmissions, setMatchingAdmissions] = useState<Row[]>([]);
   const [admissionLookupState, setAdmissionLookupState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
@@ -295,11 +297,12 @@ export function EmergencyTriageWorkspace() {
         </Section>
 
         {canCreateEvents && <Section title="Register an arrival" eyebrow="Encounter-bound"><form className="grid gap-3" onSubmit={(event) => void submit(event, `/api/v1/encounters/${encodeURIComponent(String(new FormData(event.currentTarget).get('encounterId') ?? ''))}/emergency-events`, 'POST', undefined, ['encounterId'])}>
-          <ArrivalVisitFields token={token} />
+          <ArrivalVisitFields key={arrivalPatient?.id ?? 'none'} token={token} initialPatient={arrivalPatient} />
           <Field label="Arrival type"><select className={input} name="eventType" defaultValue="emergency"><option value="emergency">Emergency arrival</option><option value="ambulance_arrival">Ambulance arrival</option><option value="interfacility_transfer">Interfacility transfer</option></select></Field>
           <p className="text-xs leading-5 text-slate-500">The encounter determines the patient and organization. Patient data is not copied into an Emergency shadow record.</p>
           <button className={`${primary} btn-tone btn-view`} disabled={busy} type="submit">Open Emergency episode</button>
         </form></Section>}
+        {canCreateEvents && <Section title="Unknown patient" eyebrow="No name or ID"><UnknownPatientRegistration token={token} onRegistered={(patient, message) => { setArrivalPatient(patient); setError(''); setNotice(message); }} /></Section>}
       </div>
 
       <div className="space-y-5">

@@ -113,7 +113,7 @@ export async function emergencyEventHistoryHandler(req: NextRequest, emergencyEv
 export async function createProvisionalPatientHandler(req: NextRequest) {
   try {
     const auth = await requirePermission(req, PERMISSIONS.EMERGENCY_EVENTS.CREATE);
-    const payload = await body(req, z.object({ reason: z.string().trim().min(1).max(2000) }).strict());
+    const payload = await body(req, z.object({ reason: z.string().trim().min(1).max(2000), sexAtBirth: z.enum(['male', 'female', 'unknown']).optional(), approximateAgeYears: z.number().int().min(0).max(120).nullable().optional() }).strict());
     return successResponse(await workflow.createProvisionalPatient(actor(auth), payload, key(req) ?? '', requestId(req)), 201);
   } catch (error) { return errorResponse(error); }
 }

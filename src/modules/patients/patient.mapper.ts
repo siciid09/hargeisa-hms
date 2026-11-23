@@ -34,6 +34,8 @@ export interface PatientRow {
   photo_storage_path: string | null;
   status: string;
   merged_into_patient_id: string | null;
+  identity_status?: string | null;
+  provisional_code?: string | null;
   metadata: Record<string, unknown>;
   created_at: Date;
   updated_at: Date;
@@ -143,6 +145,9 @@ export function mapToPatientDTO(row: PatientRow): Patient {
     blood_group: row.blood_group,
     rhesus_factor: row.rhesus_factor,
     status: row.status,
+    identity_status: row.identity_status ?? 'identified',
+    merged_into_patient_id: row.merged_into_patient_id ?? null,
+    provisional_code: row.provisional_code ?? null,
     created_at: row.created_at.toISOString(),
     updated_at: row.updated_at.toISOString(),
   };
