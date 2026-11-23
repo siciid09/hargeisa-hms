@@ -1,4 +1,5 @@
 'use client';
+import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
@@ -140,15 +141,8 @@ export function AuditActivity() {
 
   if (!shell) return <section className="module-view audit-page"><div className="module-panel module-skeleton" aria-label="Loading audit activity"><div className="module-skeleton-row"><i/><i/><i/><i/></div></div></section>;
 
-  return <section className="module-view audit-page" aria-labelledby="audit-title">
-    <div className="audit-heading">
-      <div>
-        <div className="eyebrow"><span className="live-dot"/> ORGANIZATION RECORD</div>
-        <h1 id="audit-title">Audit Activity</h1>
-        <p>Review recorded actions across {shell.context.organizationName}.</p>
-      </div>
-      {canReadAudit && <button className="audit-refresh" type="button" onClick={() => { facetsLoaded.current = false; setBusy(true); setReload((value) => value + 1); }} disabled={busy} aria-label="Refresh audit activity"><Icon name="clock" size={16}/><span>Refresh</span></button>}
-    </div>
+  return <DsPage area="system" className="module-view audit-page" aria-labelledby="audit-title">
+    <DsPageHeader title="Audit Activity" description=<>Review recorded actions across {shell.context.organizationName}.</> icon="history" titleId="audit-title" actions={<>{canReadAudit && <button className="audit-refresh" type="button" onClick={() => { facetsLoaded.current = false; setBusy(true); setReload((value) => value + 1); }} disabled={busy} aria-label="Refresh audit activity"><Icon name="clock" size={16}/><span>Refresh</span></button>}</>} />
 
     {!canReadAudit ? <div className="module-panel module-unavailable" role="status"><div className="empty-symbol"><Icon name="shield" size={21}/></div><strong>Audit access is restricted</strong><span>Your role does not include audit.read, so organization activity cannot be opened.</span></div> : <>
       <div className="audit-filters" aria-label="Audit activity filters">
@@ -199,7 +193,7 @@ export function AuditActivity() {
       </>}
     </>}
     {selected && <AuditDetailPanel item={selected} token={shell.token} onClose={handleCloseDetails}/>}
-  </section>;
+  </DsPage>;
 }
 
 function openDetails(item: AuditListItem, trigger: HTMLElement, setSelected: (item: AuditListItem) => void, lastTrigger: { current: HTMLElement | null }) {
