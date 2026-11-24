@@ -7,6 +7,7 @@ export interface LabOrder {
   testNames?: string | null;
   requestNumber?: string | null;
   encounterNumber?: string | null;
+  specimenCodes?: string | null;
   encounterId: string | null;
   testId: string | null;
   status: string;

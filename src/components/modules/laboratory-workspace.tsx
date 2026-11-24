@@ -29,6 +29,7 @@ export function LaboratoryWorkspace() {
   const [filterCritical, setFilterCritical] = useState('');
   const [initialResultId, setInitialResultId] = useState('');
   const [initialOrderId, setInitialOrderId] = useState('');
+  const [specimenCode, setSpecimenCode] = useState('');
   const routeInitialized = useRef(false);
   const consumeInitialResult = useCallback(() => setInitialResultId(''), []);
 
@@ -58,18 +59,18 @@ export function LaboratoryWorkspace() {
   if (!available.length) return <DsPage area="auto" className="lab-workspace module-view"><LabEmpty title="Laboratory access unavailable" detail="Your account does not have permission to read any Laboratory workspace."/></DsPage>;
 
   function chooseTab(next: LaboratoryTab, status?: string) {
-    setTab(next); setFilterStatus(status ?? ''); setFilterCritical(''); setInitialResultId('');
+    setTab(next); setFilterStatus(status ?? ''); setFilterCritical(''); setInitialResultId(''); setSpecimenCode('');
   }
 
   return <DsPage area="clinical" className="lab-workspace module-view">
-    <DsPageHeader title="Laboratory" description="Operational work queues, specimens, results, and test definitions." icon="flask" actions={<><div className="lab-organization-context">{shell.context.organizationName}</div></>} />
+    <DsPageHeader title="Laboratory" description="Orders, specimens, results and the test list. Each order: collect the specimen, enter the results, then verify them." icon="flask" actions={<><div className="lab-organization-context">{shell.context.organizationName}</div></>} />
     <nav className="lab-tabs" aria-label="Laboratory sections">{available.map((item) => <button type="button" key={item.id} className={tab === item.id ? 'selected' : ''} aria-current={tab === item.id ? 'page' : undefined} onClick={() => chooseTab(item.id)}>{item.label}</button>)}</nav>
     {tab === 'overview' && <LaboratoryOverview token={token} permissions={permissions} onOpen={(next, filter) => {
       chooseTab(next, filter && ['draft', 'submitted', 'in_progress', 'pending', 'collected', 'processing', 'preliminary'].includes(filter) ? filter : '');
       if (next === 'results' && filter === 'critical') setFilterCritical('true');
     }}/>}
-    {tab === 'orders' && <LaboratoryOrders key={filterStatus || 'all-orders'} token={token} permissions={permissions} initialStatus={filterStatus} initialOrderId={initialOrderId}/>}
-    {tab === 'specimens' && <LaboratorySpecimens key={filterStatus || 'all-specimens'} token={token} permissions={permissions} initialStatus={filterStatus}/>}
+    {tab === 'orders' && <LaboratoryOrders key={filterStatus || 'all-orders'} token={token} permissions={permissions} initialStatus={filterStatus} initialOrderId={initialOrderId} onSpecimenCollected={(code) => { setTab('specimens'); setFilterStatus(''); setSpecimenCode(code); }}/>}
+    {tab === 'specimens' && <LaboratorySpecimens key={`${filterStatus || 'all-specimens'}-${specimenCode}`} token={token} permissions={permissions} initialStatus={filterStatus} initialCode={specimenCode}/>}
     {tab === 'results' && <LaboratoryResults key={`${filterStatus}-${filterCritical}`} token={token} permissions={permissions} initialStatus={filterStatus} initialCritical={filterCritical} initialResultId={initialResultId} onInitialResultConsumed={consumeInitialResult}/>}
     {tab === 'catalog' && <LaboratoryCatalog token={token} permissions={permissions}/>}
   </DsPage>;

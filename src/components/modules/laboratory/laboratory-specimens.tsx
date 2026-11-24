@@ -17,7 +17,7 @@ import {
 import type { PatientChoice } from './laboratory-shared';
 
 type Row = Record<string, unknown>;
-type Props = { token: string; permissions: Set<string>; initialStatus?: string };
+type Props = { token: string; permissions: Set<string>; initialStatus?: string; initialCode?: string };
 type Order = Row & { id: string; patientId?: string; status?: string; testNames?: string };
 
 const statuses = ['', 'pending', 'collected', 'received', 'processing', 'processed', 'rejected'];
@@ -29,15 +29,15 @@ const FULL_CODE = /^[ABCDEFGHJKMNPQRSTUVWXYZ]{3}[2-9]{3}$/;
 const cleanCode = (value: string) => value.toUpperCase().replace(/[\s-]+/g, '');
 
 export function SpecimenCode({ code, size = 'md' }: { code: string; size?: 'md' | 'lg' }) {
-  if (!code) return <span className="lab-specimen-code lab-specimen-code-empty">No code</span>;
+  if (!code) return <span className="lab-specimen-code lab-specimen-code-empty" aria-label="No code">—</span>;
   return <span className={`lab-specimen-code${size === 'lg' ? ' lab-specimen-code-lg' : ''}`} aria-label={`Specimen code ${code.split('').join(' ')}`}>{code}</span>;
 }
 
-export function LaboratorySpecimens({ token, permissions, initialStatus }: Props) {
+export function LaboratorySpecimens({ token, permissions, initialStatus, initialCode }: Props) {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState(initialStatus ?? '');
   const [patient, setPatient] = useState<PatientChoice | null>(null);
-  const [accession, setAccession] = useState('');
+  const [accession, setAccession] = useState(initialCode ?? '');
   const accessionQuery = useDebouncedValue(cleanCode(accession.trim()));
   const [dialog, setDialog] = useState<'create' | 'detail' | null>(null);
   const [selected, setSelected] = useState<Row | null>(null);
@@ -102,9 +102,11 @@ export function LaboratorySpecimens({ token, permissions, initialStatus }: Props
   </section>;
 }
 
-function CreateSpecimenDialog({ token, permissions, onClose, onCreated }: { token: string; permissions: Set<string>; onClose: () => void; onCreated: (row: Row) => void }) {
-  const [patient, setPatient] = useState<PatientChoice | null>(null);
-  const [orderId, setOrderId] = useState('');
+/** Register a specimen. From a lab order ("Collect specimen") the patient and order are filled in
+ *  and collection is recorded in the same step, so the tube code and label are ready at once. */
+export function CreateSpecimenDialog({ token, permissions, onClose, onCreated, initialPatient = null, initialOrderId = '', collectNow = false }: { token: string; permissions: Set<string>; onClose: () => void; onCreated: (row: Row) => void; initialPatient?: PatientChoice | null; initialOrderId?: string; collectNow?: boolean }) {
+  const [patient, setPatient] = useState<PatientChoice | null>(initialPatient);
+  const [orderId, setOrderId] = useState(initialOrderId);
   const [specimenType, setSpecimenType] = useState('');
   const [otherType, setOtherType] = useState('');
   const [bodySite, setBodySite] = useState('');
@@ -133,23 +135,27 @@ function CreateSpecimenDialog({ token, permissions, onClose, onCreated }: { toke
         specimenType: resolvedType, bodySite: bodySite.trim() || null,
         containerType: container.trim() || null, volume: volume.trim() || null,
       }) });
-      onCreated(created);
+      if (!collectNow) { onCreated(created); return; }
+      const id = v(created, 'id');
+      await labRequest(token, `/api/v1/specimens/${encodeURIComponent(id)}/collect`, { method: 'POST', body: '{}' });
+      onCreated(await labRequest<Row>(token, `/api/v1/specimens/${encodeURIComponent(id)}`));
     } catch (cause) { setError(formErrorText(cause)); }
     finally { setBusy(false); }
   }
 
-  return <LaboratoryDialog title="Register specimen" description="A short tube code is created automatically. Record collection next, then print the tube label." onClose={onClose} closeDisabled={busy}>
+  return <LaboratoryDialog title={collectNow ? 'Collect specimen' : 'Register specimen'} description={collectNow ? 'Check the specimen type, then click Collect. A short tube code is made at once; print the label and stick it on the tube.' : 'A short tube code is created automatically. Record collection next, then print the tube label.'} onClose={onClose} closeDisabled={busy}>
     <form className="lab-form" onSubmit={(event) => void submit(event)}>
       {error && <LabNotice>{error}</LabNotice>}
-      <PatientPicker token={token} value={patient} onChange={(value) => { setPatient(value); setOrderId(''); setSpecimenType(''); setOtherType(''); }}/>
-      {permissions.has('lab_orders.read') && <SelectField label="Linked order (optional)" value={orderId} onChange={(value) => { setOrderId(value); setSpecimenType(''); setOtherType(''); }} options={[{ value: '', label: 'No order selected' }, ...orders.items.filter((item) => !['cancelled'].includes(String(item.status))).map((item) => ({ value: item.id, label: `${item.testNames || item.id.slice(0, 8)} · ${item.status || 'order'}` }))]} disabled={!patient || orders.loading}/>}
+      {collectNow && patient ? <p className="lab-muted"><strong>{patient.label}</strong>{patient.mrn ? ` · ${patient.mrn}` : ''}{selectedOrder?.testNames ? ` · ${selectedOrder.testNames}` : ''}</p>
+        : <PatientPicker token={token} value={patient} onChange={(value) => { setPatient(value); setOrderId(''); setSpecimenType(''); setOtherType(''); }}/>}
+      {permissions.has('lab_orders.read') && !collectNow && <SelectField label="Linked order (optional)" value={orderId} onChange={(value) => { setOrderId(value); setSpecimenType(''); setOtherType(''); }} options={[{ value: '', label: 'No order selected' }, ...orders.items.filter((item) => !['cancelled'].includes(String(item.status))).map((item) => ({ value: item.id, label: `${item.testNames || item.id.slice(0, 8)} · ${item.status || 'order'}` }))]} disabled={!patient || orders.loading}/>}
       {orderId && orderItems.error && <LabNotice kind="error">{orderItems.error}</LabNotice>}
       <SelectField label="Specimen type" value={typeValue} onChange={(value) => { setSpecimenType(value); if (value !== 'Other') setOtherType(''); }} required
         options={[{ value: '', label: 'Choose…' }, ...SPECIMEN_TYPES.map((type) => ({ value: type, label: type })), { value: 'Other', label: 'Other (type it)' }]}/>
       {typeValue === 'Other' && <label className="lab-field"><span>Other specimen type <b className="lab-required">*</b></span><input value={otherValue} onChange={(event) => setOtherType(event.target.value)} required maxLength={100} placeholder="e.g. Bone marrow aspirate" autoFocus/></label>}
       {orderTypes.length > 1 && <p className="lab-muted">The linked tests need: {orderTypes.join(', ')}.</p>}
       <div className="lab-form-grid"><label className="lab-field"><span>Body site</span><input value={bodySite} onChange={(event) => setBodySite(event.target.value)} maxLength={200} placeholder="e.g. Left arm"/></label><label className="lab-field"><span>Container</span><input value={container} onChange={(event) => setContainer(event.target.value)} maxLength={100} placeholder="e.g. EDTA tube"/></label><label className="lab-field"><span>Volume</span><input value={volume} onChange={(event) => setVolume(event.target.value)} maxLength={100} placeholder="e.g. 3 mL"/></label></div>
-      <div className="lab-dialog-actions"><ActionButton onClick={onClose} disabled={busy}>Close</ActionButton><ActionButton type="submit" variant="primary" disabled={busy || !patient}>{busy ? 'Registering…' : 'Register specimen'}</ActionButton></div>
+      <div className="lab-dialog-actions"><ActionButton onClick={onClose} disabled={busy}>Close</ActionButton><ActionButton type="submit" variant="primary" disabled={busy || !patient}>{collectNow ? (busy ? 'Collecting…' : 'Collect') : (busy ? 'Registering…' : 'Register specimen')}</ActionButton></div>
     </form>
   </LaboratoryDialog>;
 }
@@ -174,7 +180,7 @@ function TubeLabel({ row }: { row: Row }) {
   </div>;
 }
 
-function SpecimenDetail({ token, selected: initial, permissions, busy, error, notice, onClose, onAction }: { token: string; selected: Row; permissions: Set<string>; busy: boolean; error: string; notice: string; onClose: () => void; onAction: (action: string, body?: Row) => Promise<void> }) {
+export function SpecimenDetail({ token, selected: initial, permissions, busy, error, notice, onClose, onAction }: { token: string; selected: Row; permissions: Set<string>; busy: boolean; error: string; notice: string; onClose: () => void; onAction: (action: string, body?: Row) => Promise<void> }) {
   const status = v(initial, 'status');
   const code = codeOf(initial);
   const transitions: Record<string, Array<{ action: string; permission: string }>> = {

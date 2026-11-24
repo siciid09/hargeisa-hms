@@ -217,10 +217,10 @@ export function SelectField({ label, value, onChange, options, disabled = false,
   </div>;
 }
 
-export function ActionButton({ children, onClick, disabled = false, variant = 'secondary', type = 'button' }: {
-  children: React.ReactNode; onClick?: () => void; disabled?: boolean; variant?: 'primary' | 'secondary' | 'danger'; type?: 'button' | 'submit';
+export function ActionButton({ children, onClick, disabled = false, variant = 'secondary', type = 'button', 'aria-label': ariaLabel }: {
+  children: React.ReactNode; onClick?: () => void; disabled?: boolean; variant?: 'primary' | 'secondary' | 'danger'; type?: 'button' | 'submit'; 'aria-label'?: string;
 }) {
-  return <button type={type} className={`lab-button lab-button-${variant} ${toneClassFor(children, variant)}`} onClick={onClick} disabled={disabled}>{children}</button>;
+  return <button type={type} className={`lab-button lab-button-${variant} ${toneClassFor(children, variant)}`} onClick={onClick} disabled={disabled} aria-label={ariaLabel}>{children}</button>;
 }
 
 export function staffLabel(value: Record<string, unknown>): string {

@@ -11,6 +11,7 @@ export interface LabOrderRow {
   test_names?: string | null;
   request_number?: string | null;
   encounter_number?: string | null;
+  specimen_codes?: string | null;
   encounter_id: string | null;
   test_id: string | null;
   status: string;

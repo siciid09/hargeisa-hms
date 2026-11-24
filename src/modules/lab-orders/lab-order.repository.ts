@@ -437,7 +437,9 @@ export async function searchLabOrders(
              FROM hms.lab_order_items li LEFT JOIN hms.lab_test_catalog t ON t.id = li.test_id
             WHERE li.lab_order_id = lo.id AND li.status <> 'cancelled') AS test_names,
           (SELECT sr.request_number FROM hms.service_requests sr WHERE sr.id = lo.service_request_id) AS request_number,
-          (SELECT e.encounter_number FROM hms.encounters e WHERE e.id = lo.encounter_id) AS encounter_number
+          (SELECT e.encounter_number FROM hms.encounters e WHERE e.id = lo.encounter_id) AS encounter_number,
+          (SELECT string_agg(COALESCE(sp.accession_number, '—'), ', ' ORDER BY sp.created_at)
+             FROM hms.specimens sp WHERE sp.lab_order_id = lo.id AND sp.status <> 'rejected') AS specimen_codes
         FROM hms.lab_orders lo
         INNER JOIN hms.patients p
           ON p.id = lo.patient_id
@@ -483,6 +485,9 @@ export async function searchLabOrders(
           row.specimen_required,
         instructions:
           row.instructions,
+        requestNumber: row.request_number ?? null,
+        encounterNumber: row.encounter_number ?? null,
+        specimenCodes: row.specimen_codes ?? null,
       })
     ),
 
