@@ -92,7 +92,8 @@ async function openScheduleForm(page) {
   await page.goto('/radiology');
   await page.getByRole('tab', { name: 'Orders' }).click();
   await expect(page.getByRole('button', { name: 'Schedule', exact: true })).toBeVisible();
-  await page.getByLabel('Schedule time').fill('2040-05-06T10:30');
+  await page.getByLabel('Schedule time date').fill('06/05/2040');
+  await page.getByLabel('Schedule time time').fill('10:30');
 }
 
 test('Schedule posts the future timestamp and refreshes the order after success', async ({ page }) => {
@@ -366,14 +367,14 @@ test('organization-wide follow-up permission displays the critical follow-up sec
   expect(monitored.externalRequests).toEqual([]);
 });
 
-test('scoped-only follow-up permission keeps the legacy grant but hides organization-wide follow-up controls', async ({ page }) => {
+test('scoped-only follow-up permission hides organization-wide follow-up controls', async ({ page }) => {
   const monitored = await configureCriticalReportPage(page, {
     permissions: ['imaging_orders.read', 'imaging_reports.read', 'imaging_reports.follow_up'],
     organizationWidePermissions: ['imaging_orders.read', 'imaging_reports.read'],
   });
 
   await expect(page.locator('section[aria-label="Critical finding follow-up"]')).toHaveCount(0);
-  await expect(page.getByText('Assigning/completing critical follow-up or documenting finding resolution requires the Imaging critical follow-up permission.')).toBeVisible();
+  await expect(page.getByText(/requires the Imaging/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Assign follow-up to me' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Record follow-up complete' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Document finding resolved' })).toHaveCount(0);
@@ -423,7 +424,7 @@ test('an existing acknowledgement is blocked locally while distinct recipients r
   await page.getByRole('button', { name: 'Record acknowledgement' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Critical finding acknowledgement recorded.' })).toBeVisible();
   expect(monitored.acknowledgementRequests).toEqual([{ notificationEventId: criticalNotificationId, recipient: 'Different synthetic clinician' }]);
-  await page.getByRole('button', { name: 'Version / critical history' }).click();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
   await expect(page.getByText(/Different synthetic clinician.*recorded by Synthetic recorder/)).toBeVisible();
   expect(monitored.unknownApiRequests).toEqual([]);
   expect(monitored.externalRequests).toEqual([]);
@@ -451,12 +452,12 @@ test('a pending acknowledgement action cannot be submitted again before its requ
   expect(monitored.externalRequests).toEqual([]);
 });
 
-test('missing critical permissions are explained beside unavailable Radiology actions', async ({ page }) => {
+test('actions a role cannot do are hidden, with no permission jargon', async ({ page }) => {
   const monitored = await configureCriticalReportPage(page, { permissions: ['imaging_orders.read', 'imaging_reports.read'] });
-  await expect(page.getByText('Recording critical notification and acknowledgement requires Imaging critical notification permission.')).toBeVisible();
-  await expect(page.getByText('Assigning/completing critical follow-up or documenting finding resolution requires the Imaging critical follow-up permission.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Verify and finalize' })).toHaveCount(0);
-  await expect(page.getByText('Verification requires Imaging report verify permission.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Record notification' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Assign follow-up to me' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Verify report' })).toHaveCount(0);
+  await expect(page.getByText(/permission/i)).toHaveCount(0);
   expect(monitored.unknownApiRequests).toEqual([]);
   expect(monitored.externalRequests).toEqual([]);
 });
@@ -472,7 +473,7 @@ test('a server-idempotent duplicate response has accurate feedback and refreshes
   await page.getByLabel('Acknowledging person').fill('Synthetic clinician');
   await page.getByRole('button', { name: 'Record acknowledgement' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'This acknowledgement was already recorded for that notification and person.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Version / critical history' }).click();
+  await page.getByRole('button', { name: 'History', exact: true }).click();
   await expect(page.getByText(/Synthetic clinician.*recorded by Synthetic prior recorder/)).toBeVisible();
   expect(monitored.acknowledgementRequests).toHaveLength(1);
   expect(monitored.unknownApiRequests).toEqual([]);

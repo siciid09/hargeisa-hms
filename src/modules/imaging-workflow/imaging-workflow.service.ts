@@ -47,6 +47,7 @@ import { patientSearchSql } from '@/lib/search-sql';
 
 interface OrderRow extends QueryResultRow {
   id: string;
+  study_id?: string | null;
   organization_id: string;
   service_request_id: string;
   patient_id: string;
@@ -188,6 +189,7 @@ function orderDto(row: OrderRow) {
     status: row.status,
     scheduledAt: date(row.scheduled_at),
     performedAt: date(row.performed_at),
+    studyId: row.study_id ?? null,
   };
 }
 
@@ -244,7 +246,8 @@ function reportDto(row: ReportRow) {
 
 const orderSelect = `
   SELECT io.*, COALESCE(NULLIF(p.preferred_name,''),p.first_name) || COALESCE(' '||NULLIF(p.last_name,''),'') AS patient_name,
-    p.medical_record_number, sr.request_number, sr.service_name, e.encounter_number
+    p.medical_record_number, sr.request_number, sr.service_name, e.encounter_number,
+    (SELECT ims.id FROM hms.imaging_studies ims WHERE ims.imaging_order_id=io.id AND ims.status<>'cancelled' ORDER BY ims.id LIMIT 1) AS study_id
   FROM hms.imaging_orders io
   JOIN hms.patients p ON p.id=io.patient_id AND p.organization_id=io.organization_id
   JOIN hms.service_requests sr ON sr.id=io.service_request_id
@@ -344,7 +347,7 @@ export async function searchImagingOrders(organizationId: string, input: unknown
     JOIN hms.service_requests sr ON sr.id=io.service_request_id WHERE ${where}
   `, params);
   const rows = await query<OrderRow>(`${orderSelect} WHERE ${where}
-    ORDER BY io.scheduled_at DESC NULLS LAST, io.id DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    ORDER BY sr.created_at DESC NULLS LAST, io.id DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
   [...params, data.limit, data.offset]);
   return { items: rows.rows.map(orderDto), total: count.rows[0]?.total ?? 0, limit: data.limit, offset: data.offset };
 }
