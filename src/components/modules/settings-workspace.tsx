@@ -3,6 +3,7 @@ import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { AddressListsAdmin } from './address-lists-admin';
+import { PublicSignupSetting } from './public-signup-setting';
 import { Icon } from '@/components/ui/icon';
 import { PasswordInput } from '@/components/ui/password-input';
 import { PASSWORD_RULE_TEXT, passwordRuleProblem } from '@/lib/password-rule';
@@ -363,6 +364,7 @@ export function SettingsWorkspace({ token, initialSection = 'general' }: { token
               {passwordSuccess && <Notice kind="success" title="Password updated">{passwordSuccess}</Notice>}
               <button type="submit" disabled={passwordBusy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300 btn-tone btn-confirm"><Icon name="lock" size={16} />{passwordBusy ? 'Updating password…' : 'Update password'}</button>
             </form>
+            <PublicSignupSetting token={token} canRead={canReadOrganization} canUpdate={canUpdateOrganization} />
             <p className="mt-6 border-t border-slate-100 pt-5 text-xs leading-5 text-slate-500">Passwords are handled by the existing authentication provider. This screen never displays or stores the saved password.</p>
           </>}
 

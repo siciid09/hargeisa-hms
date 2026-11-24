@@ -1,3 +1,4 @@
+import { isPublicSignupEnabled } from '@/modules/system-settings/public-signup';
 import { guardLogin, guardRegister, TooManyAttemptsError } from '@/lib/login-rate-limit';
 import { headers } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
@@ -207,6 +208,10 @@ export async function registerHandler(
       | null = null;
 
   try {
+    // Admin switch (Settings > Security > Public sign-up). ON unless an administrator turns it off.
+    if (!(await isPublicSignupEnabled())) {
+      return jsonResponse({ success: false, data: null, error: { code: 'SIGNUP_DISABLED', message: 'Public sign-up is turned off. Ask the hospital to create your account.' } }, 403);
+    }
     const body =
         await req.json();
 
