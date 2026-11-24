@@ -296,3 +296,15 @@ test('checking in from today\'s appointment uses its doctor and records arrival 
   await assert.rejects(board.joinQueue(auth, QUEUE, { patientId: PATIENT, appointmentId: APPT }, NOW), (e) => e.statusCode === 409);
   assert.equal(state.appointmentUpdates.length, 0);
 });
+
+test('My Queue: each role sees only the queues it works; admin sees all; untyped queues only for reception', () => {
+  const qs = [{ id: 'opd', servicePoint: 'opd' }, { id: 'lab', servicePoint: 'laboratory' }, { id: 'ph', servicePoint: 'pharmacy' }, { id: 'er', servicePoint: 'emergency' }, { id: 'ward', servicePoint: 'ward' }, { id: 'x', servicePoint: null }];
+  const ids = (role) => workflow.queuesForRole(role, qs).map((q) => q.id);
+  assert.deepEqual(ids('doctor'), ['opd', 'er']);
+  assert.deepEqual(ids('nurse'), ['opd', 'er', 'ward']);
+  assert.deepEqual(ids('laboratory-technician'), ['lab']);
+  assert.deepEqual(ids('pharmacist'), ['ph']);
+  assert.deepEqual(ids('receptionist'), ['opd', 'er', 'x']);
+  assert.deepEqual(ids('admin'), ['opd', 'lab', 'ph', 'er', 'ward', 'x']);
+  assert.deepEqual(ids('billing-officer'), []);
+});

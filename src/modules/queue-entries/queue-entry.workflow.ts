@@ -70,6 +70,21 @@ export const SERVICE_POINT_LABELS: Record<QueueServicePoint, string> = {
   radiology: 'Radiology', ward: 'Ward / admission', billing: 'Billing / cashier', other: 'Other',
 };
 
+/** Which kinds of queue each role works (My Queue picker). Roles not listed (admin, department
+ *  head, quality) see every queue. A queue with no type yet is shown only to those roles and to
+ *  reception, because nobody else can tell what it is for. */
+export const ROLE_QUEUE_POINTS: Record<string, readonly QueueServicePoint[]> = {
+  doctor: ['opd', 'emergency'], surgeon: ['opd', 'emergency'], obstetrician: ['opd', 'emergency'], anaesthetist: ['opd', 'emergency'],
+  nurse: ['opd', 'emergency', 'ward'], midwife: ['opd', 'ward'], 'theatre-nurse': ['ward'],
+  'laboratory-technician': ['laboratory'], 'laboratory-verifier': ['laboratory'], pharmacist: ['pharmacy'], radiology: ['radiology'],
+  receptionist: ['opd', 'emergency', 'billing', 'other'], cashier: ['billing'], 'billing-officer': ['billing'],
+};
+export function queuesForRole<Q extends { servicePoint: string | null }>(roleCode: string | null | undefined, queues: Q[]): Q[] {
+  const points = roleCode ? ROLE_QUEUE_POINTS[roleCode] : undefined;
+  if (!points) return queues;
+  return queues.filter((q) => (q.servicePoint ? points.includes(q.servicePoint as QueueServicePoint) : roleCode === 'receptionist'));
+}
+
 /** How a doctor ends a consultation, and which queue (service point) the patient goes to next. */
 export const CONSULT_OUTCOMES = ['pharmacy', 'laboratory', 'radiology', 'admit', 'refer', 'done'] as const;
 export type ConsultOutcome = (typeof CONSULT_OUTCOMES)[number];

@@ -20,6 +20,7 @@ import {
   type PriorityReason,
   SERVICE_POINT_LABELS,
   validateConsultOutcomes,
+  queuesForRole,
   waitMinutes,
   type ConsultOutcome,
   type QueuePriority,
@@ -89,7 +90,12 @@ export function QueueWorkScreen() {
   const canUpdate = permissions.has('queue_entries.update');
   const canCheckIn = permissions.has('queue_entries.create') && permissions.has('patients.read');
 
-  const [queues, setQueues] = useState<Queue[] | null>(null);
+  const [allQueues, setQueues] = useState<Queue[] | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const roleCode = shell?.context.role.code ?? '';
+  const roleQueues = useMemo(() => (allQueues ? queuesForRole(roleCode, allQueues) : null), [allQueues, roleCode]);
+  const queues = showAll ? allQueues : roleQueues;
+  const hasOwnQueues = Boolean(roleQueues?.length);
   const [queueId, setQueueId] = useState('');
   // Clinicians see their own line by default; reception and nurses see the whole clinic.
   const [onlyMine, setOnlyMine] = useState(() => CLINICIAN_ROLES.has(shell?.context.role.code ?? ''));
@@ -118,13 +124,16 @@ export function QueueWorkScreen() {
     api<Queue[]>('/api/v1/queues?active=true&limit=100', { signal: controller.signal }, 'Queues could not be loaded.')
       .then((list) => {
         setQueues(list);
-        let wanted = '';
-        try { wanted = new URLSearchParams(window.location.search).get('queue') || window.localStorage.getItem(STORAGE_KEY) || ''; } catch { /* storage unavailable */ }
-        setQueueId(list.some((q) => q.id === wanted) ? wanted : list.find((q) => q.servicePoint === 'opd')?.id ?? list[0]?.id ?? '');
+        const mineList = queuesForRole(shell?.context.role.code, list);
+        let linked = ''; let remembered = '';
+        try { linked = new URLSearchParams(window.location.search).get('queue') || ''; remembered = window.localStorage.getItem(STORAGE_KEY) || ''; } catch { /* storage unavailable */ }
+        // A link to a queue opens it even when it is not one of this role's queues.
+        if (linked && list.some((q) => q.id === linked)) { if (!mineList.some((q) => q.id === linked)) setShowAll(true); setQueueId(linked); return; }
+        setQueueId(mineList.some((q) => q.id === remembered) ? remembered : mineList.find((q) => q.servicePoint === 'opd')?.id ?? mineList[0]?.id ?? '');
       })
       .catch((cause) => { if (!controller.signal.aborted) { setQueues([]); setError(cause instanceof Error ? cause.message : 'Queues could not be loaded.'); } });
     return () => controller.abort();
-  }, [api, token, canRead]);
+  }, [api, token, canRead, shell?.context.role.code]);
 
   const queue = queues?.find((q) => q.id === queueId) ?? null;
   const isConsultQueue = CONSULT_POINTS.has(queue?.servicePoint ?? '');
@@ -183,20 +192,24 @@ export function QueueWorkScreen() {
   const moduleLink = queue?.servicePoint ? MODULE_LINKS[queue.servicePoint as QueueServicePoint] : undefined;
 
   return <DsPage area="clinical" className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
-    <DsPageHeader title="My Queue" icon="queue" description="Pick your station, call the next patient, and finish each visit. Patients you send to pharmacy, laboratory, radiology or a ward appear in that queue straight away." meta={<span>{shell.context.organizationName}</span>} actions={<>
+    <DsPageHeader title={queue ? `My Queue: ${queue.name}` : 'My Queue'} icon="queue" description={queue ? `You are working the ${queue.servicePoint ? (SERVICE_POINT_LABELS[queue.servicePoint as QueueServicePoint] ?? queue.servicePoint) : 'unnamed'} queue. Press Call next to bring in the next patient, then finish each visit.` : 'Pick your queue, call the next patient, and finish each visit.'} meta={<span>{shell.context.organizationName}</span>} actions={<>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="block text-sm font-semibold text-slate-700">Station / queue
+          <label className="block text-sm font-semibold text-slate-700">{showAll ? 'All queues' : 'Your queues'}
             <select className={`${input} mt-1 min-w-64`} value={queueId} onChange={(event) => chooseQueue(event.target.value)} disabled={!queues?.length} aria-label="Queue">
-              {!queues?.length && <option value="">{queues ? 'No active queues' : 'Loading…'}</option>}
+              {!queues?.length && <option value="">{queues ? 'No queue for your role' : 'Loading…'}</option>}
               {queues?.map((q) => <option key={q.id} value={q.id}>{q.name}{q.servicePoint ? ` — ${SERVICE_POINT_LABELS[q.servicePoint as QueueServicePoint] ?? q.servicePoint}` : ''}</option>)}
             </select>
           </label>
           {isConsultQueue && <label className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800">
             <input type="checkbox" className="h-5 w-5" checked={onlyMine} onChange={(event) => setOnlyMine(event.target.checked)} /> Only my patients
           </label>}
+          {allQueues && roleQueues && allQueues.length > roleQueues.length && <label className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800">
+            <input type="checkbox" className="h-5 w-5" checked={showAll} onChange={(event) => { setShowAll(event.target.checked); if (!event.target.checked && !roleQueues.some((q) => q.id === queueId)) chooseQueue(roleQueues[0]?.id ?? ''); }} /> Show all queues
+          </label>}
         </div>
       </>} />
-      {queues && queues.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">There are no active queues yet. An administrator can create them on <Link href="/queues" className="font-semibold underline">Queue Management</Link>.</p>}
+      {allQueues && allQueues.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">There are no active queues yet. An administrator can create them on <Link href="/queues" className="font-semibold underline">Queue Management</Link>.</p>}
+      {allQueues && allQueues.length > 0 && !hasOwnQueues && !showAll && <p role="note" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-base text-amber-900"><strong>You are not assigned to a clinic queue — ask admin.</strong> Your role ({shell.context.role.name}) has no queue of its own yet. An administrator sets what each queue is for on <Link href="/queues" className="font-semibold underline">Queue Management</Link>. You can still tick “Show all queues” to look at the others.</p>}
       {queue && !queue.servicePoint && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This queue has no type yet, so it cannot receive patients from a consultation. Set &ldquo;What this queue is for&rdquo; on <Link href="/queues" className="font-semibold underline">Queue Management</Link>.</p>}
 
     {notice && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-base font-semibold text-emerald-900">{notice}</p>}
@@ -237,7 +250,8 @@ export function QueueWorkScreen() {
       }} />}
 
     {queue && <div className="grid gap-5 lg:grid-cols-3">
-      <Column title="Waiting" subtitle="Emergency first, then urgent, then by arrival" count={waiting.length} tone="border-t-blue-600">
+      <Column title="Waiting" subtitle="Emergency first, then urgent, then by arrival" count={waiting.length} tone="border-t-blue-600"
+        action={canUpdate && waiting.length > 0 && queue.active ? <button type="button" disabled={Boolean(busy)} onClick={() => void callNext()} className={`${btn} btn-view w-full min-h-12 text-base`}>{busy === 'call-next' ? 'Calling…' : `Call next (${waiting.length} waiting)`}</button> : undefined}>
         {waiting.map((entry) => <EntryCard key={entry.id} entry={entry} now={now}>
           {canUpdate && <>
             <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'call', 'called')} className={`${btn} btn-view`}>Call</button>
@@ -273,10 +287,11 @@ export function QueueWorkScreen() {
   </DsPage>;
 }
 
-function Column({ title, subtitle, count, tone, children }: { title: string; subtitle: string; count: number; tone: string; children: React.ReactNode }) {
+function Column({ title, subtitle, count, tone, action, children }: { title: string; subtitle: string; count: number; tone: string; action?: React.ReactNode; children: React.ReactNode }) {
   return <section className={`min-w-0 rounded-2xl border border-t-4 border-slate-200 bg-white p-4 shadow-sm ${tone}`} aria-label={title}>
     <div className="mb-3 flex items-baseline justify-between gap-2"><h2 className="text-lg font-bold text-slate-900">{title}</h2><span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-sm font-bold text-slate-700">{count}</span></div>
     <p className="-mt-2 mb-3 text-xs text-slate-500">{subtitle}</p>
+    {action && <div className="mb-3">{action}</div>}
     <ul className="space-y-3">{children}</ul>
   </section>;
 }

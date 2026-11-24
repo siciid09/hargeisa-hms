@@ -50,7 +50,7 @@ test('OPD queue: check in, call next, finish with outcomes, pharmacy receives th
   await doctorPage.goto(`/queues/work?queue=${opd.id}`); await settle(doctorPage);
   await expect(doctorPage.getByLabel('Only my patients')).toBeChecked();
   await expect(doctorPage.getByRole('region', { name: 'Waiting' }).getByText(name)).toBeVisible();
-  await doctorPage.getByRole('button', { name: 'Call next' }).click();
+  await doctorPage.getByRole('button', { name: 'Call next', exact: true }).click();
   await expect(doctorPage.getByRole('status').filter({ hasText: `Called` })).toContainText(name);
   const consult = doctorPage.getByRole('region', { name: 'In consultation' }).locator('li').filter({ hasText: name });
   await consult.getByRole('button', { name: 'Patient arrived' }).click();

@@ -142,3 +142,4 @@ id_rsa*
 /favicon.ico
 /public/favicon.ico
 /src/favicon.ico
+tests/browser-live/_walk/
