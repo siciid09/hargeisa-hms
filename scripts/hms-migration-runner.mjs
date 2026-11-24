@@ -790,14 +790,22 @@ export async function verifyLedgerShape(client) {
   if (!baselineIndex || !/^CREATE UNIQUE INDEX schema_migrations_one_baseline ON hms\.schema_migrations USING btree \(record_type\) WHERE \(record_type = 'baseline'::text\)$/i.test(baselineIndex.indexdef)) {
     throw new MigrationRunnerError('Existing HMS migration ledger is missing its one-baseline uniqueness guard.');
   }
+  // RLS must never be able to hide ledger rows from the runner. Since 20261130 every hms table has
+  // RLS enabled (no policies) to block the public API; that is safe for the ledger only when RLS is
+  // not FORCED, no policy exists, and the runner connects as the table owner or a role that
+  // bypasses RLS (owners are not subject to non-forced RLS).
   const rls = await client.query(`
     SELECT c.relrowsecurity, c.relforcerowsecurity,
-           (SELECT count(*)::integer FROM pg_policy p WHERE p.polrelid=c.oid) AS policies
+           (SELECT count(*)::integer FROM pg_policy p WHERE p.polrelid=c.oid) AS policies,
+           (pg_get_userbyid(c.relowner) = current_user
+             OR EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname = current_user AND (r.rolsuper OR r.rolbypassrls))) AS runner_bypasses_rls
     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname=$1 AND c.relname=$2
   `, [LEDGER_SCHEMA, LEDGER_TABLE]);
-  if (rls.rows.length !== 1 || rls.rows[0].relrowsecurity || rls.rows[0].relforcerowsecurity || Number(rls.rows[0].policies) !== 0) {
-    throw new MigrationRunnerError('The HMS migration ledger must not have RLS enabled or policies attached.');
+  const ledgerRls = rls.rows[0];
+  if (rls.rows.length !== 1 || ledgerRls.relforcerowsecurity || Number(ledgerRls.policies) !== 0
+    || (ledgerRls.relrowsecurity && ledgerRls.runner_bypasses_rls !== true)) {
+    throw new MigrationRunnerError('The HMS migration ledger must not have forced RLS or policies attached, and RLS must not hide ledger rows from the runner.');
   }
   return true;
 }

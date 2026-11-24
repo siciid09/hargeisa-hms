@@ -295,7 +295,7 @@ export function EmergencyTriageWorkspace() {
 
     {(notice || error) && <div role={error ? 'alert' : 'status'} className={`rounded-lg border px-4 py-3 text-sm ${error ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{error || notice}<button type="button" className="ml-3 font-semibold underline" onClick={() => { setError(''); setNotice(''); }}>Dismiss</button></div>}
     {!canReadEvents && <div className={`${panel} p-5`}><h2 className="font-semibold text-slate-900">You cannot see the emergency queue</h2><p className="mt-1 text-sm text-slate-600">Ask an administrator if you work in Emergency.</p></div>}
-    {canReadEvents && !canCreateEvents && <p className="text-sm text-slate-600">Doctors register new arrivals and unknown patients. You can triage and follow each patient here.</p>}
+    {canReadEvents && !canCreateEvents && <p className="text-sm text-slate-600">Doctors, nurses and reception register new arrivals and unknown patients. You can follow each patient here.</p>}
     {dialog === 'arrival' && <NewArrivalDialog token={token} onClose={() => setDialog(null)} onOpened={(id, message) => { setDialog(null); setSelectedId(id); setNotice(message); setError(''); refresh(); }} />}
     {dialog === 'unknown' && <UnknownPatientDialog token={token} onClose={() => setDialog(null)} onOpened={(id, message) => { setDialog(null); setSelectedId(id); setNotice(message); setError(''); refresh(); }} />}
 

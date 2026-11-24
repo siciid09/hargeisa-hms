@@ -48,3 +48,24 @@ test('doctor: known patient without a visit, and a new talking patient, go strai
   await expect(page.getByLabel('Arrival details')).toContainText('Came alone');
   expect(problems).toEqual([]);
 });
+
+// Owner decision 2026-11-24 (item 16): reception and nurses also start emergency visits.
+for (const role of ['RECEPTION', 'NURSE']) {
+  test(`${role.toLowerCase()} can register an unknown patient and start the emergency visit`, async ({ page }) => {
+    test.skip(!hasCredentials(role), 'TEST- login not configured');
+    test.setTimeout(180_000);
+    const problems = watch(page);
+    await login(page, role);
+    await page.goto('/emergency'); await settle(page);
+    await page.getByRole('button', { name: 'Unknown patient' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Unknown patient' });
+    await dialog.getByLabel('Sex').selectOption('female');
+    await dialog.getByLabel('Approximate age (years)').fill('25');
+    await dialog.getByLabel('What you know').fill(`TEST- found unconscious, ${role.toLowerCase()} ${tag()}`);
+    await chooseFacility(dialog);
+    await dialog.getByRole('button', { name: 'Register and start visit' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Unidentified female, about 25' })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('region', { name: 'Selected patient' })).toContainText('Unidentified – not yet linked');
+    expect(problems).toEqual([]);
+  });
+}

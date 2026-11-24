@@ -22,6 +22,7 @@ import {
   splitSqlStatements,
   unwrapMigrationTransaction,
   verifyDatabaseIdentity,
+  verifyLedgerShape,
 } from '../scripts/hms-migration-runner.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -74,6 +75,7 @@ test('approved baseline protects all 24 historical files and discovers only forw
     '20261128_billing_price_needs_price_charges.sql',
     '20261129_medication_requests_updated_at.sql',
     '20261130_security_hardening.sql',
+    '20261201_emergency_starters.sql',
   ]);
   assert.equal(migrations[0].state, undefined);
   assert.equal(migrations[1].checksum, '4311642fda31dd94b6b7b1ef499ee84e4ea35940ea5ccfa8b0d6cc8119c21a27');
@@ -288,9 +290,9 @@ test('existing-target RBAC remains adoption-only and never re-executes its SQL',
   assert.equal(queryLog.some((sql) => sql.includes(rbac.sql)), false, 'adopted RBAC migration is not re-executed');
 });
 
-test('all 66 migration SQL files can run inside a runner-owned transaction without editing them', async () => {
+test('all 67 migration SQL files can run inside a runner-owned transaction without editing them', async () => {
   const names = (await readdir(path.join(root, 'database/migrations'))).filter((name) => name.endsWith('.sql')).sort();
-  assert.equal(names.length, 66);
+  assert.equal(names.length, 67);
   for (const name of names) {
     const sql = await readFile(path.join(root, 'database/migrations', name), 'utf8');
     assert.ok(unwrapMigrationTransaction(sql).length > 0, `${name} retains a valid outer transaction wrapper`);
@@ -888,4 +890,33 @@ test('--only is rejected on production and on commands other than migrate or dry
   await assert.rejects(runCli([
     'status', '--target=development', `--only=${laboratoryCompletionVersion}`,
   ]), /supported only with the migrate and dry-run/);
+});
+
+test('ledger RLS: allowed only when not forced, no policies, and the runner bypasses it (owner or superuser)', async () => {
+  const columns = [
+    ['id', 'bigint', 'int8', 'NO', 'YES'], ['version', 'text', 'text', 'NO', 'NO'],
+    ['migration_name', 'text', 'text', 'NO', 'NO'], ['checksum', 'character', 'bpchar', 'NO', 'NO'],
+    ['record_type', 'text', 'text', 'NO', 'NO'], ['applied_at', 'timestamp with time zone', 'timestamptz', 'NO', 'NO'],
+    ['execution_time_ms', 'bigint', 'int8', 'NO', 'NO'], ['applied_by', 'name', 'name', 'NO', 'NO'],
+    ['status', 'text', 'text', 'NO', 'NO'], ['details', 'jsonb', 'jsonb', 'NO', 'NO'],
+  ];
+  const constraints = [
+    ['schema_migrations_checksum_format', 'c'], ['schema_migrations_execution_time_nonnegative', 'c'],
+    ['schema_migrations_migration_name_unique', 'u'], ['schema_migrations_pkey', 'p'],
+    ['schema_migrations_record_status', 'c'], ['schema_migrations_record_type_check', 'c'],
+    ['schema_migrations_status_check', 'c'], ['schema_migrations_version_unique', 'u'],
+  ];
+  const client = (rls) => ({ async query(sql) {
+    if (sql.includes('information_schema.columns')) return { rows: columns.map(([column_name, data_type, udt_name, is_nullable, is_identity]) => ({ column_name, data_type, udt_name, is_nullable, is_identity })) };
+    if (sql.includes('FROM pg_constraint')) return { rows: constraints.map(([conname, contype]) => ({ conname, contype, convalidated: true,
+      definition: conname === 'schema_migrations_record_type_check' ? "CHECK ((record_type = ANY (ARRAY['baseline'::text, 'migration'::text])))" : 'CHECK (true)' })) };
+    if (sql.includes('FROM pg_indexes')) return { rows: [{ indexname: 'schema_migrations_one_baseline', indexdef: "CREATE UNIQUE INDEX schema_migrations_one_baseline ON hms.schema_migrations USING btree (record_type) WHERE (record_type = 'baseline'::text)" }] };
+    if (sql.includes('relrowsecurity')) return { rows: [rls] };
+    return { rows: [] };
+  } });
+  assert.equal(await verifyLedgerShape(client({ relrowsecurity: false, relforcerowsecurity: false, policies: 0, runner_bypasses_rls: false })), true);
+  assert.equal(await verifyLedgerShape(client({ relrowsecurity: true, relforcerowsecurity: false, policies: 0, runner_bypasses_rls: true })), true);
+  await assert.rejects(verifyLedgerShape(client({ relrowsecurity: true, relforcerowsecurity: false, policies: 0, runner_bypasses_rls: false })), /must not hide ledger rows/);
+  await assert.rejects(verifyLedgerShape(client({ relrowsecurity: true, relforcerowsecurity: true, policies: 0, runner_bypasses_rls: true })), /forced RLS/);
+  await assert.rejects(verifyLedgerShape(client({ relrowsecurity: true, relforcerowsecurity: false, policies: 1, runner_bypasses_rls: true })), /policies/);
 });
