@@ -48,9 +48,10 @@ export function PatientIdentityPanel({ token, patient, canLink, onLinked }: {
 
   if (status === 'provisional') return <section aria-label="Unidentified patient" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><p className="font-bold">Unidentified patient — temporary record {patient.provisional_code ? `(${patient.provisional_code})` : ''}</p>
+      <div><p className="font-bold">Unidentified – not yet linked {patient.provisional_code ? `(${patient.provisional_code})` : ''}</p>
         <p className="mt-1 text-sm">Care can continue on this record. When you know who this is, link it to their real record (register them first if they are new). Visits and notes stay here and remain visible from the real record.</p></div>
       {canLink && !open && <button type="button" onClick={() => setOpen(true)} className="min-h-10 rounded-lg bg-amber-700 px-4 text-sm font-bold text-white hover:bg-amber-800">Link to real record</button>}
+      {!canLink && <p className="rounded-lg bg-white/70 px-3 py-2 text-sm font-semibold">When you know who this is, ask reception or an administrator to link it to the real record.</p>}
     </div>
     {open && <form onSubmit={(e) => void link(e)} className="mt-4 grid gap-3 rounded-xl bg-white p-4 text-slate-900" aria-label="Link to real record">
       <PatientSearchField token={token} label="Real patient record" name="" value={real} onChange={setReal} />

@@ -89,32 +89,35 @@ test('Emergency admitted handoff retains admission identity after acknowledgemen
 
   await page.goto('/emergency');
   await expect(page.getByRole('heading', { name: 'Emergency & Triage' })).toBeVisible();
-  await expect(page.getByText('Patient', { exact: false }).filter({ hasText: patientId })).toBeVisible();
-  await page.getByLabel('Requested outcome').selectOption('admitted');
-  await page.getByRole('button', { name: 'Request disposition' }).click();
-  await expect(page.locator('[aria-label="Emergency admission handoff"]')).toBeVisible();
+  // 2026-11-24: staff see the patient's name, never record IDs.
+  await expect(page.getByRole('region', { name: 'Selected patient' })).toBeVisible();
+  await expect(page.getByText(patientId)).toHaveCount(0);
+  await page.getByLabel('What happens to the patient').selectOption('admitted');
+  await page.getByRole('button', { name: 'Save outcome' }).click();
+  await expect(page.locator('[aria-label="Admit this patient"]')).toBeVisible();
   await expect(page.locator('input[placeholder="Owner module record UUID"]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Acknowledge owner record' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Create admission and acknowledge' })).toBeDisabled();
-  await page.getByRole('button', { name: 'Find matching admission' }).click();
-  await expect(page.getByRole('button', { name: 'Finding matching admissions…' })).toBeVisible();
-  await expect(page.getByText('No matching admission exists yet.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Create admission and acknowledge' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Create admission and acknowledge' }).click();
+  await expect(page.getByRole('button', { name: 'Link and close visit' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Admit now' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Check for an existing admission' }).click();
+  await expect(page.getByRole('button', { name: 'Checking…' })).toBeVisible();
+  await expect(page.getByText('No admission yet for this visit.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Admit now' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Admit now' }).click();
 
   await expect(page.getByRole('alert').filter({ hasText: 'Synthetic admission response lost after commit.' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Retry admission creation' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Create admission and acknowledge' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try admitting again' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Admit now' })).toHaveCount(0);
   assert.equal(admissionCreates.length, 1, 'the first ambiguous creation attempt was sent once');
   assert.equal(typeof admissionCreates[0].key, 'string');
   assert.ok(admissionCreates[0].key.length >= 8);
 
-  await page.getByRole('button', { name: 'Retry admission creation' }).click();
+  await page.getByRole('button', { name: 'Try admitting again' }).click();
 
   await expect(page.getByRole('alert').filter({ hasText: 'Synthetic acknowledgement outage.' })).toBeVisible();
-  await expect(page.getByText(admissionId, { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Retry acknowledgement' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Create admission and acknowledge' })).toBeDisabled();
+  await expect(page.getByText('Admission created for this visit.')).toBeVisible();
+  await expect(page.getByText(admissionId, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try linking again' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Admit now' })).toBeDisabled();
   assert.equal(admissionCreates.length, 2, 'one ambiguous create and one replay attempt were sent');
   assert.deepEqual(admissionCreates[0].body, { encounterId, patientId, admittedAt: admissionCreates[0].body.admittedAt });
   assert.equal(typeof admissionCreates[0].body.admittedAt, 'string');
@@ -124,8 +127,8 @@ test('Emergency admitted handoff retains admission identity after acknowledgemen
   assert.ok(acknowledgements[0].key.length > 0);
   assert.deepEqual(acknowledgements.map(({ body }) => body), [{ resourceId: admissionId }]);
 
-  await page.getByRole('button', { name: 'Retry acknowledgement' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Admission verified and Emergency disposition acknowledged.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Try linking again' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Admitted. The emergency visit is closed.' })).toBeVisible();
   assert.equal(admissionCreates.length, 2, 'retrying acknowledgement does not submit admission creation again');
   assert.deepEqual(acknowledgements.map(({ body }) => body), [{ resourceId: admissionId }, { resourceId: admissionId }]);
   assert.equal(acknowledgements[1].key, acknowledgements[0].key, 'an ambiguous acknowledgement retry reuses its original idempotency key');
@@ -181,11 +184,11 @@ test('Emergency admitted handoff can select a scoped existing admission without 
 
   await page.goto('/emergency');
   await expect(page.getByRole('heading', { name: 'Emergency & Triage' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Find matching admission' })).toBeVisible();
-  await page.getByRole('button', { name: 'Find matching admission' }).click();
-  await expect(page.getByRole('button', { name: 'Select and acknowledge' })).toBeVisible();
-  await page.getByRole('button', { name: 'Select and acknowledge' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Admission verified and Emergency disposition acknowledged.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Check for an existing admission' })).toBeVisible();
+  await page.getByRole('button', { name: 'Check for an existing admission' }).click();
+  await expect(page.getByRole('button', { name: 'Use this admission' })).toBeVisible();
+  await page.getByRole('button', { name: 'Use this admission' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Admitted. The emergency visit is closed.' })).toBeVisible();
   assert.deepEqual(selectedResources, [{ resourceId: admissionId }]);
   assert.deepEqual(admissionCreates, [], 'selecting an existing admission does not create a duplicate');
   assert.deepEqual(unexpectedRequests, []);

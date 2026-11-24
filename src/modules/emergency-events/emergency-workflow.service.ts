@@ -14,6 +14,10 @@ type EventRow = {
   metadata: Record<string, unknown>; workflow_status: string; requested_disposition: string | null;
   disposition: string | null; disposition_reason: string | null; closed_at: string | Date | null;
   version: number; cancellation_reason: string | null;
+  // list-only context (fix notes 2026-11-24 D9): never show raw IDs to staff
+  patient_name?: string | null; medical_record_number?: string | null; sex_at_birth?: string | null; date_of_birth?: string | Date | null;
+  identity_status?: string | null; provisional_code?: string | null; encounter_number?: string | null; lead_staff_name?: string | null;
+  acuity_level?: number | null; chief_complaint?: string | null;
 };
 type TriageRow = {
   id: string; patient_id: string; encounter_id: string; emergency_event_id: string | null;
@@ -150,8 +154,38 @@ function eventDto(row: EventRow) {
     requestedDisposition: row.requested_disposition, disposition: row.disposition,
     dispositionReason: row.disposition_reason, closedAt: row.closed_at,
     cancellationReason: row.cancellation_reason, version: row.version,
+    arrival: arrivalOf(row.metadata),
+    ...(row.patient_name !== undefined ? {
+      patientName: row.patient_name ?? null, medicalRecordNumber: row.medical_record_number ?? null,
+      sexAtBirth: row.sex_at_birth ?? null, ageYears: ageYears(row.date_of_birth ?? null),
+      identityStatus: row.identity_status ?? null, provisionalCode: row.provisional_code ?? null,
+      encounterNumber: row.encounter_number ?? null, leadStaffName: row.lead_staff_name ?? null,
+      acuityLevel: row.acuity_level ?? null, chiefComplaint: row.chief_complaint ?? null,
+    } : {}),
   };
 }
+
+/** Who brought the patient and who gave the information (stored in emergency_events.metadata.arrival). */
+export type EmergencyArrival = { broughtByName?: string | null; broughtByPhone?: string | null; broughtByRelationship?: string | null; informantName?: string | null; informantRelationship?: string | null };
+function arrivalOf(metadata: Record<string, unknown> | null | undefined): EmergencyArrival | null {
+  const a = metadata && typeof metadata.arrival === 'object' && metadata.arrival ? metadata.arrival as EmergencyArrival : null;
+  return a && Object.values(a).some((v) => v) ? a : null;
+}
+function ageYears(dob: string | Date | null) {
+  if (!dob) return null;
+  const d = new Date(dob); if (Number.isNaN(d.valueOf())) return null;
+  const now = new Date(); let age = now.getUTCFullYear() - d.getUTCFullYear();
+  if (now.getUTCMonth() < d.getUTCMonth() || (now.getUTCMonth() === d.getUTCMonth() && now.getUTCDate() < d.getUTCDate())) age -= 1;
+  return age >= 0 ? age : null;
+}
+/** Readable patient, visit, lead clinician and latest triage for the queue (people never read record IDs). */
+const eventContextColumns = `
+  NULLIF(btrim(coalesce(NULLIF(btrim(p.preferred_name), ''), concat_ws(' ', p.first_name, p.middle_name, p.last_name))), '') AS patient_name,
+  p.medical_record_number, p.sex_at_birth, p.date_of_birth, p.identity_status, p.metadata->>'provisionalCode' AS provisional_code,
+  e.encounter_number,
+  (SELECT NULLIF(coalesce(NULLIF(btrim(ls.display_name), ''), concat_ws(' ', ls.first_name, ls.last_name)), '') FROM hms.staff ls WHERE ls.id = ee.lead_staff_id) AS lead_staff_name,
+  (SELECT ta.acuity_level FROM hms.triage_assessments ta WHERE ta.emergency_event_id = ee.id AND ta.assessment_status <> 'voided' ORDER BY ta.revision_sequence DESC NULLS LAST, ta.assessed_at DESC NULLS LAST LIMIT 1) AS acuity_level,
+  (SELECT ta.chief_complaint FROM hms.triage_assessments ta WHERE ta.emergency_event_id = ee.id AND ta.assessment_status <> 'voided' ORDER BY ta.revision_sequence DESC NULLS LAST, ta.assessed_at DESC NULLS LAST LIMIT 1) AS chief_complaint`;
 
 function triageDto(row: TriageRow) {
   return {
@@ -224,10 +258,11 @@ export async function listEmergencyEvents(actor: Actor, query: URLSearchParams) 
   if (status && !isEmergencyState(status)) throw new ValidationError('workflowStatus is not an approved Emergency state.');
   const result = await transaction(async (client) => {
     const rows = await client.query<EventRow & { total_count: string }>(`
-      SELECT ${eventColumns}, count(*) OVER() AS total_count
+      SELECT ${eventColumns}, ${eventContextColumns}, count(*) OVER() AS total_count
       FROM hms.emergency_events ee
       JOIN hms.encounters e ON e.id=ee.encounter_id
       JOIN hms.facilities f ON f.id=e.facility_id
+      JOIN hms.patients p ON p.id=ee.patient_id
       WHERE f.organization_id=$1
         AND (($2::text IS NULL AND ee.workflow_status NOT IN ('closed','cancelled','legacy_unclassified'))
           OR ($2::text IS NOT NULL AND ee.workflow_status=$2))
@@ -275,9 +310,9 @@ export async function createEmergencyEpisode(actor: Actor, encounterId: string, 
     const command = await claimRequest(client, { actor: actorRow, organizationId: actor.organizationId, encounterId, patientId: encounter.patient_id, operation: 'create_episode', key, body: { encounterId, eventType, leadStaffId, summary: body.summary ?? null } });
     if (command.replay) return { ...(await getEvent(client, command.resourceId!, actor.organizationId).then(eventDto)), replayed: true };
     const inserted = await client.query<EventRow>(`
-      INSERT INTO hms.emergency_events AS ee (encounter_id,patient_id,event_type,started_at,lead_staff_id,summary,workflow_status,version)
-      VALUES ($1,$2,$3,now(),$4,$5,'awaiting_triage',1) RETURNING ${eventColumns}
-    `, [encounterId, encounter.patient_id, eventType, leadStaffId, typeof body.summary === 'string' ? body.summary.trim().slice(0, 5000) || null : null]);
+      INSERT INTO hms.emergency_events AS ee (encounter_id,patient_id,event_type,started_at,lead_staff_id,summary,workflow_status,version,metadata)
+      VALUES ($1,$2,$3,now(),$4,$5,'awaiting_triage',1,$6::jsonb) RETURNING ${eventColumns}
+    `, [encounterId, encounter.patient_id, eventType, leadStaffId, typeof body.summary === 'string' ? body.summary.trim().slice(0, 5000) || null : null, JSON.stringify(body.arrival ? { arrival: body.arrival } : {})]);
     const row = inserted.rows[0];
     await writeAuditEvent(client, { organizationId: actor.organizationId, authUserId: actor.userId, action: 'emergency_episode.created', entityType: 'emergency_event', entityId: row.id, patientId: row.patient_id, encounterId: row.encounter_id, newValues: { workflowStatus: row.workflow_status, version: row.version, leadStaffId, possibleDuplicate: possibleDuplicates.rows.length > 0 }, requestId: requestId(reqId) ?? command.id });
     await finishRequest(client, command.id, 'completed', 'emergency_event', row.id);
@@ -291,7 +326,7 @@ export async function getEmergencyEpisode(actor: Actor, eventId: string) {
 
 export async function patchEmergencyEpisode(actor: Actor, eventId: string, body: Record<string, unknown>, key: string, reqId?: string | null) {
   const version = requireVersion(body.expectedVersion);
-  const allowed = ['eventType', 'severity', 'summary'] as const;
+  const allowed = ['eventType', 'severity', 'summary', 'arrival'] as const;
   if (!allowed.some((field) => Object.hasOwn(body, field))) throw new ValidationError('No editable episode fields were supplied.');
   if (typeof body.eventType === 'string' && (!body.eventType.trim() || body.eventType.length > 100)) throw new ValidationError('eventType must contain 1 to 100 characters.');
   if (body.severity !== undefined && body.severity !== null && (typeof body.severity !== 'string' || body.severity.length > 255)) throw new ValidationError('severity must be at most 255 characters.');
@@ -308,12 +343,13 @@ export async function patchEmergencyEpisode(actor: Actor, eventId: string, body:
         event_type=CASE WHEN $3::boolean THEN $4 ELSE ee.event_type END,
         severity=CASE WHEN $5::boolean THEN $6 ELSE ee.severity END,
         summary=CASE WHEN $7::boolean THEN $8 ELSE ee.summary END,
+        metadata=CASE WHEN $9::boolean THEN coalesce(ee.metadata,'{}'::jsonb) || jsonb_build_object('arrival', $10::jsonb) ELSE ee.metadata END,
         version=ee.version+1
       WHERE ee.id=$1 AND ee.version=$2 RETURNING ${eventColumns}
-    `, [eventId, version, Object.hasOwn(body, 'eventType'), body.eventType ?? null, Object.hasOwn(body, 'severity'), body.severity ?? null, Object.hasOwn(body, 'summary'), body.summary ?? null]);
+    `, [eventId, version, Object.hasOwn(body, 'eventType'), body.eventType ?? null, Object.hasOwn(body, 'severity'), body.severity ?? null, Object.hasOwn(body, 'summary'), body.summary ?? null, Object.hasOwn(body, 'arrival'), JSON.stringify(body.arrival ?? {})]);
     const row = updated.rows[0];
     if (!row) throw new ConflictError('Emergency episode changed; reload before editing.');
-    await writeAuditEvent(client, { organizationId: actor.organizationId, authUserId: actor.userId, action: 'emergency_episode.updated', entityType: 'emergency_event', entityId: eventId, patientId: row.patient_id, encounterId: row.encounter_id, oldValues: { version, eventType: old.event_type, severity: old.severity, summary: old.summary }, newValues: { version: row.version, eventType: row.event_type, severity: row.severity, summary: row.summary }, requestId: requestId(reqId) ?? command.id });
+    await writeAuditEvent(client, { organizationId: actor.organizationId, authUserId: actor.userId, action: 'emergency_episode.updated', entityType: 'emergency_event', entityId: eventId, patientId: row.patient_id, encounterId: row.encounter_id, oldValues: { version, eventType: old.event_type, severity: old.severity, summary: old.summary, arrival: arrivalOf(old.metadata) }, newValues: { version: row.version, eventType: row.event_type, severity: row.severity, summary: row.summary, arrival: arrivalOf(row.metadata) }, requestId: requestId(reqId) ?? command.id });
     await finishRequest(client, command.id, 'completed', 'emergency_event', eventId);
     return eventDto(row);
   });
@@ -491,7 +527,10 @@ export async function acknowledgeDisposition(actor: Actor, eventId: string, body
 export async function getEmergencyHistory(actor: Actor, eventId: string) {
   return transaction(async (client) => {
     const event = await getEvent(client, eventId, actor.organizationId);
-    const result = await client.query(`SELECT id,action,entity_type,entity_id,user_id,old_values,new_values,reason,request_id,occurred_at FROM hms.audit_logs WHERE organization_id=$1 AND entity_type='emergency_event' AND entity_id=$2 ORDER BY occurred_at,id`, [actor.organizationId, eventId]);
+    const result = await client.query(`SELECT al.id,al.action,al.entity_type,al.entity_id,al.user_id,al.old_values,al.new_values,al.reason,al.request_id,al.occurred_at,
+        coalesce((SELECT NULLIF(coalesce(NULLIF(btrim(s.display_name), ''), concat_ws(' ', s.first_name, s.last_name)), '') FROM hms.staff s WHERE s.user_id = u.id AND s.organization_id = al.organization_id ORDER BY s.updated_at DESC LIMIT 1), u.username, u.email) AS actor_name
+      FROM hms.audit_logs al LEFT JOIN hms.app_users u ON u.id = al.user_id
+      WHERE al.organization_id=$1 AND al.entity_type='emergency_event' AND al.entity_id=$2 ORDER BY al.occurred_at,al.id`, [actor.organizationId, eventId]);
     return { eventId, patientId: event.patient_id, encounterId: event.encounter_id, items: result.rows };
   });
 }

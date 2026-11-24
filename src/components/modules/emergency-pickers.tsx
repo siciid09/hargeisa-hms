@@ -87,7 +87,7 @@ export function OwnerRecordSelect({ token, patientId, encounterId, disposition }
       .catch((e) => { if (!c.signal.aborted) setState({ key: path, rows: [], error: e instanceof Error ? e.message : 'Records could not be loaded.' }); });
     return () => c.abort();
   }, [token, path]);
-  if (!path) return <p className="text-xs text-slate-600">This disposition has no owner record to choose.</p>;
+  if (!path) return <p className="text-xs text-slate-600">Nothing to link for this outcome.</p>;
   const rows = (state.key === path ? state.rows : []).filter((r) => s(r, 'encounterId', 'encounter_id') === encounterId);
   const label = (r: Row) => disposition === 'discharged'
     ? ['Discharge', s(r, 'disposition'), when(s(r, 'dischargedAt', 'discharged_at'))].filter(Boolean).join(' · ')
