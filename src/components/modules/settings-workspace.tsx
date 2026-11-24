@@ -4,6 +4,7 @@ import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { AddressListsAdmin } from './address-lists-admin';
 import { PublicSignupSetting } from './public-signup-setting';
+import { DataImportPanel } from './data-import-panel';
 import { Icon } from '@/components/ui/icon';
 import { PasswordInput } from '@/components/ui/password-input';
 import { PASSWORD_RULE_TEXT, passwordRuleProblem } from '@/lib/password-rule';
@@ -42,7 +43,7 @@ type Account = {
   locale: string | null;
   displayName: string | null;
 };
-export type SettingsSection = 'general' | 'organization' | 'lists' | 'account' | 'security' | 'appearance' | 'notifications' | 'access';
+export type SettingsSection = 'general' | 'organization' | 'lists' | 'account' | 'security' | 'appearance' | 'notifications' | 'access' | 'import';
 
 const sections: { id: SettingsSection; label: string; description: string; icon: string }[] = [
   { id: 'general', label: 'General', description: 'Workspace overview', icon: 'grid' },
@@ -53,6 +54,7 @@ const sections: { id: SettingsSection; label: string; description: string; icon:
   { id: 'appearance', label: 'Appearance', description: 'Display preferences', icon: 'settings' },
   { id: 'notifications', label: 'Notifications', description: 'Notification preferences', icon: 'bell' },
   { id: 'access', label: 'Access', description: 'Role and permissions', icon: 'shield' },
+  { id: 'import', label: 'Import data', description: 'Excel template and import', icon: 'folder' },
 ];
 
 const organizationFields: { key: keyof OrganizationForm; label: string; type?: string; required?: boolean; maxLength: number }[] = [
@@ -296,7 +298,8 @@ export function SettingsWorkspace({ token, initialSection = 'general' }: { token
     }
   }
 
-  const currentSection = sections.find((item) => item.id === section) ?? sections[0];
+  const shownSections = sections.filter((item) => item.id !== 'import' || canUpdateOrganization);
+  const currentSection = shownSections.find((item) => item.id === section) ?? shownSections[0];
 
   return (
     <DsPage area="system" className="mx-auto w-full max-w-[1440px] p-4 sm:p-6 lg:p-8" aria-labelledby="settings-title">
@@ -305,9 +308,9 @@ export function SettingsWorkspace({ token, initialSection = 'general' }: { token
       <div className="grid min-w-0 gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
         <nav aria-label="Settings sections" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
           <div className="hidden space-y-1 lg:block">
-            {sections.map((item) => <button key={item.id} type="button" onClick={() => selectSection(item.id)} aria-current={section === item.id ? 'page' : undefined} className={`flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-3 text-left transition ${section === item.id ? 'bg-blue-50 text-blue-800' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}><span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${section === item.id ? 'bg-white text-blue-700 shadow-sm' : 'bg-slate-100 text-slate-500'}`}><Icon name={item.icon} size={17} /></span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{item.label}</span><span className={`mt-0.5 block truncate text-xs ${section === item.id ? 'text-blue-800' : 'text-slate-600'}`}>{item.description}</span></span></button>)}
+            {shownSections.map((item) => <button key={item.id} type="button" onClick={() => selectSection(item.id)} aria-current={section === item.id ? 'page' : undefined} className={`flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-3 text-left transition ${section === item.id ? 'bg-blue-50 text-blue-800' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}><span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${section === item.id ? 'bg-white text-blue-700 shadow-sm' : 'bg-slate-100 text-slate-500'}`}><Icon name={item.icon} size={17} /></span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{item.label}</span><span className={`mt-0.5 block truncate text-xs ${section === item.id ? 'text-blue-800' : 'text-slate-600'}`}>{item.description}</span></span></button>)}
           </div>
-          <label className="block lg:hidden"><span className="sr-only">Settings section</span><select value={section} onChange={(event) => selectSection(event.target.value as SettingsSection)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">{sections.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+          <label className="block lg:hidden"><span className="sr-only">Settings section</span><select value={section} onChange={(event) => selectSection(event.target.value as SettingsSection)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">{shownSections.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
         </nav>
 
         <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="settings-section-title">
@@ -378,6 +381,10 @@ export function SettingsWorkspace({ token, initialSection = 'general' }: { token
             <UnavailablePanel title="Notification preferences are unavailable" detail="No account notification-preferences workflow is currently connected. No notification settings have been changed." />
           </>}
 
+          {section === 'import' && canUpdateOrganization && <>
+            <SectionTitle eyebrow="Data" title="Import data" description="Load departments, wards and beds, staff and roles, prices, medicines with stock and lab tests from the Excel template." />
+            <DataImportPanel token={token} />
+          </>}
           {section === 'access' && <>
             <SectionTitle eyebrow="Authorization" title="Access & permissions" description="Your effective access comes from the authenticated role and permission context. Role assignments are managed in Users & Access." />
             <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-4"><dl className="divide-y divide-slate-200"><Detail label="Role" value={context?.role.name || 'Not available'} /><Detail label="Role code" value={context?.role.code || 'Not available'} /><Detail label="Organization" value={context?.organizationName || 'Not available'} /><Detail label="Effective permissions" value={String(context?.permissions.length ?? 0)} /></dl></div>
