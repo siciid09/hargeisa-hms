@@ -47,26 +47,33 @@ export function HospitalShell({ children }: { children: ReactNode }) {
     let current = true;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      const bootstrap = async () => {
+      // Fix notes 2026-11-24 E17: each sign-in check has a 20 s limit and one retry, then a clear
+      // message with Retry, never an endless "Loading…".
+      const limited = () => AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]);
+      const bootstrap = async (attempt = 0): Promise<void> => {
         try {
           const raw = sessionStorage.getItem('hms-session');
           if (!raw) { router.replace('/'); return; }
           const saved = JSON.parse(raw) as Session;
           if (!saved.accessToken) { sessionStorage.removeItem('hms-session'); router.replace('/'); return; }
           let auth = saved;
-          let response = await fetch('/api/v1/auth/context', { headers: { Authorization: `Bearer ${auth.accessToken}` }, cache: 'no-store', signal: controller.signal });
+          let response = await fetch('/api/v1/auth/context', { headers: { Authorization: `Bearer ${auth.accessToken}` }, cache: 'no-store', signal: limited() });
           if (response.status === 401 && auth.refreshToken) {
-            const refreshResponse = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: auth.refreshToken }), cache: 'no-store', signal: controller.signal });
+            const refreshResponse = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: auth.refreshToken }), cache: 'no-store', signal: limited() });
             const refreshEnvelope = await refreshResponse.json() as Envelope<Session>;
             if (!refreshResponse.ok || !refreshEnvelope.success || !refreshEnvelope.data?.accessToken) throw new Error('Your session has expired. Please sign in again.');
             auth = { ...auth, ...refreshEnvelope.data, refreshToken: refreshEnvelope.data.refreshToken || auth.refreshToken };
             sessionStorage.setItem('hms-session', JSON.stringify(auth));
-            response = await fetch('/api/v1/auth/context', { headers: { Authorization: `Bearer ${auth.accessToken}` }, cache: 'no-store', signal: controller.signal });
+            response = await fetch('/api/v1/auth/context', { headers: { Authorization: `Bearer ${auth.accessToken}` }, cache: 'no-store', signal: limited() });
           }
           const accountContext = await readContext(response);
           if (current) { setSession(auth); setContext(accountContext); setError(''); setLoading(false); }
         } catch (cause) {
-          if (!current || (cause instanceof DOMException && cause.name === 'AbortError')) return;
+          if (!current || controller.signal.aborted) return;
+          if (cause instanceof DOMException && cause.name === 'TimeoutError') {
+            if (attempt === 0) { await bootstrap(1); return; }
+            setError('The server is taking too long to answer. Check the connection, then press Retry.'); setLoading(false); return;
+          }
           if (cause instanceof PasswordChangeRequired) { router.replace('/change-password'); return; }
           const message = cause instanceof Error ? cause.message : 'Your account context could not be loaded.';
           if (/session has expired/i.test(message)) { sessionStorage.removeItem('hms-session'); router.replace('/'); return; }

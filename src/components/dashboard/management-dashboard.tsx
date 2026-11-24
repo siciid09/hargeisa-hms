@@ -73,6 +73,9 @@ type Context = {
 };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
 
+const DASHBOARD_TIMEOUT_MS = 20_000;
+const isTimeout = (cause: unknown) => cause instanceof DOMException && (cause.name === 'TimeoutError' || cause.name === 'AbortError');
+
 async function readResponse<T>(response: Response, fallback: string): Promise<T> {
   const envelope = await response.json() as Envelope<T>;
   if (!response.ok || !envelope.success || envelope.data === undefined) {
@@ -147,7 +150,10 @@ export function ManagementDashboard() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const fetchData = useCallback(async (auth: Session, signal: AbortSignal) => {
+  const fetchData = useCallback(async (auth: Session, outer: AbortSignal) => {
+    // Fix notes 2026-11-24 E17: never wait forever. A request that takes over 20 s is stopped,
+    // retried once, and then the page says so with a Retry button.
+    const signal = AbortSignal.any([outer, AbortSignal.timeout(DASHBOARD_TIMEOUT_MS)]);
     const headers = { Authorization: `Bearer ${auth.accessToken || ''}` };
     let [summaryResponse, contextResponse] = await Promise.all([
       fetch('/api/v1/dashboard/summary', { headers, cache: 'no-store', signal }),
@@ -185,15 +191,20 @@ export function ManagementDashboard() {
   useEffect(() => {
     if (!session?.accessToken) return;
     const controller = new AbortController();
-    fetchData(session, controller.signal).then((result) => {
+    const attempt = () => fetchData(session, controller.signal).catch(async (cause: unknown) => {
+      if (controller.signal.aborted || !isTimeout(cause)) throw cause;
+      await new Promise((done) => setTimeout(done, 2000));
+      return fetchData(session, controller.signal);
+    });
+    attempt().then((result) => {
       setSession(result.auth);
       setSummary(result.summary);
       setContext(result.context);
       setError(result.error);
       if (result.auth !== session) sessionStorage.setItem('hms-session', JSON.stringify(result.auth));
     }).catch((cause: unknown) => {
-      if (cause instanceof DOMException && cause.name === 'AbortError') return;
-      setError(cause instanceof Error ? cause.message : 'Dashboard data could not be loaded.');
+      if (controller.signal.aborted) return;
+      setError(isTimeout(cause) ? 'The server is taking too long to answer. Check the connection, then press Retry.' : cause instanceof Error ? cause.message : 'Dashboard data could not be loaded.');
       if (/session has expired/i.test(cause instanceof Error ? cause.message : '')) {
         sessionStorage.removeItem('hms-session');
         router.replace('/');
