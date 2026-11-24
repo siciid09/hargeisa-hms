@@ -81,12 +81,15 @@ test('Radiology API validation details are safe, field-addressable, and non-JSON
 
 test('Radiology forms explain blockers, retain controlled values, focus fields, and suppress duplicate clicks while busy', async () => {
   const workspace = await read('../src/components/modules/radiology/radiology-workspace.tsx');
-  assert.match(workspace, /Complete the highlighted fields before creating the Imaging request/);
+  // 2026-11-24: one-step order form; each missing field says what to do, next to the field.
+  const newOrder = await read('../src/components/modules/radiology/radiology-new-order.tsx');
+  assert.match(newOrder, /Type at least 3 letters of the name, phone or MRN/);
+  assert.match(newOrder, /aria-invalid=/);
+  assert.match(newOrder, /Choose the study\./);
   assert.match(workspace, /document\.getElementById\([^)]*\)\?\.focus\(\)/);
   assert.match(workspace, /aria-invalid=/);
-  assert.match(workspace, /Select an eligible Imaging request to enable order creation/);
   assert.match(workspace, /A study can be registered after an order is performed/);
   assert.match(workspace, /verificationBlockers/);
   assert.match(workspace, /disabled=\{busy/);
-  assert.match(workspace, /the application does not send messages/);
+  assert.match(workspace, /The system does not send messages for you/);
 });

@@ -47,15 +47,17 @@ test('Radiology request eligibility excludes requests already ordered, cancelled
 });
 
 test('Radiology workspace creates Imaging requests through the existing permission-protected service request API', async () => {
-  const workspace = await readFile(new URL('../src/components/modules/radiology/radiology-workspace.tsx', import.meta.url), 'utf8');
+  const workspace = await readFile(new URL('../src/components/modules/radiology/radiology-workspace.tsx', import.meta.url), 'utf8')
+    + await readFile(new URL('../src/components/modules/radiology/radiology-new-order.tsx', import.meta.url), 'utf8');
   const controller = await readFile(new URL('../src/modules/service-requests/service-request.controller.ts', import.meta.url), 'utf8');
   const service = await readFile(new URL('../src/modules/service-requests/service-request.service.ts', import.meta.url), 'utf8');
   const repository = await readFile(new URL('../src/modules/service-requests/service-request.repository.ts', import.meta.url), 'utf8');
   assert.match(workspace, /requestType:\s*'imaging'/);
-  assert.match(workspace, /patient\.first_name/);
-  assert.match(workspace, /patient\.medical_record_number/);
+  assert.match(workspace, /p\.first_name/);
+  assert.match(workspace, /medical_record_number/);
   assert.match(workspace, /service_requests\.create/);
-  assert.match(workspace, /setRequests\(\(current\) => \[created/);
+  // 2026-11-24: the request and the order are created together (one step).
+  assert.match(workspace, /'\/api\/v1\/service-requests'[\s\S]+'\/api\/v1\/imaging-orders'/);
   assert.match(controller, /SERVICE_REQUEST_PERMISSIONS\.CREATE[\s\S]+auth\.organizationId/);
   assert.match(service, /facilityBelongsToOrganization\([\s\S]+organizationId/);
   assert.match(service, /patientBelongsToOrganization\([\s\S]+organizationId/);
