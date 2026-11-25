@@ -85,3 +85,8 @@
 .dashboard .patient-avatar { background: #e5f0ea; color: #0c5a3b; box-shadow: none; }
 .dashboard .metric-note { display: flex; align-items: flex-start; color: #5b6b63; }
 .dashboard .metric-note .note-dot { flex: none; margin-top: 7px; background: #0c5a3b; }
+
+/* Connection banner across the HMS (fix notes 2026-11-24 G10). */
+.connection-banner { position: sticky; top: 0; z-index: 60; margin: 0; padding: 10px 20px; font-size: 15px; font-weight: 600; text-align: center; }
+.connection-banner-slow { background: #fff4d6; color: #6b4a00; border-bottom: 1px solid #f0d58a; }
+.connection-banner-offline, .connection-banner-unreachable { background: #b42318; color: #fff; }

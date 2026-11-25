@@ -1,5 +1,6 @@
 'use client';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { LengthHint } from '@/components/ui/length-hint';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
@@ -237,8 +238,8 @@ export function SupportHelpdeskWorkspace() {
             {ticket.resolutionSummary && <div className="rounded-lg bg-emerald-50 p-3"><p className="text-xs font-semibold uppercase text-emerald-800">Resolution</p><p className="mt-1 whitespace-pre-wrap text-sm">{ticket.resolutionSummary}</p></div>}
             <div className="space-y-3 border-t border-slate-100 pt-4">
               {(can('assign') || can('reassign')) && <div className="flex gap-2"><select className={input} value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} aria-label="Choose Support assignee"><option value="">Choose authorized Support staff</option>{assignees.map((v) => <option key={v.id} value={v.id}>{v.displayName}</option>)}</select>{can('assign') && <button className={`${primary} btn-tone btn-confirm`} disabled={busy || !assigneeId} onClick={() => void act('assign', { staffId: assigneeId })}>Assign</button>}{can('reassign') && <button className={secondary} disabled={busy || !assigneeId} onClick={() => void act('reassign', { staffId: assigneeId })}>Reassign</button>}</div>}
-              {(can('wait') || can('cancel') || can('resume')) && <label className="grid gap-1 text-xs font-medium text-slate-600">Action reason<input className={input} value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} placeholder="Required for waiting or cancellation" /></label>}
-              {can('resolve') && <label className="grid gap-1 text-xs font-medium text-slate-600">Resolution summary<textarea className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" rows={3} maxLength={2000} value={resolution} onChange={(e) => setResolution(e.target.value)} placeholder="Describe the resolution" /></label>}
+              {(can('wait') || can('cancel') || can('resume')) && <label className="grid gap-1 text-xs font-medium text-slate-600">Action reason<input className={input} value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} placeholder="Required for waiting or cancellation" /><LengthHint value={reason} min={2} /></label>}
+              {can('resolve') && <label className="grid gap-1 text-xs font-medium text-slate-600">Resolution summary<textarea className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" rows={3} maxLength={2000} value={resolution} onChange={(e) => setResolution(e.target.value)} placeholder="Describe the resolution" /><LengthHint value={resolution} min={2} /></label>}
               <div className="flex flex-wrap gap-2">
                 {can('triage') && <button className={primary} disabled={busy} onClick={() => void act('triage')}>Triage</button>}
                 {can('start') && <button className={`${primary} btn-tone btn-confirm`} disabled={busy} onClick={() => void act('start')}>Start work</button>}

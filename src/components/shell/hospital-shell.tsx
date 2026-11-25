@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { ConnectionBanner } from './connection-banner';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -228,6 +229,7 @@ export function HospitalShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <div className="hospital-content">
+          <ConnectionBanner />
           <div className="hms-page-container">{children}</div>
         </div>
       </div>

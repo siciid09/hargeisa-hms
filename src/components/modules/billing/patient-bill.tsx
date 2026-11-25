@@ -1,5 +1,6 @@
 'use client';
 import { RecordLink } from '@/components/ui/record-link';
+import { LengthHint } from '@/components/ui/length-hint';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 // One clear patient bill (BILLING-PROPOSAL.md 2.5): totals, unpaid items by visit / stay, Take
@@ -159,7 +160,7 @@ function TakePayment({ bill, api, onClose, onDone }: { bill: Bill; api: <T>(path
             <p className="text-sm text-slate-600">Today&rsquo;s rate: 1 USD = {Number(rate.rate).toLocaleString('en-US')} SLSH{slshUsd > 0 ? ` · Recorded as ${money(slshUsd, cur)}` : ''}</p></div>
           : <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{rate === undefined ? 'Loading today’s rate…' : 'Today’s USD to SLSH rate is not set yet. Ask the finance manager to set it on the Patient Bill page.'}</p>}
         <label className="block text-sm font-semibold text-slate-700">Method<select className={field} value={method} onChange={(e) => setMethod(e.target.value)}>{PAYMENT_METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-        {method !== 'cash' && <label className="block text-sm font-semibold text-slate-700">{MOBILE_MONEY.has(method) ? `${methodLabel(method)} transaction ID (required)` : 'Reference (optional)'}<input className={field} value={reference} required={MOBILE_MONEY.has(method)} onChange={(e) => setReference(e.target.value)} maxLength={120} placeholder={MOBILE_MONEY.has(method) ? 'From the SMS confirmation' : ''} /></label>}
+        {method !== 'cash' && <label className="block text-sm font-semibold text-slate-700">{MOBILE_MONEY.has(method) ? `${methodLabel(method)} transaction ID (required)` : 'Reference (optional)'}<input className={field} value={reference} required={MOBILE_MONEY.has(method)} onChange={(e) => setReference(e.target.value)} maxLength={120} placeholder={MOBILE_MONEY.has(method) ? 'From the SMS confirmation' : ''} /><LengthHint value={reference} min={4} /></label>}
         {MOBILE_MONEY.has(method) && <p className="text-xs text-slate-600">Check the SMS confirmation before saving. A transaction ID can only be used once.</p>}
         {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
       </div>}
@@ -194,7 +195,7 @@ function TakeDeposit({ bill, api, onClose, onDone }: { bill: Bill; api: <T>(path
       : <div className="flex-1 space-y-4 p-5">
         <label className="block text-sm font-semibold text-slate-700">Amount (USD)<input className={field} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <label className="block text-sm font-semibold text-slate-700">Method<select className={field} value={method} onChange={(e) => setMethod(e.target.value)}>{PAYMENT_METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-        {method !== 'cash' && <label className="block text-sm font-semibold text-slate-700">{MOBILE_MONEY.has(method) ? `${methodLabel(method)} transaction ID (required)` : 'Reference (optional)'}<input className={field} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={120} /></label>}
+        {method !== 'cash' && <label className="block text-sm font-semibold text-slate-700">{MOBILE_MONEY.has(method) ? `${methodLabel(method)} transaction ID (required)` : 'Reference (optional)'}<input className={field} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={120} /><LengthHint value={reference} min={4} /></label>}
         {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
       </div>}
       {!done && <footer className="flex justify-end gap-2 border-t border-slate-200 p-4"><button type="button" onClick={onClose} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Cancel</button>

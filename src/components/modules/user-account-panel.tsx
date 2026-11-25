@@ -1,5 +1,6 @@
 'use client';
 import { DateField } from '@/components/ui/date-field';
+import { LengthHint } from '@/components/ui/length-hint';
 
 // Users & Access account controls (backlog 2026-11-21 item 5): edit name and phone, suspend or
 // reactivate, set a temporary password, change a role's start/end dates, and the audit history.
@@ -100,7 +101,7 @@ export function UserAccountPanel({ apiFetch, userId, canUpdate, onChanged }: { a
 
       {mode === 'suspend' && <form className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3" aria-label="Suspend account" onSubmit={(event: FormEvent) => { event.preventDefault(); void post('suspend', { reason }, 'Account suspended. Sign-in and all open sessions are blocked now.'); }}>
         <p className="text-sm text-rose-900">The person is signed out of every screen straight away and cannot sign in until you reactivate the account. Their records and history are kept.</p>
-        <label className="mt-2 block text-sm font-semibold text-rose-900">Reason (required)<input required minLength={3} maxLength={500} className={field} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Left the hospital on 20 Nov" /></label>
+        <label className="mt-2 block text-sm font-semibold text-rose-900">Reason (required)<input required minLength={3} maxLength={500} className={field} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Left the hospital on 20 Nov" /><LengthHint value={reason} min={3} /></label>
         <div className="mt-3 flex gap-2"><button type="submit" disabled={busy || reason.trim().length < 3} className={`${btn} btn-danger`}>{busy ? 'Suspending…' : 'Suspend now'}</button><button type="button" className={`${btn} btn-secondary`} onClick={() => setMode('')}>Cancel</button></div>
       </form>}
 

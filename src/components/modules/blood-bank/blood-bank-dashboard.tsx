@@ -3,6 +3,7 @@
 // Blood bank dashboard pieces (backlog 2026-11-21 item 9): plain-language policy status,
 // colour-coded stock and work cards, stock by blood group, and the donor message outbox.
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { LengthHint } from '@/components/ui/length-hint';
 import { ABO_GROUPS, appealText, bloodGroupLabel } from '@/modules/blood-donor-messages/donor-message-text';
 
 type Row = Record<string, unknown>;
@@ -123,7 +124,7 @@ export function DonorMessagesPanel({ apiFetch, canUpdate, hospitalName }: { apiF
         <label className="text-sm font-semibold text-slate-700">Blood group<select value={abo} onChange={(e) => chooseGroup(e.target.value, rhesus)} className="mt-1 block min-h-11 rounded-lg border border-slate-300 px-3 text-base">{ABO_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}</select></label>
         <label className="text-sm font-semibold text-slate-700">Rhesus<select value={rhesus} onChange={(e) => chooseGroup(abo, e.target.value)} className="mt-1 block min-h-11 rounded-lg border border-slate-300 px-3 text-base"><option value="negative">Negative (−)</option><option value="positive">Positive (+)</option><option value="">Either</option></select></label>
       </div>
-      <label className="block text-sm font-semibold text-slate-700">Message<textarea value={body} maxLength={480} rows={3} onChange={(e) => { setBody(e.target.value); setBodyEdited(true); }} className="mt-1 block w-full rounded-lg border border-slate-300 p-3 text-base" /></label>
+      <label className="block text-sm font-semibold text-slate-700">Message<textarea value={body} maxLength={480} rows={3} onChange={(e) => { setBody(e.target.value); setBodyEdited(true); }} className="mt-1 block w-full rounded-lg border border-slate-300 p-3 text-base" /><LengthHint value={body} min={5} /></label>
       <p className="text-sm text-slate-500">{body.length}/480 characters</p>
       {preview !== null && <p role="status" className="text-base font-semibold text-slate-800">{preview} donor(s) would receive this.</p>}
       <div className="flex flex-wrap gap-2">

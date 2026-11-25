@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { LengthHint } from '@/components/ui/length-hint';
 import { DOCUMENT_TYPES } from '@/modules/documents/document-options';
 import { humanizeLabel } from '@/lib/labels';
 
@@ -45,8 +46,8 @@ export function PatientDocuments({ patientId, token, permissions, imagingStudyId
   useEffect(() => {
     if (!token || !canRead) return;
     const c = new AbortController();
-    call<Doc[]>(`/api/v1/patients/${encodeURIComponent(patientId)}/documents?${new URLSearchParams({ ...(showRetracted ? { includeRetracted: 'true' } : {}), ...(imagingStudyId ? { imagingStudyId } : {}) })}`, { signal: c.signal })
-      .then((d) => { setDocs(d); setError(''); }).catch((e) => { if (!c.signal.aborted) setError(e instanceof Error ? e.message : 'Documents could not be loaded.'); });
+    call<Doc[]>(`/api/v1/patients/${encodeURIComponent(patientId)}/documents?${new URLSearchParams({ ...(showRetracted ? { includeRetracted: 'true' } : {}), ...(imagingStudyId ? { imagingStudyId } : {}) })}`, { signal: AbortSignal.any([c.signal, AbortSignal.timeout(20_000)]) })
+      .then((d) => { setDocs(d); setError(''); }).catch((e) => { if (!c.signal.aborted) setError(e instanceof DOMException && e.name === 'TimeoutError' ? 'This is taking too long to load. Check the connection and press Retry.' : e instanceof Error ? e.message : 'Documents could not be loaded.'); });
     return () => c.abort();
   }, [call, token, canRead, patientId, reload, showRetracted, imagingStudyId]);
 
@@ -93,14 +94,14 @@ export function PatientDocuments({ patientId, token, permissions, imagingStudyId
       <label className="block min-w-0 text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">File</span><input ref={fileInput} type="file" accept={ACCEPT} className="w-full max-w-full text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
       <button type="submit" disabled={busy || !file} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>{busy ? 'Uploading…' : 'Attach'}</button>
     </form>}
-    {docs === null ? <p className="mt-4 text-sm text-slate-500">{error ? '' : 'Loading documents…'}</p> : docs.length === 0 ? <p className="mt-4 text-sm text-slate-500">No documents attached.</p>
+    {docs === null ? <p className="mt-4 text-sm text-slate-500">{error ? <button type="button" onClick={() => { setError(''); setReload((value) => value + 1); }} className="font-semibold text-slate-800 underline">Retry</button> : 'Loading documents…'}</p> : docs.length === 0 ? <p className="mt-4 text-sm text-slate-500">No documents attached.</p>
       : <ul className="mt-4 divide-y divide-slate-100">{docs.map((d) => <li key={d.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className={d.status !== 'active' ? 'opacity-60' : ''}><p className="font-medium text-slate-900">{d.title} <span className="text-xs text-slate-500">{human(d.documentType)} · {d.mimeType === 'application/pdf' ? 'PDF' : 'Image'} · {size(d.fileSize)}</span></p>
             <p className="text-xs text-slate-500">Added {when(d.uploadedAt)}{d.uploaderName ? ` by ${d.uploaderName}` : ''}{d.status !== 'active' ? ` · entered in error: ${d.retractionReason ?? ''}` : ''}</p></div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => void open(d)} className={`${buttonClass} border border-slate-300 bg-white text-slate-800 btn-tone btn-view`}>Open</button>
             {canRetract && d.status === 'active' && (retracting === d.id ? <>
-              <input className={`${inputClass} w-56`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (required)" aria-label="Reason" />
+              <input className={`${inputClass} w-56`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (required)" aria-label="Reason" /><LengthHint value={reason} min={3} />
               <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => void retract(d.id)} className={`${buttonClass} bg-rose-700 text-white btn-tone btn-confirm`}>Confirm</button>
               <button type="button" onClick={() => setRetracting(null)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Back</button>
             </> : <button type="button" onClick={() => { setRetracting(d.id); setReason(''); }} className={`${buttonClass} border border-rose-300 bg-white text-rose-800`}>Entered in error</button>)}

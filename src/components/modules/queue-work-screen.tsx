@@ -1,5 +1,6 @@
 'use client';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { LengthHint } from '@/components/ui/length-hint';
 
 // "My queue" work screen (backlog 2026-11-21 item 1): one screen for every station.
 // Reception checks patients in; a doctor works their own line (Call next, finish the consult
@@ -238,7 +239,7 @@ export function QueueWorkScreen() {
       <form role="dialog" aria-modal="true" aria-label="Allow without payment" onSubmit={(e) => { e.preventDefault(); void allowUnpaid(); }} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
         <h2 className="text-lg font-bold text-slate-900">Allow without payment</h2>
         <p className="text-sm text-slate-600">{allowing.patientName} · {allowing.payStatus?.label}. Only the doctor in charge, the department head or an administrator can allow this. The reason is recorded.</p>
-        <label className="block text-sm font-semibold text-slate-700">Reason<textarea required minLength={3} maxLength={500} rows={3} value={allowReason} onChange={(e) => setAllowReason(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-base" placeholder="e.g. Severe pain; family is paying at the cashier now" /></label>
+        <label className="block text-sm font-semibold text-slate-700">Reason<textarea required minLength={3} maxLength={500} rows={3} value={allowReason} onChange={(e) => setAllowReason(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-base" placeholder="e.g. Severe pain; family is paying at the cashier now" /><LengthHint value={allowReason} min={3} /></label>
         <div className="flex justify-end gap-2"><button type="button" onClick={() => setAllowing(null)} className={`${btn} btn-secondary`}>Cancel</button><button type="submit" disabled={Boolean(busy) || allowReason.trim().length < 3} className={`${btn} btn-warn`}>Allow</button></div>
       </form>
     </div>}
@@ -491,7 +492,7 @@ function CheckIn({ api, queue, onDone }: { api: Api; queue: Queue; onDone: (entr
     {patient
       ? <p className="rounded-lg bg-white p-3 text-base"><span className="font-semibold">{patientLabel(patient)}</span> <span className="text-slate-500">MRN {patient.medical_record_number}</span> <button type="button" onClick={() => { setPatient(null); setTerm(''); }} className="ml-2 font-semibold text-blue-700">Change</button></p>
       : <div><label className="block text-sm font-semibold text-slate-800" htmlFor="checkin-search">Patient</label>
-        <input id="checkin-search" className={`${input} mt-1`} value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Name, part of a phone number, or MRN" autoFocus />
+        <input id="checkin-search" className={`${input} mt-1`} value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Name, part of a phone number, or MRN" autoFocus /><LengthHint value={term} min={2} />
         {visible.length > 0 && <ul className="mt-1 max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 bg-white">{visible.map((match) => <li key={match.id}><button type="button" onClick={() => setPatient(match)} className="w-full px-3 py-3 text-left text-base hover:bg-slate-50">{patientLabel(match)} <span className="text-sm text-slate-500">MRN {match.medical_record_number}</span></button></li>)}</ul>}
       </div>}
     <div className="grid gap-3 sm:grid-cols-3">
@@ -535,7 +536,7 @@ function History({ api, queueId }: { api: Api; queueId: string }) {
   return <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Find a past visit">
     <h2 className="text-lg font-bold text-slate-900">Find a past visit</h2>
     <form onSubmit={search} className="mt-3 flex flex-wrap gap-2">
-      <input className={`${input} max-w-md`} value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Patient name, phone digits, MRN or ticket" aria-label="Search visits" />
+      <input className={`${input} max-w-md`} value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Patient name, phone digits, MRN or ticket" aria-label="Search visits" /><LengthHint value={term} min={2} />
       <button type="submit" disabled={term.trim().length < 2} className={`${btn} btn-view min-h-11`}>Search</button>
     </form>
     {error && <p role="alert" className="mt-2 text-sm text-rose-800">{error}</p>}

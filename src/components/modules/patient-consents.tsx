@@ -1,5 +1,6 @@
 'use client';
 import { DateField } from '@/components/ui/date-field';
+import { LengthHint } from '@/components/ui/length-hint';
 
 import { useCallback, useEffect, useState } from 'react';
 import { CONSENT_TYPES, SIGNER_RELATIONSHIPS } from '@/modules/consents/consent-options';
@@ -48,9 +49,9 @@ export function PatientConsents({ patientId, token, permissions }: { patientId: 
   useEffect(() => {
     if (!token || !canRead) return;
     const controller = new AbortController();
-    api<Consent[]>(`/api/v1/patients/${encodeURIComponent(patientId)}/consents`, { signal: controller.signal })
+    api<Consent[]>(`/api/v1/patients/${encodeURIComponent(patientId)}/consents`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]) })
       .then((data) => { setConsents(data); setError(''); })
-      .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Consents could not be loaded.'); });
+      .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof DOMException && cause.name === 'TimeoutError' ? 'This is taking too long to load. Check the connection and press Retry.' : cause instanceof Error ? cause.message : 'Consents could not be loaded.'); });
     return () => controller.abort();
   }, [api, token, canRead, patientId, reload]);
 
@@ -72,7 +73,7 @@ export function PatientConsents({ patientId, token, permissions }: { patientId: 
     {notice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900">{notice}</p>}
     {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
     {adding && <ConsentForm api={api} patientId={patientId} onSaved={() => { setAdding(false); setNotice('Consent recorded.'); setReload((value) => value + 1); }} />}
-    {consents === null ? <p className="mt-4 text-sm text-slate-500">{error ? '' : 'Loading consents…'}</p>
+    {consents === null ? <p className="mt-4 text-sm text-slate-500">{error ? <button type="button" onClick={() => { setError(''); setReload((value) => value + 1); }} className="font-semibold text-slate-800 underline">Retry</button> : 'Loading consents…'}</p>
       : consents.length === 0 ? <p className="mt-4 text-sm text-slate-500">No consents recorded.</p>
       : <ul className="mt-4 divide-y divide-slate-100">{consents.map((consent) => <li key={consent.id} className="py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -84,7 +85,7 @@ export function PatientConsents({ patientId, token, permissions }: { patientId: 
           {consent.notes && <p className="text-xs text-slate-500">{consent.notes}</p>}
           {consent.status === 'withdrawn' && <p className="text-xs text-rose-800">Withdrawn {when(consent.withdrawnAt)}{consent.withdrawalReason ? ` — ${consent.withdrawalReason}` : ''}</p>}
           {withdrawing === consent.id && <div className="mt-2 flex flex-wrap gap-2">
-            <input className={`${inputClass} max-w-sm`} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason for withdrawal (required)" aria-label="Reason for withdrawal" />
+            <input className={`${inputClass} max-w-sm`} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason for withdrawal (required)" aria-label="Reason for withdrawal" /><LengthHint value={reason} min={3} />
             <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => void withdraw(consent.id)} className={`${buttonClass} bg-rose-700 text-white btn-tone btn-confirm`}>{busy ? 'Saving…' : 'Confirm withdrawal'}</button>
             <button type="button" onClick={() => setWithdrawing(null)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Back</button>
           </div>}

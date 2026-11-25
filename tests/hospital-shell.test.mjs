@@ -18,7 +18,8 @@ test('hospital route shell renders one frame, topbar, breadcrumb and route child
   assert.equal(count(shell, /<aside id="hospital-sidebar"/g), 1);
   assert.equal(count(shell, /<header className="hospital-topbar">/g), 1);
   assert.equal(count(shell, /<nav className="hospital-breadcrumb"/g), 1);
-  assert.equal(count(shell, /<div className="hospital-content">\s*<div className="hms-page-container">\{children\}<\/div>\s*<\/div>/g), 1);
+  // 2026-11-24 G10: the connection banner sits just above the page.
+  assert.equal(count(shell, /<div className="hospital-content">\s*<ConnectionBanner \/>\s*<div className="hms-page-container">\{children\}<\/div>\s*<\/div>/g), 1);
   assert.equal(count(routeLayout, /<HospitalShell>\{children\}<\/HospitalShell>/g), 1);
   assert.equal(count(rootLayout, /\{children\}/g), 1);
   assert.equal(count(dashboardPage, /<ManagementDashboard\s*\/>/g), 1);

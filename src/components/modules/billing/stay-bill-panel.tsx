@@ -5,6 +5,7 @@
 // officer or finance manager can approve discharge with a balance (reason required). The balance
 // stays on the patient account.
 import { useCallback, useEffect, useState } from 'react';
+import { LengthHint } from '@/components/ui/length-hint';
 import Link from 'next/link';
 
 type Settlement = { patientId: string; charged: string; credit: string; balance: string; needsPrice: number; settled: boolean; approval: { reason: string; approvedBy: string | null } | null };
@@ -51,7 +52,7 @@ export function StayBillPanel({ admissionId, token, permissions }: { admissionId
         {permissions.has('billing.clearance.discharge') && !s.settled && !s.approval && <button type="button" disabled={busy} onClick={() => setApproving(true)} className="min-h-10 rounded-lg px-3 text-sm btn-tone btn-warn">Approve discharge with balance</button>}
       </div>
       {approving && <form aria-label="Approve discharge with balance" onSubmit={(e) => { e.preventDefault(); void run('Discharge with a balance approved. The balance stays on the account.', () => api(`/api/v1/billing/admissions/${encodeURIComponent(admissionId)}/approve-discharge`, { method: 'POST', body: JSON.stringify({ reason }) })).then(() => setApproving(false)); }} className="mt-3 space-y-2">
-        <label className="block text-sm font-semibold text-slate-700">Reason<textarea required minLength={3} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="e.g. Family will pay the balance next week" /></label>
+        <label className="block text-sm font-semibold text-slate-700">Reason<textarea required minLength={3} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="e.g. Family will pay the balance next week" /><LengthHint value={reason} min={3} /></label>
         <div className="flex gap-2"><button type="submit" disabled={busy || reason.trim().length < 3} className="min-h-10 rounded-lg px-4 text-sm btn-tone btn-warn">Approve</button><button type="button" onClick={() => setApproving(false)} className="min-h-10 rounded-lg px-3 text-sm btn-tone btn-secondary">Cancel</button></div>
       </form>}
     </>}
