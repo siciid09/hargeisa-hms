@@ -61,7 +61,7 @@ const nextVehicleStatuses: Record<string, string[]> = {
   out_of_service: ['maintenance'],
 };
 
-function Stat({ label, value, hint }: { label: string; value: string | number; hint: string }) {
+function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-medium text-slate-500">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{value}</p><p className="mt-1 text-xs text-slate-500">{hint}</p></div>;
 }
 
@@ -247,7 +247,7 @@ export function TransportWorkspace() {
     pendingRef.current = true; setPending(true); setFeedback(null);
     try {
       await work();
-      setFeedback({ type: 'success', message: `${label} completed.` });
+      setFeedback({ type: 'success', message: `${label} saved.` });
       refresh();
     } catch (error) {
       if (error instanceof TransportApiError && error.status === 409) {
@@ -361,10 +361,10 @@ export function TransportWorkspace() {
 
       {tab === 'overview' && <>
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <Stat label="Available ambulances" value={fleet.data.filter((item)=>item.isActive&&item.status==='available'&&!item.currentDispatchId).length} hint={`Of ${loadedLabels[0]} fleet records loaded`}/>
-          <Stat label="Requests awaiting dispatch" value={requests.data.filter((row) => row.status === 'requested').length} hint={`Loaded ${loadedLabels[1]} request records`}/>
-          <Stat label="Active dispatches" value={dispatches.data.filter((row) => row.status === 'assigned' || row.status === 'dispatched').length} hint={`Loaded ${loadedLabels[2]} dispatch records`}/>
-          <Stat label="Active trips" value={activeTripRows.length} hint={`Loaded ${loadedLabels[3]} trip records`}/>
+          <Stat label="Available ambulances" value={fleet.data.filter((item)=>item.isActive&&item.status==='available'&&!item.currentDispatchId).length}/>
+          <Stat label="Requests awaiting dispatch" value={requests.data.filter((row) => row.status === 'requested').length}/>
+          <Stat label="Active dispatches" value={dispatches.data.filter((row) => row.status === 'assigned' || row.status === 'dispatched').length}/>
+          <Stat label="Active trips" value={activeTripRows.length}/>
         </section>
         <Panel title="Current operational work" description="Counts show the current page of records. Use the list controls below to move through larger facilities.">
           <div className="grid gap-4 xl:grid-cols-2">
