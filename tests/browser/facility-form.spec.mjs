@@ -190,7 +190,7 @@ test('facility dialog fits desktop, tablet, and mobile and keeps keyboard focus 
     assert.ok(box, 'dialog should have a measurable visible box');
     expect(box.width).toBeLessThanOrEqual(viewport.width * 0.94 + 1);
     expect(box.height).toBeLessThanOrEqual(viewport.height * 0.9 + 1);
-    expect(await dialog.evaluate((element) => getComputedStyle(element).fontFamily)).toContain('Inter');
+    expect(await dialog.evaluate((element) => getComputedStyle(element).fontFamily)).toMatch(/Public[ _]Sans/); // the app's typeface
 
     await dialog.getByRole('button', { name: 'Add facility' }).focus();
     await page.keyboard.press('Tab');

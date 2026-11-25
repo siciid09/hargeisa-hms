@@ -44,6 +44,11 @@ async function configureAuthenticatedPage(page, permissions, handleLocationReque
     }
     const handled = await handleLocationRequests(route, url, request);
     if (handled) return;
+    // The page now also shows the bed board; an empty board is enough for these form tests.
+    if (url.pathname === '/api/v1/beds/board' && request.method() === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: [] }) });
+      return;
+    }
     unknownRequests.push(`${request.method()} ${url.pathname}${url.search}`);
     await route.fulfill({ status: 501, contentType: 'application/json', body: JSON.stringify({ success: false, data: null, error: { message: 'Unexpected location API request in test fixture.' } }) });
   });

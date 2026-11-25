@@ -125,7 +125,7 @@ async function installAdmissionFixture(page, permissions, patchStatus = 403) {
   });
 
   await page.goto(`/admissions/${admissionId}`);
-  await expect(page.getByText('SYN-ADM-0001', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'SYN-ADM-0001' })).toBeVisible(); // also in the breadcrumb
   await expect(page.getByRole('heading', { name: 'Transfers' })).toBeVisible();
   return { patchRequests, unexpectedRequests, externalRequests };
 }

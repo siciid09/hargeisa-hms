@@ -128,6 +128,11 @@ test('successful discharge remains confirmed when admission refresh temporarily 
       return;
     }
 
+    // The admission page now shows the stay bill; a settled, zero bill is enough here.
+    if (/^\/api\/v1\/billing\/admissions\/[^/]+\/settlement$/.test(url.pathname) && request.method() === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: { patientId: 'synthetic', charged: '0.00', credit: '0.00', balance: '0.00', needsPrice: 0, settled: true, approval: null } }) });
+      return;
+    }
     unexpectedApiRequests.push(`${request.method()} ${url.pathname}${url.search}`);
     await route.fulfill({ status: 501, contentType: 'application/json', body: JSON.stringify({ success: false, error: { message: 'Unexpected API request in synthetic discharge test.' } }) });
   });
@@ -136,13 +141,16 @@ test('successful discharge remains confirmed when admission refresh temporarily 
   await expect(page.getByRole('heading', { name: 'SYN-ADM-001' })).toBeVisible();
   await page.getByRole('button', { name: 'Record discharge' }).click();
   await page.getByLabel('Discharged at').fill('2026-10-16T10:30');
-  await page.getByLabel('Disposition').fill('synthetic test disposition');
+  // Disposition is now a list (2026-11): pick the first real choice.
+  const disposition = page.getByLabel('Disposition');
+  await disposition.selectOption({ index: 1 });
+  const chosenDisposition = await disposition.inputValue();
   await page.getByRole('button', { name: 'Confirm discharge' }).click();
 
   await expect(page.getByRole('alert').filter({ hasText: 'Synthetic admission refresh failed.' })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Discharge recorded successfully.' })).toBeVisible();
   assert.equal(dischargeRequests.length, 1);
-  assert.equal(dischargeRequests[0].disposition, 'synthetic test disposition');
+  assert.equal(dischargeRequests[0].disposition, chosenDisposition);
 
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('Discharged', { exact: true })).toBeVisible();

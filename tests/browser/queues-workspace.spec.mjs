@@ -193,6 +193,17 @@ async function installApiFixtures(page, {
       return;
     }
 
+    // The queue page now also shows the live board (counts and who is waiting); an empty board here.
+    const boardPath = url.pathname.match(/^\/api\/v1\/queues\/([^/]+)\/board$/);
+    if (boardPath && request.method() === 'GET') {
+      const selected = queueDetails.find((item) => item.id === boardPath[1]) ?? queueRecords.find((item) => item.id === boardPath[1]);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(envelope({
+        queue: selected ?? { id: boardPath[1] }, mine: false, oldestWaitingAt: null,
+        counts: { waiting: 0, called: 0, inService: 0, completedToday: 0, noShowToday: 0 }, entries: [],
+      })) });
+      return;
+    }
+
     unexpectedApiRequests.push(`${request.method()} ${url.pathname}${url.search}`);
     await route.fulfill({ status: 501, contentType: 'application/json', body: JSON.stringify({ success: false, error: { message: 'Unexpected API request in synthetic queue test.' } }) });
   });
@@ -253,7 +264,7 @@ test('authorized staff can create a queue using an active facility and its match
   await expect(page.getByRole('heading', { name: 'Synthetic Imaging Queue' })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Queue created.' })).toBeVisible();
   assert.equal(fixtures.queueCreateRequests, 1);
-  assert.deepEqual(fixtures.createdPayloads, [{ name: 'Synthetic Imaging Queue', facilityId, departmentId }]);
+  assert.deepEqual(fixtures.createdPayloads, [{ name: 'Synthetic Imaging Queue', facilityId, departmentId, servicePoint: null }]); // queue type is sent too (not chosen here)
   assert.equal(fixtures.departmentListRequests, 1);
   assert.deepEqual(fixtures.departmentFacilityQueries, [facilityId]);
   assert.deepEqual(fixtures.unexpectedApiRequests, []);

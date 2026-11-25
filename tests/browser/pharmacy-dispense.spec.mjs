@@ -149,6 +149,12 @@ test('Pharmacy records a synthetic dispense and refreshes the Dispenses tab', as
       return;
     }
 
+    // Pay first (2026-11): the dispense form checks whether the prescription is paid; here it is.
+    if (/^\/api\/v1\/billing\/prescriptions\/[^/]+\/pay-status$/.test(url.pathname) && method === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(envelope({ state: 'paid' })) });
+      return;
+    }
+
     unexpectedApiRequests.push(`${method} ${url.pathname}${url.search}`);
     await route.fulfill({
       status: 501,
@@ -168,8 +174,12 @@ test('Pharmacy records a synthetic dispense and refreshes the Dispenses tab', as
 
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Record medication dispense' })).toBeVisible();
+  await dialog.getByLabel('I checked the patient’s allergies').check(); // safety step added 2026-11
   await dialog.getByLabel('Quantity dispensed').fill('1');
-  await dialog.getByLabel('Unit').fill('synthetic-test-unit');
+  // Unit is now a list (2026-11): pick the first real choice.
+  const unitField = dialog.getByLabel('Unit');
+  await unitField.selectOption({ index: 1 });
+  const chosenUnit = await unitField.inputValue();
 
   const createRequest = page.waitForRequest((request) => request.url().includes('/api/v1/medication-dispenses') && request.method() === 'POST');
   await dialog.getByRole('button', { name: 'Record dispense' }).click();
@@ -182,7 +192,7 @@ test('Pharmacy records a synthetic dispense and refreshes the Dispenses tab', as
     medicationId,
     encounterId: null,
     quantity: 1,
-    unit: 'synthetic-test-unit',
+    unit: chosenUnit,
     daysSupply: null,
   });
 

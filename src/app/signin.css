@@ -90,3 +90,7 @@
 .connection-banner { position: sticky; top: 0; z-index: 60; margin: 0; padding: 10px 20px; font-size: 15px; font-weight: 600; text-align: center; }
 .connection-banner-slow { background: #fff4d6; color: #6b4a00; border-bottom: 1px solid #f0d58a; }
 .connection-banner-offline, .connection-banner-unreachable { background: #b42318; color: #fff; }
+
+/* One typeface everywhere (2026-11-25): dialogs and panels outside the page area used the system font. */
+:root { --font: var(--font-ds), "Public Sans", system-ui, sans-serif; --font-geist-sans: var(--font-ds), "Public Sans", system-ui, sans-serif; }
+body { font-family: var(--font-ds), "Public Sans", system-ui, sans-serif; }
