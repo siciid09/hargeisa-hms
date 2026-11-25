@@ -168,7 +168,7 @@ export function HospitalShell({ children }: { children: ReactNode }) {
     router.replace('/');
   }, [router, session]);
 
-  if (loading) return <ShellStatus message="Loading your secure hospital workspace…"/>;
+  if (loading) return <ShellStatus message="Opening your workspace…"/>;
   if (error || !session || !context) return <ShellStatus message={error || 'Your account context is unavailable.'} error onRetry={() => { setLoading(true); setError(''); setRetry((value) => value + 1); }}/>;
 
   const value = { session, context, token: session.accessToken || '' };
@@ -231,5 +231,5 @@ export function HospitalShell({ children }: { children: ReactNode }) {
 }
 
 function ShellStatus({ message, error = false, onRetry }: { message: string; error?: boolean; onRetry?: () => void }) {
-  return <main className="hospital-bootstrap" role={error ? 'alert' : 'status'}><div className="hospital-bootstrap-card"><Image src="/logo.png" alt="Hargeisa Group Hospital" width={68} height={68} priority/><div className="hospital-bootstrap-brand"><strong>Hargeisa Group</strong><span>HOSPITAL MANAGEMENT</span></div>{!error && <i aria-hidden="true"/>}<p>{message}</p>{error && <div className="hospital-bootstrap-actions"><button onClick={onRetry}>Retry</button><Link href="/">Sign in</Link></div>}</div></main>;
+  return <main className="hospital-bootstrap" role={error ? 'alert' : 'status'}><div className="hospital-bootstrap-card"><Image src="/logo.png" alt="Hargeisa Group Hospital" width={68} height={68} priority/><div className="hospital-bootstrap-brand"><strong>Hargeisa Group Hospital</strong><span>Hospital Management System</span></div>{!error && <i aria-hidden="true"/>}<p>{message}</p>{error && <div className="hospital-bootstrap-actions"><button onClick={onRetry}>Retry</button><Link href="/">Sign in</Link></div>}</div></main>;
 }

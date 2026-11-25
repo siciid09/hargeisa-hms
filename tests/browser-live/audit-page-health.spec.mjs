@@ -18,6 +18,7 @@ const TECHNICAL_PHRASES = [
   /\bpermission code\b/i, /organization-scoped/i, /\bidempoten/i, /\bUUID\b/, /\bendpoint\b/i, /\bapplication user\b/i,
   /owner acknowledgement/i, /versioned lifecycle/i, /authenticated audit/i, /\bshadow record\b/i, /\bserver derives\b/i,
   /\bencounter-bound\b/i, /\bJSON\b/, /\bHTTP \d{3}\b/, /\bnull\b/, /\bundefined\b/, /\bNaN\b/, /\[object Object\]/,
+  /\b[a-z]{2,}_[a-z]{2,}\b/, /\b[A-Z][a-z]+\.[a-z]+[A-Z ]/, // raw codes such as first_visit or "Lab Order.in Progress"
 ];
 
 test.describe.configure({ mode: 'default' });

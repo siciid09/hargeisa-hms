@@ -1,0 +1,87 @@
+/* Sign-in and the "opening your workspace" screen (fix notes 2026-11-24 F1/F2).
+   Hospital green from the logo, the same cross pattern as the in-app header bands, one thin red
+   rule from the logo's ribbon. Everything else quiet. */
+:root {
+  --si-green: #0c5a3b;
+  --si-green-deep: #083f29;
+  --si-red: #c8202f;
+  --si-ink: #11261c;
+  --si-muted: #4b5f55;
+  --si-line: #cdd9d2;
+  --si-mist: #f2f6f4;
+  --si-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cpath d='M19 8h6v11h11v6H25v11h-6V25H8v-6h11z' fill='%23fff'/%3E%3C/svg%3E");
+}
+
+.signin { display: grid; grid-template-columns: minmax(340px, 44%) minmax(0, 1fr); min-height: 100vh; min-height: 100svh; background: #fff; color: var(--si-ink); font-family: var(--font-ds), system-ui, sans-serif; }
+
+.signin-identity { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 56px clamp(32px, 5vw, 84px); background: var(--si-green); color: #fff; }
+.signin-identity::before { content: ""; position: absolute; inset: 0; background-image: var(--si-cross); background-size: 44px 44px; opacity: .09; -webkit-mask-image: linear-gradient(160deg, transparent 15%, #000 85%); mask-image: linear-gradient(160deg, transparent 15%, #000 85%); }
+.signin-identity > * { position: relative; }
+.signin-seal { display: grid; place-items: center; width: 112px; height: 112px; margin-bottom: 18px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 8px rgb(255 255 255 / .12); }
+.signin-hospital { margin: 0; max-width: 11ch; font-size: clamp(40px, 4.4vw, 64px); line-height: 1.02; font-weight: 800; letter-spacing: -0.03em; }
+.signin-ministry { margin: 6px 0 0; font-size: 16px; line-height: 1.55; color: rgb(255 255 255 / .82); }
+.signin-system { display: flex; align-items: center; gap: 12px; margin: 40px 0 0; font-size: 15px; font-weight: 600; color: #fff; }
+.signin-rule { display: inline-block; width: 40px; height: 3px; border-radius: 2px; background: var(--si-red); box-shadow: 0 0 0 1px rgb(255 255 255 / .25); }
+
+.signin-panel { display: flex; flex-direction: column; justify-content: center; padding: 48px clamp(24px, 7vw, 120px); background: #fff; }
+.signin-mobile-brand { display: none; }
+.signin-form-wrap { width: 100%; max-width: 420px; }
+.signin-greeting { margin: 0 0 6px; font-size: 17px; font-weight: 600; color: var(--si-green); }
+.signin-form-wrap h1 { margin: 0 0 32px; font-size: clamp(28px, 2.6vw, 36px); line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; color: var(--si-ink); }
+.signin-form { display: grid; gap: 8px; }
+.signin-form label { margin-top: 10px; font-size: 15px; font-weight: 600; color: var(--si-ink); }
+.signin-field { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border: 1.5px solid var(--si-line); border-radius: 12px; background: #fff; color: var(--si-muted); transition: border-color .15s, box-shadow .15s; }
+.signin-field:focus-within { border-color: var(--si-green); box-shadow: 0 0 0 4px rgb(12 90 59 / .14); }
+.signin-field input { flex: 1; min-width: 0; height: 48px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 17px; color: var(--si-ink); }
+.signin-field input::placeholder { color: #8a9a92; }
+.signin-eye { display: grid; place-items: center; width: 40px; height: 40px; margin-right: -8px; border: 0; border-radius: 8px; background: transparent; color: var(--si-muted); cursor: pointer; }
+.signin-eye:hover { background: var(--si-mist); color: var(--si-ink); }
+.signin-eye:focus-visible { outline: 3px solid rgb(12 90 59 / .35); }
+.signin-error { margin: 12px 0 0; padding: 12px 14px; border-left: 4px solid var(--si-red); border-radius: 8px; background: #fdf1f2; color: #7c1520; font-size: 15px; line-height: 1.45; }
+.signin-submit { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; margin-top: 22px; border: 0; border-radius: 12px; background: var(--si-green); color: #fff; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; transition: background .15s; }
+.signin-submit:hover:not(:disabled) { background: var(--si-green-deep); }
+.signin-submit:focus-visible { outline: 3px solid rgb(12 90 59 / .4); outline-offset: 3px; }
+.signin-submit:disabled { opacity: .75; cursor: progress; }
+.signin-spinner { width: 18px; height: 18px; border: 2.5px solid rgb(255 255 255 / .4); border-top-color: #fff; border-radius: 50%; animation: signin-spin .8s linear infinite; }
+@keyframes signin-spin { to { transform: rotate(360deg); } }
+.signin-help { margin: 28px 0 0; font-size: 14px; line-height: 1.5; color: var(--si-muted); }
+
+@media (max-width: 860px) {
+  .signin { grid-template-columns: 1fr; }
+  .signin-identity { display: none; }
+  .signin-panel { justify-content: flex-start; padding: 0 20px 40px; }
+  .signin-mobile-brand { display: flex; align-items: center; gap: 12px; margin: 0 -20px 40px; padding: 16px 20px; background: var(--si-green); color: #fff; font-weight: 700; font-size: 17px; }
+  .signin-mobile-brand img { border-radius: 50%; background: #fff; }
+  .signin-form-wrap { margin: 0 auto; }
+}
+
+/* Opening the workspace after sign-in (shell bootstrap). */
+.hospital-bootstrap { min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 24px; background: var(--si-green); position: relative; overflow: hidden; }
+.hospital-bootstrap::before { content: ""; position: absolute; inset: 0; background-image: var(--si-cross); background-size: 44px 44px; opacity: .08; }
+.hospital-bootstrap .hospital-bootstrap-card { position: relative; display: grid; justify-items: center; gap: 14px; width: min(100%, 420px); padding: 40px 32px 32px; border: 0; border-radius: 20px; background: #fff; box-shadow: 0 30px 80px rgb(4 30 19 / .35); text-align: center; }
+.hospital-bootstrap .hospital-bootstrap-brand strong { font-size: 20px; color: var(--si-ink); }
+.hospital-bootstrap .hospital-bootstrap-brand span { color: var(--si-muted); letter-spacing: 0; text-transform: none; font-size: 14px; }
+.hospital-bootstrap .hospital-bootstrap-card > i { display: block; width: 100%; height: 4px; border: 0; border-radius: 4px; background: var(--si-mist); overflow: hidden; position: relative; animation: none; }
+.hospital-bootstrap .hospital-bootstrap-card > i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 4px; background: var(--si-green); animation: bootstrap-slide 1.3s ease-in-out infinite; }
+@keyframes bootstrap-slide { 0% { left: -40%; } 100% { left: 100%; } }
+.hospital-bootstrap .hospital-bootstrap-card p { margin: 0; font-size: 15px; color: var(--si-muted); }
+@media (prefers-reduced-motion: reduce) { .hospital-bootstrap .hospital-bootstrap-card > i::after, .signin-spinner { animation: none; } }
+
+/* Dashboard: Your access + Quick access (fix notes 2026-11-24 F3). Later in the cascade than dashboard.css. */
+.dashboard .access-details { display: grid; gap: 0; margin: 4px 0 0; }
+.dashboard .access-details > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border: 0; border-bottom: 1px solid #e6ece9; border-radius: 0; background: none; min-height: 0; }
+.dashboard .access-details > div:last-child { border-bottom: 0; }
+.dashboard .access-details dt { font-size: 14px; color: #5b6b63; }
+.dashboard .access-details dd { margin: 0; font-size: 15px; font-weight: 700; color: #11261c; text-align: right; }
+.dashboard .access-note { margin: 10px 0 0; font-size: 13px; color: #5b6b63; }
+.dashboard .quick-access-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+.dashboard .quick-access-item { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 12px; border: 1px solid #dfe7e3; border-radius: 12px; background: #fff; color: #11261c; text-decoration: none; transition: border-color .15s, background .15s; }
+.dashboard .quick-access-item:hover { border-color: #0c5a3b; background: #f2f6f4; }
+.dashboard .quick-access-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 10px; background: #e5f0ea; color: #0c5a3b; }
+.dashboard .quick-access-text { display: grid; gap: 2px; min-width: 0; }
+.dashboard .quick-access-text strong { font-size: 15px; }
+.dashboard .quick-access-text small { font-size: 13px; color: #5b6b63; }
+@media (max-width: 520px) { .dashboard .quick-access-grid { grid-template-columns: 1fr; } }
+.dashboard .patient-avatar { background: #e5f0ea; color: #0c5a3b; box-shadow: none; }
+.dashboard .metric-note { display: flex; align-items: flex-start; color: #5b6b63; }
+.dashboard .metric-note .note-dot { flex: none; margin-top: 7px; background: #0c5a3b; }

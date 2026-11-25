@@ -1,5 +1,8 @@
 "use client";
 
+// Sign-in (fix notes 2026-11-24 F1). The hospital's own identity, not a stock-photo template: the
+// green field carries the same cross pattern as the header bands inside the app, so signing in
+// feels like the same place staff work in all day. Labels sit above fields; errors say what to do.
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -25,6 +28,7 @@ export function LoginScreen() {
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!identifier.trim() || !password) { setError(!identifier.trim() ? 'Type your email, phone number or username.' : 'Type your password.'); return; }
     setBusy(true);
     setError('');
     try {
@@ -45,59 +49,38 @@ export function LoginScreen() {
     }
   }
 
-  return <main className="login-shell">
-    <section className="login-panel" aria-labelledby="login-title">
-      <header className="login-brand-area">
-        <div className="login-brand" aria-label="Hargeisa Group Hospital">
-          <Image src="/logo.png" alt="Hargeisa Group Hospital" width={58} height={58} priority />
-          <span><strong>Hargeisa Group</strong><small>HOSPITAL MANAGEMENT</small></span>
-        </div>
-        <div className="login-institution">
-          <span><strong>REPUBLIC OF SOMALILAND</strong><small>MINISTRY OF HEALTH DEVELOPMENT</small></span>
-        </div>
-      </header>
+  return <main className="signin">
+    <aside className="signin-identity" aria-label="Hargeisa Group Hospital">
+      <div className="signin-seal"><Image src="/logo.png" alt="" width={84} height={84} priority /></div>
+      <h2 className="signin-hospital">Hargeisa Group Hospital</h2>
+      <p className="signin-ministry">Republic of Somaliland<br />Ministry of Health Development</p>
+      <p className="signin-system"><span aria-hidden="true" className="signin-rule" />Hospital Management System</p>
+    </aside>
 
-      <div className="login-content">
-        <h1 id="login-title">Welcome back</h1>
-        <p className="login-intro">Sign in to access your hospital workspace.</p>
-
-        <form onSubmit={signIn} className="login-form">
-          <label htmlFor="identifier">Email, phone, or username</label>
-          <div className="login-field">
-            <Icon name="user" size={17} />
-            <input id="identifier" autoComplete="username" value={identifier} onChange={(event) => setIdentifier(event.target.value)} placeholder="Enter your email, phone, or username" required disabled={busy} />
+    <section className="signin-panel" aria-labelledby="login-title">
+      <div className="signin-mobile-brand"><Image src="/logo.png" alt="" width={44} height={44} /><span>Hargeisa Group Hospital</span></div>
+      <div className="signin-form-wrap">
+        <p className="signin-greeting" lang="so">Ku soo dhawoow</p>
+        <h1 id="login-title">Sign in to start your shift</h1>
+        <form onSubmit={signIn} className="signin-form" noValidate>
+          <label htmlFor="identifier">Email, phone or username</label>
+          <div className="signin-field">
+            <Icon name="user" size={18} />
+            <input id="identifier" autoComplete="username" value={identifier} onChange={(event) => { setIdentifier(event.target.value); setError(''); }} placeholder="e.g. 063 412 3456" required disabled={busy} autoFocus />
           </div>
 
           <label htmlFor="password">Password</label>
-          <div className="login-field">
-            <Icon name="lock" size={17} />
-            <input id="password" type={passwordVisible ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required disabled={busy} />
-            <button className="password-visibility" type="button" aria-label={passwordVisible ? 'Hide password' : 'Show password'} aria-pressed={passwordVisible} onClick={() => setPasswordVisible((visible) => !visible)} disabled={busy}><Icon name={passwordVisible ? 'eye-off' : 'eye'} size={18} /></button>
+          <div className="signin-field">
+            <Icon name="lock" size={18} />
+            <input id="password" type={passwordVisible ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(event) => { setPassword(event.target.value); setError(''); }} required disabled={busy} />
+            <button className="signin-eye" type="button" aria-label={passwordVisible ? 'Hide password' : 'Show password'} aria-pressed={passwordVisible} onClick={() => setPasswordVisible((visible) => !visible)} disabled={busy}><Icon name={passwordVisible ? 'eye-off' : 'eye'} size={18} /></button>
           </div>
 
-          {error && <div className="login-error" role="alert"><span className="login-error-icon"><Icon name="shield" size={16} /></span><span><strong>Unable to sign in</strong><small>{error}</small></span></div>}
-          <button className="login-submit" type="submit" disabled={busy}>{busy ? <><span className="login-spinner" aria-hidden="true" />Signing in securely…</> : 'Sign in'}</button>
+          {error && <p className="signin-error" role="alert"><strong>Unable to sign in.</strong> {error}</p>}
+          <button className="signin-submit" type="submit" disabled={busy}>{busy ? <><span className="signin-spinner" aria-hidden="true" />Signing in…</> : 'Sign in'}</button>
         </form>
-
-        <div className="login-security"><Icon name="shield" size={15} /><span>Secure hospital access</span></div>
+        <p className="signin-help">Forgot your password or locked out? Ask the hospital IT administrator to reset it.</p>
       </div>
     </section>
-
-    <aside className="login-visual" aria-label="Hargeisa Group Hospital">
-      {/* Photo by Klaus Nielsen via Pexels; downloaded locally for reliable delivery. */}
-      <Image
-        className="login-visual-image"
-        src="/login-healthcare.jpg"
-        alt="A healthcare professional reviewing a patient’s chart with them"
-        fill
-        priority
-        sizes="(max-width: 900px) 100vw, 58vw"
-      />
-      <div className="login-visual-brand">
-        <span>HARGEISA GROUP</span>
-        <h2>Care that<br />works together.</h2>
-        <p>Hargeisa Group Hospital · Hospital Management</p>
-      </div>
-    </aside>
   </main>;
 }

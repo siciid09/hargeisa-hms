@@ -21,13 +21,18 @@ async function files(dir) {
 }
 
 test('humanizeLabel splits camelCase, snake_case and keeps clinical abbreviations', () => {
-  assert.equal(humanizeLabel('finalDiagnosisSummary'), 'Final Diagnosis Summary');
-  assert.equal(humanizeLabel('conditionAtDischarge'), 'Condition At Discharge');
-  assert.equal(humanizeLabel('in_progress'), 'In Progress');
-  assert.equal(humanizeLabel('icuStayId'), 'ICU Stay ID');
-  assert.equal(humanizeLabel('medical_record_number'), 'Medical Record Number');
-  assert.equal(humanizeLabel('patient-transfer'), 'Patient Transfer');
+  assert.equal(humanizeLabel('finalDiagnosisSummary'), 'Final diagnosis summary');
+  assert.equal(humanizeLabel('conditionAtDischarge'), 'Condition at discharge');
+  assert.equal(humanizeLabel('in_progress'), 'In progress');
+  assert.equal(humanizeLabel('icuStayId'), 'ICU stay ID');
+  assert.equal(humanizeLabel('medical_record_number'), 'Medical record number');
+  assert.equal(humanizeLabel('patient-transfer'), 'Patient transfer');
   assert.equal(humanizeLabel(null), '—');
+  // fix notes 2026-11-24 F6: activity codes and appointment types read as plain sentences; names keep capitals
+  assert.equal(humanizeLabel('lab_order.in_progress'), 'Lab order in progress');
+  assert.equal(humanizeLabel('Lab Order.submitted'), 'Lab order submitted');
+  assert.equal(humanizeLabel('first_visit'), 'First visit');
+  assert.equal(humanizeLabel('Emergency Department'), 'Emergency Department');
   assert.equal(humanizeLabel('', 'Not recorded'), 'Not recorded');
 });
 

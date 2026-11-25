@@ -229,7 +229,8 @@ export function ManagementDashboard() {
   const isAdmin = role.toLowerCase().includes('admin');
   const isDoctor = role.toLowerCase().includes('doctor');
   const isNurse = role.toLowerCase().includes('nurse');
-  const dashboardTitle = isDoctor ? 'Clinical workspace'
+  const isReception = role.toLowerCase().includes('reception');
+  const dashboardTitle = isReception ? 'Front desk' : isDoctor ? 'Clinical workspace'
     : isNurse ? 'Nursing workspace'
       : isAdmin ? 'Administrator overview'
         : 'Management overview';
@@ -250,13 +251,28 @@ export function ManagementDashboard() {
     { key: 'facilities', label: 'Facilities', icon: 'map', tone: 'violet', note: 'Active facilities', permissions: ['facilities.read'] },
   ];
 
+  // The everyday work areas first; a role sees the ones it can open (fix notes 2026-11-24 F3).
   const quickLinks = [
-    { label: 'Patients', href: '/patients', icon: 'users', permission: 'patients.read' },
-    { label: 'Appointments', href: '/appointments', icon: 'calendar', permission: 'appointments.read' },
-    { label: 'Staff', href: '/staff', icon: 'badge', permission: 'staff.read' },
-    { label: 'Departments', href: '/departments', icon: 'building', permission: 'departments.read' },
-    { label: 'Facilities', href: '/facilities', icon: 'map', permission: 'facilities.read' },
+    { label: 'My Queue', note: 'Call the next patient', href: '/queues/work', icon: 'queue', permission: 'queue_entries.read' },
+    { label: 'Patients', note: 'Find or register', href: '/patients', icon: 'users', permission: 'patients.read' },
+    { label: 'Emergency', note: 'Arrivals and triage', href: '/emergency', icon: 'siren', permission: 'emergency_events.read' },
+    { label: 'Appointments', note: 'Book and reschedule', href: '/appointments', icon: 'calendar', permission: 'appointments.read' },
+    { label: 'Laboratory', note: 'Orders and results', href: '/laboratory', icon: 'flask', permission: 'lab_orders.read' },
+    { label: 'Radiology', note: 'Imaging orders', href: '/radiology', icon: 'scan', permission: 'imaging_orders.read' },
+    { label: 'Pharmacy', note: 'Prescriptions', href: '/pharmacy', icon: 'medication', permission: 'medication_requests.read' },
+    { label: 'Admissions', note: 'Wards and beds', href: '/admissions', icon: 'bed', permission: 'admissions.read' },
+    { label: 'Billing', note: 'Bills and payments', href: '/billing', icon: 'wallet', permission: 'billing.invoices.read' },
+    { label: 'Staff', note: 'People and roles', href: '/staff', icon: 'badge', permission: 'staff.read' },
   ];
+
+  const quickAccess = <div key="quick-access" className="panel dashboard-data-panel">
+        <div className="panel-heading"><div><h2>Quick access</h2><p>Your everyday work areas</p></div></div>
+        <div className="quick-access-grid">
+          {quickLinks.filter((item) => permissionSet.has(item.permission)).slice(0, 6).map((item) => <Link href={item.href} className="quick-access-item" key={item.href}>
+            <span className="quick-access-icon"><Icon name={item.icon} size={19}/></span><span className="quick-access-text"><strong>{item.label}</strong><small>{item.note}</small></span>
+          </Link>)}
+        </div>
+      </div>;
 
   if (!session || !context) {
     return <DsPage area="overview" className="dashboard" aria-busy={!error}>
@@ -354,7 +370,7 @@ export function ManagementDashboard() {
           <time className="patient-registered" dateTime={patient.registeredAt}>{formatDate(patient.registeredAt, timeZone || 'UTC', { dateStyle: 'medium' })}</time>
         </Link>)}
       </DashboardSection>
-      <DashboardSection
+      {!canReadActivity ? quickAccess : <DashboardSection
         title="Recent activity"
         subtitle="Latest recorded audit events"
         icon="shield"
@@ -367,29 +383,23 @@ export function ManagementDashboard() {
         onRetry={retryDashboard}
       >
         {(items) => items.map((item) => <ActivityRow key={item.id} item={item} timeZone={timeZone || 'UTC'}/>) }
-      </DashboardSection>
+      </DashboardSection>}
     </section>
 
     <section className="dashboard-bottom-grid dashboard-utility-grid">
       <div className="panel dashboard-data-panel">
-        <div className="panel-heading"><div><h2>Organization access</h2><p>Your current role and secure organization scope</p></div><Icon name="shield" size={18}/></div>
-        <div className="access-details">
-          <div><span>Role</span><strong>{roleName}</strong></div>
-          <div><span>Organization</span><strong>{context.organizationName}</strong></div>
-          <div><span>Access areas</span><strong>{permissionSet.size} assigned permissions</strong></div>
-        </div>
+        <div className="panel-heading"><div><h2>Your access</h2><p>What you are signed in as</p></div><Icon name="shield" size={18}/></div>
+        <dl className="access-details">
+          <div><dt>Role</dt><dd>{roleName}</dd></div>
+          <div><dt>Hospital</dt><dd>{context.organizationName}</dd></div>
+          <div><dt>Signed in as</dt><dd>{displayName || '—'}</dd></div>
+        </dl>
+        <p className="access-note">Need another area? Ask an administrator to change your role.</p>
       </div>
-      <div className="panel dashboard-data-panel">
-        <div className="panel-heading"><div><h2>Quick access</h2><p>Open a module available to your role</p></div></div>
-        <div className="quick-access-grid">
-          {quickLinks.filter((item) => permissionSet.has(item.permission)).slice(0, 4).map((item) => <Link href={item.href} className="quick-access-item" key={item.href}>
-            <Icon name={item.icon} size={17}/><span>{item.label}</span><Icon name="chevron" size={14}/>
-          </Link>)}
-        </div>
-      </div>
+      {canReadActivity && quickAccess}
     </section>
 
-    <footer className="page-footer"><span>{context.organizationName}</span><span>{roleName} · Secure workspace</span><span>{updatedAt ? `Updated ${updatedAt}` : 'Updated from live hospital records'}</span></footer>
+    <footer className="page-footer"><span>{context.organizationName}</span><span>{roleName}</span><span>{updatedAt ? `Updated ${updatedAt}` : 'Updated from live hospital records'}</span></footer>
   </DsPage>;
 }
 
@@ -445,7 +455,7 @@ function AppointmentRow({ item, timeZone, showDate, canReadPatients }: { item: A
   const details = [
     canReadPatients ? item.medicalRecordNumber : null,
     item.providerName,
-    item.departmentName || item.appointmentType,
+    item.departmentName || (item.appointmentType ? nice(item.appointmentType) : null),
   ].filter(Boolean).join(' · ');
   const patientLabel = item.patientName || (canReadPatients ? 'Patient not recorded' : 'Patient details restricted');
   const isGoodStatus = ['booked', 'rescheduled', 'confirmed', 'arrived', 'completed'].includes(item.status.toLowerCase());
@@ -459,7 +469,7 @@ function AppointmentRow({ item, timeZone, showDate, canReadPatients }: { item: A
 function ActivityRow({ item, timeZone }: { item: Activity; timeZone: string }) {
   const content = <>
     <span className="activity-mark"><Icon name="shield" size={15}/></span>
-    <span className="activity-main"><strong>{item.actorName || 'Actor not recorded'}</strong><span>{nice(item.action)}{item.entityType ? ` · ${nice(item.entityType)}` : ''}</span></span>
+    <span className="activity-main"><strong>{item.actorName || 'Actor not recorded'}</strong><span>{nice(item.action)}{item.entityType && !nice(item.action).toLowerCase().startsWith(nice(item.entityType).toLowerCase()) ? ` · ${nice(item.entityType)}` : ''}</span></span>
     <time dateTime={item.occurredAt}>{formatDate(item.occurredAt, timeZone, { hour: 'numeric', minute: '2-digit' })}</time>
   </>;
   return item.href

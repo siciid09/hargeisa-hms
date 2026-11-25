@@ -175,7 +175,7 @@ export function AuditActivity() {
               {data.records.map((item) => <tr key={item.id}>
                 <td><time dateTime={item.occurredAt}>{dateTime(item.occurredAt, data.timeZone, 'medium', 'short')}</time></td>
                 <td><strong className="audit-actor">{actorName(item)}</strong>{item.actor?.email && item.actor.name && <span className="audit-secondary">{item.actor.email}</span>}{item.actor?.username && item.actor.username !== item.actor.name && <span className="audit-secondary">@{item.actor.username}</span>}</td>
-                <td><span className={`audit-action${actionTone(item.action)}`}>{actionLabel(item.action)}</span><span className="audit-secondary audit-raw-action">{item.action}</span></td>
+                <td><span className={`audit-action${actionTone(item.action)}`}>{actionLabel(item.action)}</span></td>
                 <td><strong className="audit-resource">{entityLabel(item.entityType)}</strong></td>
                 <td className="audit-open-cell"><button type="button" className="audit-open" onClick={(event) => openDetails(item, event.currentTarget, setSelected, lastTrigger)} aria-label={`View details for ${actionLabel(item.action)}`}>View details <Icon name="arrow" size={14}/></button></td>
               </tr>)}
