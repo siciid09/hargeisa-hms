@@ -58,9 +58,10 @@ test('doctor: admits a patient from an open visit', async ({ page }) => {
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Find patient by name or medical record number').fill(name);
   await dialog.getByRole('button', { name: new RegExp(name) }).first().click();
-  const encounter = dialog.getByLabel('Existing encounter');
-  await expect(encounter.locator('option')).not.toHaveCount(1);
-  await encounter.selectOption({ index: 1 });
+  // 2026-11-24 I17: the patient's open visit is chosen for you (or 'Start a new inpatient visit now').
+  const encounter = dialog.getByRole('combobox', { name: /^Visit/ });
+  await expect(encounter).not.toHaveValue('', { timeout: 30_000 });
+  await expect(encounter).not.toHaveValue('__new_visit__');
   await dialog.getByLabel('Admission type').selectOption('elective');
   await dialog.getByLabel('Admission source').fill('outpatient');
   await dialog.getByLabel('Admission reason').fill('TEST- browser walkthrough admission');

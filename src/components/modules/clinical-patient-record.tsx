@@ -300,20 +300,22 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
       ? auditRows
       : { state: 'loading', rows: [] };
   const allergyRows = data.allergies.rows;
+  // Fix notes I18: only clinicians can be the attending clinician (doctors, nurses, midwives, surgeons…).
+  const isClinician = (row: Record<string, unknown>) => /doctor|dr\b|physician|surgeon|obstetric|anaesth|anesth|midwife|nurse|clinical officer|paediatric|pediatric|consultant|registrar|medical officer/i.test(text(row, 'professionalTitle', 'professional_title'));
   const mainEncounterFields = useMemo<ClinicalField[]>(() => [
     { name: 'facilityId', label: 'Facility', type: 'select', required: true, options: (values) => rowsToOptions(references.facilities.rows, (row) => text(row, 'name') || text(row, 'code') || 'Facility').filter((option) => !values.appointmentId || option.value === String(findAppointment(data.appointments.rows, String(values.appointmentId))?.facilityId ?? '')) },
-    { name: 'appointmentId', label: 'Appointment', type: 'select', options: [{ value: '', label: 'No linked appointment' }, ...rowsToOptions(data.appointments.rows, (row) => `${dateTime(get(row, 'scheduledStart', 'scheduled_start'))} · ${text(row, 'appointmentType', 'appointment_type') || 'Appointment'}`)] },
-    { name: 'encounterType', label: 'Encounter type', type: 'select', options: optionsFor(ENCOUNTER_TYPES, 'encounterType'), required: true },
-    { name: 'serviceType', label: 'Service type', type: 'select', options: optionsFor(SERVICE_TYPES, 'serviceType') },
+    { name: 'appointmentId', label: 'Appointment', type: 'select', more: true, options: [{ value: '', label: 'No linked appointment' }, ...rowsToOptions(data.appointments.rows, (row) => `${dateTime(get(row, 'scheduledStart', 'scheduled_start'))} · ${text(row, 'appointmentType', 'appointment_type') || 'Appointment'}`)] },
+    { name: 'encounterType', label: 'Visit type', type: 'select', options: optionsFor(ENCOUNTER_TYPES, 'encounterType'), required: true },
+    { name: 'serviceType', label: 'Service type', type: 'select', more: true, options: optionsFor(SERVICE_TYPES, 'serviceType') },
     { name: 'departmentId', label: 'Department', type: 'select', options: (values) => rowsToOptions(references.departments.rows, (row) => text(row, 'name') || text(row, 'code') || 'Department').filter((option) => !values.facilityId || String(option.data?.facilityId ?? option.data?.facility_id) === values.facilityId) },
-    { name: 'locationId', label: 'Location', type: 'select', options: (values) => rowsToOptions(references.locations.rows, (row) => text(row, 'name') || text(row, 'code') || 'Location').filter((option) => !values.facilityId || String(option.data?.facilityId ?? option.data?.facility_id) === values.facilityId) },
-    { name: 'attendingStaffId', label: 'Attending staff', type: 'select', options: rowsToOptions(references.staff.rows, (row) => text(row, 'displayName', 'display_name') || [text(row, 'professionalTitle', 'professional_title'), text(row, 'firstName', 'first_name'), text(row, 'lastName', 'last_name')].filter(Boolean).join(' ') || 'Staff member') },
-    { name: 'status', label: 'Status', type: 'select', required: true, options: [{ value: 'planned', label: 'Planned' }, { value: 'in_progress', label: 'In progress' }, { value: 'completed', label: 'Completed' }, { value: 'cancelled', label: 'Cancelled' }] },
-    { name: 'priority', label: 'Priority', type: 'select', options: optionsFor(ENCOUNTER_PRIORITIES, 'priority') },
+    { name: 'locationId', label: 'Location', type: 'select', more: true, options: (values) => rowsToOptions(references.locations.rows, (row) => text(row, 'name') || text(row, 'code') || 'Location').filter((option) => !values.facilityId || String(option.data?.facilityId ?? option.data?.facility_id) === values.facilityId) },
+    { name: 'attendingStaffId', label: 'Attending clinician', type: 'select', searchable: true, options: rowsToOptions(references.staff.rows.filter(isClinician), (row) => text(row, 'displayName', 'display_name') || [text(row, 'professionalTitle', 'professional_title'), text(row, 'firstName', 'first_name'), text(row, 'lastName', 'last_name')].filter(Boolean).join(' ') || 'Staff member') },
+    { name: 'status', label: 'Status', type: 'select', required: true, hidden: true, options: [{ value: 'planned', label: 'Planned' }, { value: 'in_progress', label: 'In progress' }, { value: 'completed', label: 'Completed' }, { value: 'cancelled', label: 'Cancelled' }] },
+    { name: 'priority', label: 'Priority', type: 'select', more: true, options: optionsFor(ENCOUNTER_PRIORITIES, 'priority') },
     { name: 'reasonForVisit', label: 'Reason for visit', type: 'textarea' },
-    { name: 'startedAt', label: 'Started at', type: 'datetime-local' },
-    { name: 'endedAt', label: 'Ended at', type: 'datetime-local' },
-    { name: 'dischargeDisposition', label: 'Discharge disposition', type: 'select', options: optionsFor(DISCHARGE_DISPOSITIONS_SHORT, 'dischargeDisposition') },
+    { name: 'startedAt', label: 'Started at', type: 'datetime-local', more: true },
+    { name: 'endedAt', label: 'Ended at', type: 'datetime-local', more: true },
+    { name: 'dischargeDisposition', label: 'Discharge disposition', type: 'select', more: true, options: optionsFor(DISCHARGE_DISPOSITIONS_SHORT, 'dischargeDisposition') },
   ], [data.appointments.rows, references]);
 
   const noteFields = useMemo<ClinicalField[]>(() => [
@@ -431,7 +433,7 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
     { name: 'status', label: 'Status', type: 'select', required: true, options: [{ value: 'completed', label: 'Completed (recorded afterwards)' }, { value: 'scheduled', label: 'Scheduled' }, { value: 'in_progress', label: 'In progress' }] },
     { name: 'performedStart', label: 'Started at', type: 'datetime-local' },
     { name: 'performedEnd', label: 'Ended at', type: 'datetime-local' },
-    { name: 'locationId', label: 'Location', type: 'select', options: rowsToOptions(references.locations.rows, (row) => text(row, 'name') || text(row, 'code') || 'Location') },
+    { name: 'locationId', label: 'Location', type: 'select', more: true, options: rowsToOptions(references.locations.rows, (row) => text(row, 'name') || text(row, 'code') || 'Location') },
     { name: 'reason', label: 'Reason', type: 'textarea' },
     { name: 'outcome', label: 'Outcome', type: 'textarea' },
     { name: 'complications', label: 'Complications', type: 'textarea' },
@@ -574,7 +576,7 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
   const allergyHeading = allergyRows.length > 0 ? `${allergyRows.length} recorded` : data.allergies.state === 'ready' ? 'No allergies recorded' : 'Allergy information restricted or unavailable';
 
   function actionForm() {
-    if (action === 'createEncounter') return <ClinicalFormDialog title="Create encounter" description="A visit record will only be linked to the selected appointment if you choose it." fields={mainEncounterFields} initialValues={{ status: 'planned' }} submitLabel="Create encounter" busy={saving} error={actionError} onClose={() => setAction('')} onSubmit={(values) => mutate('/api/v1/encounters', 'POST', normalizeEncounterCreatePayload(values), { patientId })} />;
+    if (action === 'createEncounter') return <ClinicalFormDialog title="Create encounter" description="A visit record will only be linked to the selected appointment if you choose it." fields={mainEncounterFields} initialValues={{ status: 'in_progress', startedAt: new Date().toISOString() }} submitLabel="Create encounter" busy={saving} error={actionError} onClose={() => setAction('')} onSubmit={(values) => mutate('/api/v1/encounters', 'POST', normalizeEncounterCreatePayload(values), { patientId })} />;
     if (action === 'createNote') return <ClinicalFormDialog title="Create clinical note" description="The authenticated staff member is recorded as author. A final note is signed by that staff member." fields={noteFields} initialValues={{ status: 'draft', encounterId: currentEncounterId || '' }} submitLabel="Save clinical note" busy={saving} error={actionError} onClose={() => setAction('')} onSubmit={(values) => mutate(`/api/v1/patients/${encodeURIComponent(patientId)}/clinical-notes`, 'POST', values)} />;
     if (action === 'createVitals') return <ClinicalFormDialog title="Record vital signs" description="Fill in the measurements taken; leave the rest empty. Units are fixed." fields={vitalsFields} initialValues={{ encounterId: currentEncounterId || text(encounters[0] ?? {}, 'id') || '' }} submitLabel="Save vital signs" busy={saving} error={actionError} onClose={() => setAction('')} onSubmit={recordVitals} />;
     if (action === 'createAllergy') return <ClinicalFormDialog title="Record allergy" description="You are recorded as the person who entered this." fields={allergyFields} initialValues={{ encounterId: currentEncounterId || '' }} submitLabel="Record allergy" busy={saving} error={actionError} onClose={() => setAction('')} onSubmit={(values) => mutate('/api/v1/allergies', 'POST', values, { patientId })} />;

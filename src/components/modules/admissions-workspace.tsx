@@ -19,7 +19,9 @@ type Admission = {
   currentBedNumber: string | null; currentWardName: string | null; currentRoomNumber: string | null; currentLocationName: string | null;
 };
 type Patient = { id: string; medical_record_number: string; first_name: string; middle_name: string | null; last_name: string | null; preferred_name: string | null };
-type Encounter = { id: string; encounterNumber: string; encounterType: string; status: string; startedAt: string | null; facilityName?: string | null; departmentName?: string | null };
+type Encounter = { id: string; encounterNumber: string; encounterType: string; status: string; startedAt: string | null; facilityId?: string | null; facilityName?: string | null; departmentName?: string | null };
+const NEW_VISIT = '__new_visit__';
+const OPEN_VISIT = new Set(['planned', 'in_progress']);
 type Envelope<T> = { success: boolean; data?: T; meta?: { total: number; page: number; limit: number; totalPages: number }; error?: { message?: string } };
 type Filters = { q: string; status: string; admissionType: string; admissionSource: string; facilityName: string; departmentName: string; wardName: string; admittedFrom: string; admittedTo: string };
 const initialFilters: Filters = { q: '', status: '', admissionType: '', admissionSource: '', facilityName: '', departmentName: '', wardName: '', admittedFrom: '', admittedTo: '' };
@@ -76,8 +78,24 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
   const [formError, setFormError] = useState('');
   const admissionCreateAttemptRef = useRef<{ body: string; key: string } | null>(null);
   const createInFlightRef = useRef(false);
+  const newVisitRef = useRef<string | null>(null);
+  const [facilities, setFacilities] = useState<{ id: string; name: string }[]>([]);
+  const [newVisitFacility, setNewVisitFacility] = useState('');
   const [form, setForm] = useState({ encounterId: '', admissionType: '', admissionSource: '', admissionReason: '', admittedAt: new Date().toISOString().slice(0, 16), expectedDischargeAt: '' });
   const canCreate = permissions.has('admissions.create');
+  // /admissions?admit=<patientId> (the patient profile's Admit button) opens New admission for that patient.
+  const admitFromLink = useRef('');
+  useEffect(() => {
+    if (!token || !canCreate) return;
+    const id = new URLSearchParams(window.location.search).get('admit');
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id) || admitFromLink.current === id) return;
+    const controller = new AbortController();
+    void fetchApi<Patient>(`/api/v1/patients/${encodeURIComponent(id)}`, { signal: controller.signal })
+      .then((result) => { if (result.data && admitFromLink.current !== id) { admitFromLink.current = id; resetCreate(); setSelectedPatient(result.data); setCreateOpen(true); } })
+      .catch(() => undefined);
+    return () => controller.abort();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, canCreate]);
 
   const fetchApi = useCallback(async <T,>(path: string, init?: RequestInit) => {
     const headers = new Headers(init?.headers);
@@ -120,12 +138,33 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
     const timer = window.setTimeout(() => {
       setEncounterLoading(true);
       void fetchApi<Encounter[]>(`/api/v1/encounters?patientId=${encodeURIComponent(selectedPatient.id)}&page=1&limit=50`, { signal: controller.signal })
-        .then((result) => setEncounters(result.data ?? []))
+        .then((result) => {
+          const list = result.data ?? [];
+          setEncounters(list);
+          const open = list.find((e) => OPEN_VISIT.has(e.status));
+          setForm((current) => ({ ...current, encounterId: current.encounterId || (open ? open.id : NEW_VISIT) }));
+        })
         .catch((cause) => { if (!controller.signal.aborted) setFormError(cause instanceof Error ? cause.message : 'Encounters could not be loaded.'); })
         .finally(() => { if (!controller.signal.aborted) setEncounterLoading(false); });
     }, 150);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [createOpen, fetchApi, permissions, selectedPatient, token]);
+
+  // Facilities for a new visit; one facility (or the patient's last visit's facility) is chosen for you.
+  useEffect(() => {
+    if (!createOpen || !token || facilities.length) return;
+    const controller = new AbortController();
+    void fetchApi<{ id: string; name: string }[]>('/api/v1/facilities?active=true&page=1&limit=50', { signal: controller.signal })
+      .then((result) => { const list = result.data ?? []; setFacilities(list); if (list.length === 1) setNewVisitFacility((current) => current || list[0].id); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [createOpen, facilities.length, fetchApi, token]);
+  useEffect(() => {
+    const last = encounters.find((e) => e.facilityId)?.facilityId;
+    if (!last) return;
+    const timer = window.setTimeout(() => setNewVisitFacility((current) => current || last), 0);
+    return () => window.clearTimeout(timer);
+  }, [encounters]);
 
   useEffect(() => {
     if (!createOpen || !token || !permissions.has('patients.read') || !patientQuery.trim()) return;
@@ -150,18 +189,29 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
   function updateFilter(key: keyof Filters, value: string) { setFilters((current) => ({ ...current, [key]: value })); }
   function applyFilters(event: React.FormEvent) { event.preventDefault(); setPage(1); setApplied({ ...filters }); }
   function resetCreate() {
-    admissionCreateAttemptRef.current = null;
+    admissionCreateAttemptRef.current = null; newVisitRef.current = null;
     setSelectedPatient(null); setPatientQuery(''); setPatientMatches([]); setEncounters([]); setFormError('');
     setForm({ encounterId: '', admissionType: '', admissionSource: '', admissionReason: '', admittedAt: new Date().toISOString().slice(0, 16), expectedDischargeAt: '' });
   }
   async function submitCreate(event: React.FormEvent) {
     event.preventDefault();
-    if (!selectedPatient || !form.encounterId || createInFlightRef.current) { if (!selectedPatient || !form.encounterId) setFormError('Select a patient and an encounter before creating the admission.'); return; }
+    if (!selectedPatient || !form.encounterId || createInFlightRef.current) { if (!selectedPatient) setFormError('Find and choose the patient first.'); else if (!form.encounterId) setFormError('Choose the visit, or "Start a new inpatient visit now".'); return; }
+    if (form.encounterId === NEW_VISIT && !newVisitFacility) { setFormError('Choose the facility for the new visit.'); return; }
     createInFlightRef.current = true;
     setSaving(true); setFormError('');
     try {
+      // A new visit is created first (reused on retry so a second click does not make two visits).
+      let encounterId = form.encounterId;
+      if (encounterId === NEW_VISIT) {
+        if (!newVisitRef.current) {
+          const visit = await fetchApi<Encounter>('/api/v1/encounters', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ facilityId: newVisitFacility, patientId: selectedPatient.id, encounterType: 'inpatient', status: 'in_progress', startedAt: new Date(form.admittedAt).toISOString() }) });
+          newVisitRef.current = visit.data?.id ?? null;
+        }
+        if (!newVisitRef.current) throw new Error('The visit could not be started. Try again.');
+        encounterId = newVisitRef.current;
+      }
       const payload = {
-        patientId: selectedPatient.id, encounterId: form.encounterId, admissionType: form.admissionType || null,
+        patientId: selectedPatient.id, encounterId, admissionType: form.admissionType || null,
         admissionSource: form.admissionSource || null, admissionReason: form.admissionReason || null,
         admittedAt: new Date(form.admittedAt).toISOString(), expectedDischargeAt: form.expectedDischargeAt ? new Date(form.expectedDischargeAt).toISOString() : null,
       };
@@ -170,7 +220,7 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
       const attempt = priorAttempt?.body === body ? priorAttempt : { body, key: crypto.randomUUID() };
       admissionCreateAttemptRef.current = attempt;
       await fetchApi<Admission>('/api/v1/admissions', { method: 'POST', headers: { 'Idempotency-Key': attempt.key }, body });
-      admissionCreateAttemptRef.current = null;
+      admissionCreateAttemptRef.current = null; newVisitRef.current = null;
       setCreateOpen(false); resetCreate(); setPage(1); setRetry((value) => value + 1); setNotice('Admission created successfully.');
       window.setTimeout(() => setNotice(''), 5000);
     } catch (cause) { setFormError(cause instanceof Error ? cause.message : 'The admission could not be created.'); }
@@ -211,7 +261,8 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
       {(!permissions.has('patients.read') || !permissions.has('encounters.read')) ? <p role="status" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">Patient and encounter read access is required to create an admission from an existing clinical encounter.</p> : <form onSubmit={submitCreate} className="mt-6 space-y-5">
         {formError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800">{formError}</p>}
         {!selectedPatient ? <div><Field label="Find patient by name or medical record number"><input autoFocus className={inputClass} value={patientQuery} onChange={(event) => { setPatientQuery(event.target.value); setPatientMatches([]); }} placeholder="Start typing a patient name, phone or MRN" /></Field>{patientLoading && <p className="mt-2 text-xs text-slate-500">Searching patients…</p>}{patientQuery.trim() && !patientLoading && <div className="mt-2 max-h-48 overflow-y-auto rounded-xl border border-slate-200">{patientMatches.length ? patientMatches.map((patient) => <button type="button" key={patient.id} onClick={() => { setSelectedPatient(patient); setPatientQuery(''); setPatientMatches([]); setEncounters([]); setForm((current) => ({ ...current, encounterId: '' })); setFormError(''); }} className="block w-full border-b border-slate-100 px-3 py-3 text-left last:border-0 hover:bg-blue-50"><span className="block text-sm font-semibold text-slate-900">{displayName(patient)}</span><span className="mt-1 block text-xs text-slate-500">MRN {patient.medical_record_number}</span></button>) : <p className="px-3 py-4 text-sm text-slate-500">No patient matches. Search uses registered patient records.</p>}</div>}</div> : <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50 p-3"><div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{displayName(selectedPatient)}</p><p className="mt-1 text-xs text-slate-600">MRN {selectedPatient.medical_record_number}</p></div><button type="button" onClick={() => { setSelectedPatient(null); setEncounters([]); setForm((current) => ({ ...current, encounterId: '' })); }} className="shrink-0 text-sm font-semibold text-blue-800">Change patient</button></div>}
-        {selectedPatient && <><Field label="Existing encounter"><select className={inputClass} required value={form.encounterId} onChange={(event) => setForm((current) => ({ ...current, encounterId: event.target.value }))}><option value="">{encounterLoading ? 'Loading encounters…' : 'Choose an encounter'}</option>{encounters.map((encounter) => <option key={encounter.id} value={encounter.id}>{encounter.encounterNumber} · {human(encounter.encounterType)} · {human(encounter.status)}{encounter.facilityName ? ` · ${encounter.facilityName}` : ''}</option>)}</select>{!encounterLoading && encounters.length === 0 && <span className="mt-1 block text-xs text-amber-800">No existing encounters are available for this patient.</span>}</Field>
+        {selectedPatient && <><Field label="Visit"><select className={inputClass} required value={form.encounterId} onChange={(event) => { newVisitRef.current = null; setForm((current) => ({ ...current, encounterId: event.target.value })); }}><option value="">{encounterLoading ? 'Loading visits…' : 'Choose…'}</option><option value={NEW_VISIT}>Start a new inpatient visit now</option>{encounters.filter((encounter) => OPEN_VISIT.has(encounter.status)).map((encounter) => <option key={encounter.id} value={encounter.id}>{encounter.encounterNumber} · {human(encounter.encounterType)} · {human(encounter.status)}{encounter.facilityName ? ` · ${encounter.facilityName}` : ''}</option>)}</select>{form.encounterId === NEW_VISIT && <span className="mt-1 block text-xs text-slate-600">The visit is started when you press Admit.</span>}</Field>
+          {form.encounterId === NEW_VISIT && facilities.length > 1 && <Field label="Facility"><select className={inputClass} required value={newVisitFacility} onChange={(event) => setNewVisitFacility(event.target.value)}><option value="">Choose…</option>{facilities.map((facility) => <option key={facility.id} value={facility.id}>{facility.name}</option>)}</select></Field>}
           <div className="grid gap-4 sm:grid-cols-2"><Field label="Admission type"><ChoiceSelect allowOther aria-label="Admission type" className={inputClass} options={ADMISSION_TYPES} value={form.admissionType} onChange={(value) => setForm((current) => ({ ...current, admissionType: value }))} /></Field><Field label="Admission source"><input className={inputClass} value={form.admissionSource} onChange={(event) => setForm((current) => ({ ...current, admissionSource: event.target.value }))} placeholder="Recorded admission source" /></Field><Field label="Admitted at"><DateTimeField required value={form.admittedAt} onChange={(nextDate) => setForm((current) => ({ ...current, admittedAt: nextDate }))} /></Field><Field label="Expected discharge"><DateTimeField value={form.expectedDischargeAt} onChange={(nextDate) => setForm((current) => ({ ...current, expectedDischargeAt: nextDate }))} /></Field></div>
           <Field label="Admission reason"><textarea rows={3} maxLength={5000} className={`${inputClass} py-2.5`} value={form.admissionReason} onChange={(event) => setForm((current) => ({ ...current, admissionReason: event.target.value }))} /></Field></>}
         <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end"><button type="button" disabled={saving} onClick={() => setCreateOpen(false)} className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 btn-tone btn-danger">Cancel</button><button type="submit" disabled={saving || !selectedPatient || !form.encounterId || !permissions.has('patients.read') || !permissions.has('encounters.read')} className="min-h-11 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50 btn-tone btn-confirm">{saving ? 'Creating admission…' : 'Create admission'}</button></div>
