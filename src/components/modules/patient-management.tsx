@@ -34,6 +34,39 @@ type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Context = { permissions: string[]; organizationName: string };
 type Contact = { id: string; contact_type: string; contact_value: string; label: string | null; is_primary: boolean; active: boolean };
 type Address = { id: string; address_type: string | null; line1: string | null; line2: string | null; district: string | null; city: string | null; region: string | null; country_code: string | null; postal_code: string | null; is_primary: boolean };
+/** The patient's saved phone, email, address and emergency contacts as form values (Edit patient). */
+function extrasFromRecord(contacts: Contact[], addresses: Address[], relatives: Relative[]): RegistrationExtras {
+  const active = contacts.filter((c) => c.active !== false);
+  const phone = active.find((c) => c.contact_type === 'phone');
+  const email = active.find((c) => c.contact_type === 'email');
+  const address = addresses.find((a) => a.is_primary) ?? addresses[0];
+  const emergency = relatives.filter((r) => r.active !== false && r.is_emergency_contact);
+  return {
+    ...emptyExtras,
+    phone: phone ? localPhoneDigits(phone.contact_value) : '', email: email?.contact_value ?? '',
+    region: address?.region ?? '', district: address?.district ?? '', city: address?.city ?? '', addressLine1: address?.line1 ?? '',
+    emergencyName: emergency[0]?.full_name ?? '', emergencyRelationship: emergency[0]?.relationship_type ?? '', emergencyPhone: emergency[0]?.phone ? localPhoneDigits(emergency[0].phone) : '',
+    emergency2Name: emergency[1]?.full_name ?? '', emergency2Relationship: emergency[1]?.relationship_type ?? '', emergency2Phone: emergency[1]?.phone ? localPhoneDigits(emergency[1].phone) : '',
+  };
+}
+
+/** Contacts, address and emergency contacts in the API shape (same for Add and Edit). */
+function extrasPayload(extras: RegistrationExtras) {
+  const contacts = [
+    ...(extras.phone ? [{ contact_type: 'phone', contact_value: formatSomalilandPhone(extras.phone), label: 'Mobile' }] : []),
+    ...(extras.email.trim() ? [{ contact_type: 'email', contact_value: extras.email.trim(), label: 'Email' }] : []),
+  ];
+  const rawAddress = { line1: extras.addressLine1.trim(), city: extras.city.trim(), district: extras.district.trim(), region: extras.region };
+  const address = Object.values(rawAddress).some(Boolean) ? Object.fromEntries(Object.entries(rawAddress).map(([key, value]) => [key, value || null])) : null;
+  const emergencyContacts = [
+    [extras.emergencyName, extras.emergencyRelationship, extras.emergencyPhone],
+    [extras.emergency2Name, extras.emergency2Relationship, extras.emergency2Phone],
+  ].filter(([contactName]) => contactName.trim()).map(([contactName, relationship, phone]) => ({
+    full_name: contactName.trim(), relationship_type: relationship.trim(), phone: phone ? formatSomalilandPhone(phone) : null,
+  }));
+  return { contacts, address, emergencyContacts };
+}
+
 type Relative = { id: string; relationship_type: string; full_name: string; phone: string | null; email: string | null; is_emergency_contact: boolean; is_guardian: boolean; is_next_of_kin: boolean; active: boolean };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string; details?: unknown }; meta?: { total: number; page: number; limit: number; totalPages: number } };
 type DuplicateMatch = { id: string; mrn: string; firstName: string; fatherName: string | null; grandfatherName: string | null; dateOfBirth: string | null; phones: string[]; reasons: string[] };
@@ -145,6 +178,7 @@ export function PatientManagement({ token }: { token: string }) {
   const [relatives, setRelatives] = useState<Relative[]>([]);
   const [form, setForm] = useState<PatientForm>(emptyForm);
   const [extras, setExtras] = useState<RegistrationExtras>(emptyExtras);
+  const editStartExtras = useRef<RegistrationExtras>(emptyExtras);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -250,6 +284,10 @@ export function PatientManagement({ token }: { token: string }) {
       if (related[0].status === 'fulfilled') setContacts(related[0].value.data ?? []);
       if (related[1].status === 'fulfilled') setAddresses(related[1].value.data ?? []);
       if (related[2].status === 'fulfilled') setRelatives(related[2].value.data ?? []);
+      if (editAfterLoad && canUpdate) {
+        const loaded = extrasFromRecord(related[0].status === 'fulfilled' ? related[0].value.data ?? [] : [], related[1].status === 'fulfilled' ? related[1].value.data ?? [] : [], related[2].status === 'fulfilled' ? related[2].value.data ?? [] : []);
+        editStartExtras.current = loaded; setExtras(loaded);
+      }
       if (related.some((result) => result.status === 'rejected')) {
         setRelatedError('Some patient contact, address, or related-person details could not be loaded. Retry by closing and reopening the patient record.');
       }
@@ -315,7 +353,9 @@ export function PatientManagement({ token }: { token: string }) {
 
   function startEdit() {
     if (!selected || !canUpdate) return;
-    setForm(formFromPatient(selected)); setExtras(emptyExtras); setFieldErrors({}); setSaveError(''); setDialog('edit');
+    const loaded = extrasFromRecord(contacts, addresses, relatives);
+    editStartExtras.current = loaded;
+    setForm(formFromPatient(selected)); setExtras(loaded); setFieldErrors({}); setSaveError(''); setDialog('edit');
   }
 
   function closeDialog() {
@@ -335,7 +375,7 @@ export function PatientManagement({ token }: { token: string }) {
     const localErrors: Record<string, string> = {};
     if (!form.first_name.trim()) localErrors.first_name = 'First name is required.';
     if (!form.sex_at_birth) localErrors.sex_at_birth = 'Choose the patient\'s sex.';
-    if (dialog === 'create') {
+    {
       if (extras.phone && !isValidLocalPhone(extras.phone)) localErrors.phone = 'Enter 7–9 digits after +252, e.g. 63 412 3456.';
       if (extras.emergencyPhone && !isValidLocalPhone(extras.emergencyPhone)) localErrors.emergencyPhone = 'Enter 7–9 digits after +252.';
       const anyEmergency = extras.emergencyName.trim() || extras.emergencyRelationship || extras.emergencyPhone;
@@ -352,21 +392,17 @@ export function PatientManagement({ token }: { token: string }) {
       try { matches = await checkDuplicates(duplicateParams); } catch { /* the check never blocks registration */ }
       if (matches.length) { setDuplicates(matches); setShowDuplicates(true); setSaving(false); return; }
     }
+    const next = extrasPayload(extras);
     if (dialog === 'create') {
-      const contacts = [
-        ...(extras.phone ? [{ contact_type: 'phone', contact_value: formatSomalilandPhone(extras.phone), label: 'Mobile' }] : []),
-        ...(extras.email.trim() ? [{ contact_type: 'email', contact_value: extras.email.trim(), label: 'Email' }] : []),
-      ];
-      if (contacts.length) payload.contacts = contacts;
-      const address = { line1: extras.addressLine1.trim(), city: extras.city.trim(), district: extras.district.trim(), region: extras.region };
-      if (Object.values(address).some(Boolean)) payload.address = Object.fromEntries(Object.entries(address).map(([key, value]) => [key, value || null]));
-      const emergencyContacts = [
-        [extras.emergencyName, extras.emergencyRelationship, extras.emergencyPhone],
-        [extras.emergency2Name, extras.emergency2Relationship, extras.emergency2Phone],
-      ].filter(([contactName]) => contactName.trim()).map(([contactName, relationship, phone]) => ({
-        full_name: contactName.trim(), relationship_type: relationship.trim(), phone: phone ? formatSomalilandPhone(phone) : null,
-      }));
-      if (emergencyContacts.length) payload.emergency_contacts = emergencyContacts;
+      if (next.contacts.length) payload.contacts = next.contacts;
+      if (next.address) payload.address = next.address;
+      if (next.emergencyContacts.length) payload.emergency_contacts = next.emergencyContacts;
+    } else {
+      // Edit: send only what changed; the server replaces those (old entries kept as history).
+      const before = extrasPayload(editStartExtras.current);
+      if (JSON.stringify(next.contacts) !== JSON.stringify(before.contacts)) payload.contacts = next.contacts;
+      if (JSON.stringify(next.address) !== JSON.stringify(before.address)) payload.address = next.address;
+      if (JSON.stringify(next.emergencyContacts) !== JSON.stringify(before.emergencyContacts)) payload.emergency_contacts = next.emergencyContacts;
     }
     try {
       const editing = dialog === 'edit' && selected;

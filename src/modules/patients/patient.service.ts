@@ -145,15 +145,46 @@ export class PatientService {
       throw new PatientValidationError('Review the patient information and correct the highlighted fields.', parseResult.error.format());
     }
 
+    const { contacts, address, emergency_contacts: emergencyContacts, ...baseFields } = parseResult.data;
     const updated = await transaction(async (client) => {
       const current = await patientRepository.findPatientById(patientId, organizationId, client);
       if (!current) throw new PatientNotFoundError(patientId);
-      const next = await patientRepository.updatePatient(patientId, organizationId, parseResult.data, client);
+      const next = Object.keys(baseFields).length
+        ? await patientRepository.updatePatient(patientId, organizationId, baseFields as UpdatePatientManagementDTO, client)
+        : current;
       if (!next) throw new PatientNotFoundError(patientId);
+      const replaced: Record<string, unknown> = {};
+      if (contacts !== undefined) {
+        await client.query(`UPDATE hms.patient_contacts SET active = false, is_primary = false WHERE patient_id = $1 AND active AND contact_type IN ('phone', 'email')`, [patientId]);
+        const saved = [];
+        for (const contact of contacts) {
+          const row = await patientRepository.addContact({ ...contact, patient_id: patientId, is_primary: true, active: true }, organizationId, client);
+          if (!row) throw new ConflictError('The patient contact could not be saved for this organization.');
+          saved.push(row);
+        }
+        replaced.contacts = saved;
+      }
+      if (address !== undefined) {
+        await client.query(`UPDATE hms.patient_addresses SET is_primary = false, valid_until = COALESCE(valid_until, current_date) WHERE patient_id = $1 AND is_primary`, [patientId]);
+        const hasAddress = address && Object.values(address).some((value) => value !== undefined && value !== null && value !== '');
+        const row = hasAddress ? await patientRepository.addAddress({ ...address, patient_id: patientId, address_type: null, is_primary: true, valid_from: null, valid_until: null }, organizationId, client) : null;
+        if (hasAddress && !row) throw new ConflictError('The patient address could not be saved for this organization.');
+        replaced.address = row;
+      }
+      if (emergencyContacts !== undefined) {
+        await client.query(`UPDATE hms.patient_related_people SET active = false WHERE patient_id = $1 AND active AND is_emergency_contact`, [patientId]);
+        const saved = [];
+        for (const person of emergencyContacts) {
+          const row = await patientRepository.addRelatedPerson({ ...person, patient_id: patientId, address: null, is_emergency_contact: true, is_guardian: false, is_next_of_kin: false, active: true }, organizationId, client);
+          if (!row) throw new ConflictError('The emergency contact could not be saved for this organization.');
+          saved.push(row);
+        }
+        replaced.emergencyContacts = saved;
+      }
       const appUserId = await patientRepository.findAppUserIdByAuthUserId(authUserId, client);
       if (!appUserId) throw new UnauthorizedError('Your application account could not be resolved. Please sign in again.');
       const oldValues: Record<string, unknown> = {};
-      for (const key of Object.keys(parseResult.data) as (keyof UpdatePatientManagementDTO)[]) {
+      for (const key of Object.keys(baseFields) as (keyof UpdatePatientManagementDTO)[]) {
         oldValues[key] = current[key];
       }
       await patientRepository.writePatientAuditLog(client, {
@@ -162,7 +193,7 @@ export class PatientService {
         patientId,
         action: 'PATIENT_UPDATED',
         oldValues,
-        newValues: parseResult.data,
+        newValues: { ...baseFields, ...replaced },
       });
       return next;
     });

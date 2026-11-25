@@ -14,7 +14,9 @@ export type PatientFlag = z.infer<typeof schemas.PatientFlagSchema>;
 export type CreatePatientDTO = z.infer<typeof schemas.CreatePatientSchema>;
 export type UpdatePatientDTO = z.infer<typeof schemas.UpdatePatientSchema>;
 export type CreatePatientManagementDTO = z.infer<typeof schemas.CreatePatientManagementSchema>;
-export type UpdatePatientManagementDTO = z.infer<typeof schemas.UpdatePatientManagementSchema>;
+export type UpdatePatientWithContactsDTO = z.infer<typeof schemas.UpdatePatientManagementSchema>;
+/** Base patient columns only; contacts, address and emergency contacts are saved separately. */
+export type UpdatePatientManagementDTO = Omit<UpdatePatientWithContactsDTO, 'contacts' | 'address' | 'emergency_contacts'>;
 
 export type CreatePatientIdentifierDTO = z.infer<typeof schemas.CreatePatientIdentifierSchema>;
 export type CreatePatientContactDTO = z.infer<typeof schemas.CreatePatientContactSchema>;

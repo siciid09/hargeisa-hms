@@ -83,8 +83,15 @@ export const CreatePatientManagementSchema = PatientManagementWriteSchema.extend
   // Up to two emergency contacts (backlog 2026-11-21 item 6); emergency_contact is kept for older clients.
   emergency_contacts: z.array(PatientRegistrationEmergencyContactSchema).max(2).optional(),
 }).refine((value) => (value.emergency_contact ? 1 : 0) + (value.emergency_contacts?.length ?? 0) <= 2, { message: 'Add at most two emergency contacts.', path: ['emergency_contacts'] });
+/** Edit patient (fix notes 2026-11-24 G8): the same fields as Add patient. When contacts, address or
+ *  emergency_contacts are sent they REPLACE the current ones (old rows are kept, marked inactive). */
 export const UpdatePatientManagementSchema = PatientManagementWriteSchema
   .partial()
+  .extend({
+    contacts: z.array(PatientRegistrationContactSchema).max(2).optional(),
+    address: PatientRegistrationAddressSchema.nullable().optional(),
+    emergency_contacts: z.array(PatientRegistrationEmergencyContactSchema).max(2).optional(),
+  })
   .refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update.');
 
 export const PatientManagementRecordSchema = z.object({

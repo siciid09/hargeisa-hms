@@ -85,6 +85,12 @@ export function HospitalShell({ children }: { children: ReactNode }) {
     return () => { current = false; window.clearTimeout(timer); controller.abort(); };
   }, [retry, router]);
 
+  // Fix notes 2026-11-24 G7: pressing Enter in a field never saves a form; only the Save button does.
+  useEffect(() => {
+    document.addEventListener('keydown', blockEnterSubmit, true);
+    return () => document.removeEventListener('keydown', blockEnterSubmit, true);
+  }, []);
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       try { setCollapsed(localStorage.getItem('hms-shell-collapsed') === 'true'); } catch { /* Keep the expanded default if storage is unavailable. */ }
@@ -232,4 +238,20 @@ export function HospitalShell({ children }: { children: ReactNode }) {
 
 function ShellStatus({ message, error = false, onRetry }: { message: string; error?: boolean; onRetry?: () => void }) {
   return <main className="hospital-bootstrap" role={error ? 'alert' : 'status'}><div className="hospital-bootstrap-card"><Image src="/logo.png" alt="Hargeisa Group Hospital" width={68} height={68} priority/><div className="hospital-bootstrap-brand"><strong>Hargeisa Group Hospital</strong><span>Hospital Management System</span></div>{!error && <i aria-hidden="true"/>}<p>{message}</p>{error && <div className="hospital-bootstrap-actions"><button onClick={onRetry}>Retry</button><Link href="/">Sign in</Link></div>}</div></main>;
+}
+
+/**
+ * Enter in a one-line field would submit its form (browser default). Staff press Enter to move on,
+ * so block that, except in search boxes (Enter = search) and pickers that use Enter to choose.
+ * Text areas keep Enter for new lines; buttons keep Enter to press them.
+ */
+export function blockEnterSubmit(event: KeyboardEvent) {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  const target = event.target as HTMLElement | null;
+  if (!(target instanceof HTMLInputElement) || !target.form) return;
+  const type = (target.type || 'text').toLowerCase();
+  if (['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image'].includes(type)) return;
+  if (type === 'search' || target.getAttribute('role') === 'combobox' || target.getAttribute('aria-autocomplete')) return;
+  if (target.form.getAttribute('role') === 'search' || target.form.dataset.enterSubmits === 'true') return;
+  event.preventDefault();
 }

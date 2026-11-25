@@ -93,7 +93,7 @@ export function PatientRegistrationFields({ mode, form, setField, extras, setExt
       <Field label="Rhesus"><ChoiceSelect options={RHESUS} value={form.rhesus_factor} onChange={(value) => setField('rhesus_factor', value)} emptyLabel="Not known" /></Field>
     </div>
 
-    {mode === 'create' && <>
+    {(mode === 'create' || mode === 'edit') && <>
       <div className="patient-form-section-title">3 · Contact and address <span>Optional</span></div>
       <div className="patient-form-grid">
         <Field label="Phone" error={errors.phone} hint="Somaliland number, e.g. 63 412 3456"><PhoneInput value={extras.phone} invalid={Boolean(errors.phone)} onChange={(digits) => setExtra('phone', digits)} /></Field>
