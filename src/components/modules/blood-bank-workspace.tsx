@@ -1,5 +1,6 @@
 "use client";
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { DateField, DateTimeField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -233,7 +234,7 @@ export function BloodBankWorkspace() {
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [facilityRetry, setFacilityRetry] = useState(0);
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearch] = useState(''); const search = useDebouncedValue(searchInput);
   const [status, setStatus] = useState('');
   const [operation, setOperation] = useState<Operation | null>(null);
   const [operationKind, setOperationKind] = useState('');
@@ -407,7 +408,7 @@ export function BloodBankWorkspace() {
   };
 
   if (!shell || !token) return <div className="p-8 text-sm text-slate-600">Loading authenticated workspace…</div>;
-  if (!visibleSections.length) return <DsPage area="auto" className="mx-auto max-w-5xl p-5"><section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950"><h1 className="text-lg font-semibold">Blood Bank access required</h1><p className="mt-2">Your account has no Blood Bank read permission. Ask an administrator to assign the appropriate role.</p></section></DsPage>;
+  if (!visibleSections.length) return <DsPage area="auto" className="mx-auto max-w-5xl p-5"><section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950"><h1 className="text-lg font-semibold">Blood Bank access required</h1><p className="mt-2">You cannot see the Blood Bank. Ask an administrator.</p></section></DsPage>;
 
   return <DsPage area="clinical" className="mx-auto max-w-[1600px] space-y-5 p-4 sm:p-6 lg:p-8">
     <DsPageHeader title="Blood Bank & Transfusion" description="Donor qualification, inventory, compatibility evidence, issue, administration and traceability." icon="droplet" actions={<><div className="flex flex-wrap items-end gap-3">
@@ -428,7 +429,7 @@ export function BloodBankWorkspace() {
     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
       <div><h2 className="text-lg font-semibold text-slate-900">{visibleSections.find((item) => item.id === section)?.label}</h2><p className="text-sm text-slate-500">Actions are recorded with the authenticated actor and facility scope.</p></div>
       <div className="flex flex-wrap gap-2">
-        {['donors','donations','units','requests','crossmatches','settings'].includes(section) && <input aria-label="Search Blood Bank records" placeholder="Search records" value={search} onChange={(event) => setSearch(event.target.value)} className="w-48 rounded-lg border border-slate-300 px-3 py-2 text-sm" />}
+        {['donors','donations','units','requests','crossmatches','settings'].includes(section) && <input aria-label="Search Blood Bank records" placeholder="Search records" value={searchInput} onChange={(event) => setSearch(event.target.value)} className="w-48 rounded-lg border border-slate-300 px-3 py-2 text-sm" />}
         {['units','requests','crossmatches','reservations','issues','transfusions','reactions'].includes(section) && <select aria-label="Filter by status" value={status} onChange={(event) => setStatus(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="">All statuses</option>{(section === 'units' ? ['quarantined','available','released','reserved','issued','discarded','expired','processing'] : section === 'requests' ? ['requested','approved','partially_issued','fulfilled','rejected','cancelled'] : section === 'crossmatches' ? ['draft','finalized'] : section === 'reservations' ? ['active','released','expired','consumed'] : section === 'issues' ? ['issued','received','returned'] : section === 'transfusions' ? ['ready','in_progress','completed','aborted'] : ['open','investigating','closed']).map((value) => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}</select>}
         {section === 'donors' && has('blood_donors.create') && <button onClick={() => begin('donorCreate')} className="rounded-lg bg-rose-800 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-900 btn-tone btn-confirm">Register donor</button>}
         {section === 'donations' && has('blood_donations.create') && <button onClick={() => begin('donationCreate')} className="rounded-lg bg-rose-800 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-900 btn-tone btn-confirm">Register donation</button>}

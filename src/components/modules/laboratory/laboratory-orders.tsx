@@ -17,7 +17,7 @@ type Row = Record<string, unknown>;
 type Props = { token: string; permissions: Set<string>; initialStatus?: string; initialOrderId?: string; onSpecimenCollected?: (code: string) => void };
 type ServiceRequest = { id: string; requestNumber?: string; serviceName?: string; status?: string; patientId?: string };
 type Facility = { id: string; name: string; code?: string; active?: boolean };
-type Encounter = { id: string; encounterNumber?: string; encounterType?: string; status?: string };
+type Encounter = { id: string; encounterNumber?: string; encounterType?: string; status?: string; facilityId?: string };
 type CompletionReadiness = { canComplete: boolean; blockers: string[]; allItemsCancelled: boolean };
 
 function object(value: unknown): Row { return asRecord(value); }
@@ -134,7 +134,7 @@ export function LaboratoryOrders({ token, permissions, initialStatus, initialOrd
         <dl className="lab-detail-grid"><div><dt>Patient</dt><dd>{selectedRow ? `${displayPatientName(selectedRow)}${value(selectedRow, 'mrn') ? ` · ${value(selectedRow, 'mrn')}` : ''}` : 'Patient on file'}</dd></div><div><dt>Service request</dt><dd>{(selectedRow && value(selectedRow, 'requestNumber')) || (serviceRequest && value(serviceRequest, 'requestNumber', 'request_number')) || (value(detail, 'serviceRequestId', 'service_request_id') ? 'Linked request' : 'Not linked')}</dd></div><div><dt>Visit</dt><dd>{(selectedRow && value(selectedRow, 'encounterNumber')) || (value(detail, 'encounterId', 'encounter_id') ? 'Linked visit' : 'Not linked')}</dd></div><div><dt>Instructions</dt><dd>{value(detail, 'instructions') || 'None recorded'}</dd></div><div><dt>Specimen required</dt><dd>{fieldText(detail, 'specimenRequired', 'specimen_required') === 'true' ? 'Yes' : 'No'}</dd></div><div><dt>Submitted</dt><dd>{formatLabDate(fieldText(detail, 'submittedAt', 'submitted_at'))}</dd></div><div><dt>Completed / cancelled</dt><dd>{formatLabDate(fieldText(detail, 'completedAt', 'completed_at') || fieldText(detail, 'cancelledAt', 'cancelled_at'))}</dd></div></dl>
         {serviceRequest && <section className="lab-request-context"><h3 className="lab-subheading">Request context</h3><dl className="lab-detail-grid"><div><dt>Requested service</dt><dd>{value(serviceRequest, 'serviceName', 'service_name') || 'Laboratory request'}</dd></div><div><dt>Request type / status</dt><dd>{[value(serviceRequest, 'requestType', 'request_type'), value(serviceRequest, 'status')].filter(Boolean).join(' · ') || '—'}</dd></div><div><dt>Priority</dt><dd>{value(serviceRequest, 'priority') || 'Not specified'}</dd></div><div><dt>Request number</dt><dd>{value(serviceRequest, 'requestNumber', 'request_number') || value(serviceRequest, 'id')}</dd></div><div><dt>Requested by</dt><dd>{value(serviceRequest, 'requestedByStaffName', 'requestedByStaffId', 'requested_by_staff_id') || 'Not recorded'}</dd></div><div><dt>Reason / clinical context</dt><dd>{value(serviceRequest, 'reason', 'clinicalInformation', 'clinical_information') || 'No reason recorded'}</dd></div></dl></section>}
         <h3 className="lab-subheading">Ordered tests</h3>{value(detail, 'status') === 'in_progress' && permissions.has('lab_orders.cancel') && <div className="lab-item-cancellations">{items.filter((item) => value(item, 'status') !== 'cancelled').map((item) => <div key={value(item, 'id')}><span>{value(item, 'testNameSnapshot', 'test_name_snapshot') || 'Test'}</span><ItemCancellationControl itemName={value(item, 'testNameSnapshot', 'test_name_snapshot') || 'test'} busy={detailLoading} onCancel={(reason) => cancelItem(value(item, 'id'), reason)}/></div>)}</div>}{items.length ? <div className="lab-table-scroll"><table className="lab-table"><thead><tr><th>Test</th><th>Specimen</th><th>Unit</th><th>Status</th></tr></thead><tbody>{items.map((item) => <tr key={value(item, 'id')}><td><strong>{value(item, 'testNameSnapshot', 'test_name_snapshot', 'testName', 'test_name')}</strong><small>{value(item, 'testCodeSnapshot', 'test_code_snapshot')}</small></td><td>{value(item, 'specimenTypeSnapshot', 'specimen_type_snapshot') || 'Not specified'}</td><td>{value(item, 'unitSnapshot', 'unit_snapshot') || '—'}</td><td><StatusPill status={value(item, 'status')}/></td></tr>)}</tbody></table></div> : <p className="lab-muted">No order items were returned.</p>}
-        {value(detail, 'status') === 'in_progress' && <section className="lab-completion-readiness" aria-live="polite">{detailLoading && !completionReadiness && !completionReadinessError && <LabNotice kind="info">Checking whether every active test meets the completion requirements.</LabNotice>}{completionReadinessError && <LabNotice>Completion readiness could not be checked: {completionReadinessError} The order will remain unavailable for completion until it can be checked.</LabNotice>}{completionReadiness?.blockers.length ? <LabNotice><strong>Completion is blocked:</strong><ul>{completionReadiness.blockers.map((blocker, index) => <li key={`${index}-${blocker}`}>{blocker}</li>)}</ul></LabNotice> : null}{completionReadiness?.canComplete && <LabNotice kind="info">All active tests have a final verified result and any required processed specimen. The order is ready for an authorized Laboratory Verifier to complete.</LabNotice>}{!permissions.has('lab_orders.complete') && <LabNotice kind="info">Completing an order requires the dedicated lab_orders.complete permission assigned to the Laboratory Verifier role.</LabNotice>}</section>}{permissions.has('specimens.read') && <><h3 className="lab-subheading">Specimens</h3>{linkedSpecimens.length ? linkedSpecimens.map((row) => <div className="lab-linked-row" key={value(row, 'id')}><span><strong>{value(row, 'accessionNumber', 'accession_number') || '—'}</strong><small>{value(row, 'specimenType', 'specimen_type')}</small></span><StatusPill status={value(row, 'status')}/></div>) : <p className="lab-muted">No specimen collected yet. Use “Collect specimen” in the orders list.</p>}</>}
+        {value(detail, 'status') === 'in_progress' && <section className="lab-completion-readiness" aria-live="polite">{detailLoading && !completionReadiness && !completionReadinessError && <LabNotice kind="info">Checking whether every active test meets the completion requirements.</LabNotice>}{completionReadinessError && <LabNotice>Completion readiness could not be checked: {completionReadinessError} The order will remain unavailable for completion until it can be checked.</LabNotice>}{completionReadiness?.blockers.length ? <LabNotice><strong>Completion is blocked:</strong><ul>{completionReadiness.blockers.map((blocker, index) => <li key={`${index}-${blocker}`}>{blocker}</li>)}</ul></LabNotice> : null}{completionReadiness?.canComplete && <LabNotice kind="info">All active tests have a final verified result and any required processed specimen. The order is ready for an authorized Laboratory Verifier to complete.</LabNotice>}{!permissions.has('lab_orders.complete') && <LabNotice kind="info">A laboratory verifier completes the order.</LabNotice>}</section>}{permissions.has('specimens.read') && <><h3 className="lab-subheading">Specimens</h3>{linkedSpecimens.length ? linkedSpecimens.map((row) => <div className="lab-linked-row" key={value(row, 'id')}><span><strong>{value(row, 'accessionNumber', 'accession_number') || '—'}</strong><small>{value(row, 'specimenType', 'specimen_type')}</small></span><StatusPill status={value(row, 'status')}/></div>) : <p className="lab-muted">No specimen collected yet. Use “Collect specimen” in the orders list.</p>}</>}
         {permissions.has('lab_results.read') && <><h3 className="lab-subheading">Results</h3>{linkedResults.length ? linkedResults.map((row) => <div className="lab-linked-row" key={value(row, 'id')}><span><strong>{value(row, 'orderedTestName', 'ordered_test_name') || 'Test association unavailable'}</strong><small>{formatLabDate(fieldText(row, 'resultedAt', 'resulted_at', 'createdAt', 'created_at'))}</small></span><StatusPill status={value(row, 'resultStatus', 'result_status')} critical={fieldText(row, 'criticalResult', 'critical_result') === 'true'}/></div>) : <p className="lab-muted">No results linked.</p>}</>}
         {value(detail, 'status') === 'draft' && permissions.has('lab_orders.update') && <DraftOrderTools token={token} orderId={selectedId} currentInstructions={value(detail, 'instructions')} specimenRequired={fieldText(detail, 'specimenRequired', 'specimen_required') === 'true'} existingTestIds={items.map((item) => value(item, 'testId', 'test_id'))} canBrowseTests={permissions.has('lab_test_catalog.read')} onSaved={() => void loadDetail(selectedId)}/>}
         <OrderActions status={value(detail, 'status')} permissions={permissions} busy={detailLoading} completionReady={Boolean(completionReadiness?.canComplete) && !completionReadinessError} onAction={action}/>
@@ -162,6 +162,18 @@ function CreateOrderDialog({ token, permissions, onClose, onCreated }: { token: 
   const encounterPage = useLabPage<Encounter>(token, encounterPath);
   const encounters = encounterPage.items;
   const facilities = facilityPage.items;
+  // The patient's open visit and its facility are chosen for you (fix notes 2026-11-24 E18).
+  const openVisit = encounters.find((item) => item.status === 'in_progress' || item.status === 'planned');
+  useEffect(() => {
+    if (!openVisit) return;
+    const timer = window.setTimeout(() => { setEncounterId((current) => current || openVisit.id); if (openVisit.facilityId) setFacilityId((current) => current || openVisit.facilityId || ''); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [openVisit]);
+  useEffect(() => {
+    if (facilities.length !== 1) return;
+    const timer = window.setTimeout(() => setFacilityId((current) => current || facilities[0].id), 0);
+    return () => window.clearTimeout(timer);
+  }, [facilities]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault(); setError('');
@@ -170,12 +182,15 @@ function CreateOrderDialog({ token, permissions, onClose, onCreated }: { token: 
     if (new Set(tests.map((test) => test.id)).size !== tests.length) { setError('Remove duplicate tests before creating the order.'); return; }
     setBusy(true);
     try {
+      // Use the open visit and its facility even if the form has not filled them in yet.
+      const visitId = encounterId || openVisit?.id || '';
+      const facility = facilityId || openVisit?.facilityId || (facilities.length === 1 ? facilities[0].id : '');
       let serviceRequestId = requestId || createdRequestId;
       if (!serviceRequestId) {
-        if (!permissions.has('service_requests.create')) throw new Error('Select an existing laboratory service request to continue. Your account cannot create service requests.');
-        if (!facilityId) throw new Error('Select the facility for the required service request.');
+        if (!permissions.has('service_requests.create')) throw new Error('You cannot create laboratory orders.');
+        if (!facility) throw new Error('Choose the facility.');
         const request = await labRequest<Row>(token, '/api/v1/service-requests', { method: 'POST', body: JSON.stringify({
-          facilityId, patientId: patient.id, encounterId: encounterId || null, requestType: 'laboratory', category: 'laboratory',
+          facilityId: facility, patientId: patient.id, encounterId: visitId || null, requestType: 'laboratory', category: 'laboratory',
           serviceName: tests.map((test) => `${test.code} ${test.name}`).join(', ').slice(0, 255), status: 'active', intent: 'order',
           reason: instructions.trim() || null,
         }) });
@@ -184,7 +199,7 @@ function CreateOrderDialog({ token, permissions, onClose, onCreated }: { token: 
         if (!serviceRequestId) throw new Error('The service request was saved, but its ID was not returned. Refresh service requests before continuing.');
       }
       const order = await labRequest<Row>(token, '/api/v1/lab-orders', { method: 'POST', body: JSON.stringify({
-        serviceRequestId, patientId: patient.id, encounterId: encounterId || null,
+        serviceRequestId, patientId: patient.id, encounterId: visitId || null,
         testIds: tests.map((test) => test.id), specimenRequired, instructions: instructions.trim() || null,
       }) });
       onCreated(value(order, 'id'));
@@ -194,16 +209,17 @@ function CreateOrderDialog({ token, permissions, onClose, onCreated }: { token: 
 
   return <LaboratoryDialog title="Create laboratory order" description="Link this order to a patient and service request, then select active tests." size="wide" onClose={onClose} closeDisabled={busy}>
     <form onSubmit={(event) => void submit(event)} className="lab-form">
-      {error && <LabNotice>{error}{createdRequestId && ' The service request exists; select it or retry to finish creating the order.'}</LabNotice>}
+      {error && <LabNotice>{error}{createdRequestId && ' The request was saved. Press Create order again to finish.'}</LabNotice>}
       <PatientPicker token={token} value={patient} onChange={(value) => { setPatient(value); setRequestId(''); setCreatedRequestId(''); setEncounterId(''); }}/>
       {encounterPage.error && <LabNotice>{encounterPage.error}</LabNotice>}{facilityPage.error && !requestId && <LabNotice>{facilityPage.error}</LabNotice>}
-      {permissions.has('encounters.read') && <SelectField label="Encounter (optional)" value={encounterId} onChange={setEncounterId} options={[{ value: '', label: 'No encounter selected' }, ...encounters.map((item) => ({ value: item.id, label: `${item.encounterNumber || item.id.slice(0, 8)} · ${item.encounterType || item.status || 'Encounter'}` }))]} disabled={!patient || !encounters.length}/>}
-      {permissions.has('service_requests.read') && patient && <SelectField label="Existing laboratory service request" value={requestId} onChange={(value) => { setRequestId(value); if (value) setCreatedRequestId(''); }} options={[{ value: '', label: 'Create a new linked request' }, ...existingRequests.items.map((item) => ({ value: item.id, label: `${item.requestNumber || item.id.slice(0, 8)} · ${item.serviceName || 'Laboratory request'} (${item.status || 'active'})` }))]} disabled={existingRequests.loading}/>}
-      {!requestId && !createdRequestId && permissions.has('service_requests.create') && <SelectField label="Facility for new service request" value={facilityId} onChange={setFacilityId} options={[{ value: '', label: 'Select facility' }, ...facilities.map((item) => ({ value: item.id, label: `${item.name}${item.code ? ` · ${item.code}` : ''}` }))]} disabled={facilityPage.loading} required/>}
-      {!permissions.has('service_requests.read') && !permissions.has('service_requests.create') && <LabNotice kind="info">A laboratory service request is required by the API. Your account has no permission to select or create one.</LabNotice>}
+      {permissions.has('encounters.read') && <SelectField label="Visit" value={encounterId} onChange={setEncounterId} options={[{ value: '', label: 'No visit' }, ...encounters.map((item) => ({ value: item.id, label: `${item.encounterNumber || 'Visit'} · ${item.encounterType || item.status || 'visit'}` }))]} disabled={!patient || !encounters.length}/>}
+      {permissions.has('service_requests.read') && patient && existingRequests.items.length > 0 && <SelectField label="Waiting lab request (optional)" value={requestId} onChange={(value) => { setRequestId(value); if (value) setCreatedRequestId(''); }} options={[{ value: '', label: 'None, new order' }, ...existingRequests.items.map((item) => ({ value: item.id, label: `${item.requestNumber || 'Request'} · ${item.serviceName || 'Laboratory request'} (${item.status || 'active'})` }))]} disabled={existingRequests.loading}/>}
+      {!requestId && !createdRequestId && permissions.has('service_requests.create') && !(openVisit?.facilityId) && facilities.length !== 1 && <SelectField label="Facility" value={facilityId} onChange={setFacilityId} options={[{ value: '', label: 'Select facility' }, ...facilities.map((item) => ({ value: item.id, label: `${item.name}${item.code ? ` · ${item.code}` : ''}` }))]} disabled={facilityPage.loading} required/>}
+      {!permissions.has('service_requests.read') && !permissions.has('service_requests.create') && <LabNotice kind="info">You cannot create laboratory orders.</LabNotice>}
       <TestMultiPicker token={token} selected={tests} onChange={setTests}/>
       <div className="lab-form-grid"><label className="lab-field"><span>Order instructions</span><textarea value={instructions} onChange={(event) => setInstructions(event.target.value)} rows={3} maxLength={4000}/></label><label className="lab-checkbox"><input type="checkbox" checked={specimenRequired} onChange={(event) => setSpecimenRequired(event.target.checked)}/> Specimen required</label></div>
-      <div className="lab-dialog-actions"><ActionButton onClick={onClose} disabled={busy}>Close</ActionButton><ActionButton type="submit" variant="primary" disabled={busy || tests.length === 0 || !patient || (!requestId && !createdRequestId && !permissions.has('service_requests.create'))}>{busy ? 'Creating…' : 'Create order'}</ActionButton></div>
+      {error && <LabNotice>{error}</LabNotice>}
+      <div className="lab-dialog-actions"><ActionButton onClick={onClose} disabled={busy}>Close</ActionButton><ActionButton type="submit" variant="primary" disabled={busy || encounterPage.loading || tests.length === 0 || !patient || (!requestId && !createdRequestId && !permissions.has('service_requests.create'))}>{busy ? 'Creating…' : 'Create order'}</ActionButton></div>
     </form>
   </LaboratoryDialog>;
 }
@@ -246,7 +262,7 @@ function OrderActions({ status, permissions, busy, completionReady, onAction }: 
   const allowed = actions.filter((action) => permissions.has(action.permission));
   return <div className="lab-workflow-actions">{allowed.map((action) => <ActionButton key={action.name} variant="primary" disabled={busy || (action.name === 'complete' && !completionReady)} onClick={() => void onAction(action.name)}>{action.name === 'submit' ? 'Submit order' : action.name === 'start' ? 'Start work' : 'Complete order'}</ActionButton>)}
     {canCancel && (showCancel ? <div className="lab-inline-confirm"><label className="lab-field"><span>Cancellation reason</span><input value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} maxLength={1000}/></label><ActionButton variant="danger" disabled={busy || !cancelReason.trim()} onClick={() => void onAction('cancel', { reason: cancelReason.trim() })}>Confirm cancellation</ActionButton><ActionButton onClick={() => setShowCancel(false)}>Keep order</ActionButton></div> : <ActionButton variant="danger" onClick={() => setShowCancel(true)}>Cancel order</ActionButton>)}
-    {allowed.length === 0 && !canCancel && <p className="lab-muted">No workflow actions are available for this status and your current permissions.</p>}
+    {allowed.length === 0 && !canCancel && <p className="lab-muted">Nothing to do here for this status.</p>}
   </div>;
 }
 

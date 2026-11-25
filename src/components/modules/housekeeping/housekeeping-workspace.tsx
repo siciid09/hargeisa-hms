@@ -1,5 +1,6 @@
 'use client';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { BedsToClean } from './beds-to-clean';
 import { DateTimeField } from '@/components/ui/date-field';
 
@@ -32,7 +33,7 @@ export function HousekeepingWorkspace() {
   const token = shell?.token ?? '';
   const [options, setOptions] = useState<Options | null>(null);
   const [facilityId, setFacilityId] = useState(''); const [departmentId, setDepartmentId] = useState('');
-  const [statusFilter, setStatusFilter] = useState(''); const [priorityFilter, setPriorityFilter] = useState(''); const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState(''); const [priorityFilter, setPriorityFilter] = useState(''); const [searchInput, setSearch] = useState(''); const search = useDebouncedValue(searchInput);
   const [taskData, setTaskData] = useState<TaskData | null>(null); const [detail, setDetail] = useState<DetailData | null>(null); const [selectedId, setSelectedId] = useState('');
   const [assignees, setAssignees] = useState<Row[]>([]); const [assigneeScope, setAssigneeScope] = useState(''); const [assigneeId, setAssigneeId] = useState('');
   const [scheduleAt, setScheduleAt] = useState('');
@@ -157,7 +158,7 @@ export function HousekeepingWorkspace() {
           <label>Department<select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}><option value="">All authorized departments</option>{departmentOptions.map((item) => <option key={value(item, 'id')} value={value(item, 'id')}>{value(item, 'name')}</option>)}</select></label>
           <label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="">All statuses</option>{Object.entries(statusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
           <label>Priority<select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}><option value="">All priorities</option><option value="standard">Standard</option><option value="urgent">Urgent</option></select></label>
-          <label className={styles.searchField}>Search<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Task or room" /></label>
+          <label className={styles.searchField}>Search<input value={searchInput} onChange={(event) => setSearch(event.target.value)} placeholder="Task or room" /></label>
         </div>
         {loadingTasks && !taskData ? <div className={styles.stateBlock}><span className={styles.spinner} />Loading authorized Housekeeping tasks…</div> : tasks.length === 0 ? <div className={styles.stateBlock}><span className={styles.emptyGlyph} aria-hidden="true">⌂</span><strong>No tasks in this view</strong><span>New requests and their history will appear here when recorded.</span></div> : <div className={styles.tableWrap}><table className={styles.taskTable}><thead><tr><th>Task</th><th>Location</th><th>Priority</th><th>Assigned to</th><th>Scheduled</th><th>Status</th></tr></thead><tbody>{tasks.map((task) => {
           const id = value(task, 'id'); const taskStatus = value(task, 'status'); const selected = selectedId === id;
@@ -180,14 +181,14 @@ export function HousekeepingWorkspace() {
             {status === 'completed' && selectedCapabilities.has('housekeeping.verify') && <form className={styles.stackAction} onSubmit={(event) => { event.preventDefault(); void act('rework', { expectedVersion: Number(selectedTask.version), reason: reason.trim() }); }}><label>Return for rework <span>Reason required</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} minLength={2} maxLength={500} rows={2} required /></label><button type="submit" className={`${styles.dangerButton} btn-tone btn-confirm`} disabled={busy || reason.trim().length < 2}>Request further work</button></form>}
             {['requested', 'scheduled', 'assigned'].includes(status) && selectedCapabilities.has('housekeeping.cancel') && <form className={styles.cancelAction} onSubmit={(event) => { event.preventDefault(); void act('cancel', { expectedVersion: Number(selectedTask.version), reason: reason.trim() }); }}><label>Cancellation reason<input value={reason} onChange={(event) => setReason(event.target.value)} minLength={2} maxLength={500} required /></label><button className={`${styles.textDanger} btn-tone btn-danger`} disabled={busy || reason.trim().length < 2}>Cancel request</button></form>}
             {busy && <p className={styles.workingNote} role="status">Saving this action…</p>}
-            {!selectedCapabilities.size && <p className={styles.readOnlyNote}>This task is visible in your authorized scope. No lifecycle action permissions are available.</p>}
+            {!selectedCapabilities.size && <p className={styles.readOnlyNote}>You can see this task but cannot change it.</p>}
           </div>
           <section className={styles.history} aria-labelledby="history-title"><div className={styles.historyHeading}><h3 id="history-title">Task history</h3><span>Append-only</span></div>{!detail?.history.length ? <p className={styles.historyEmpty}>No history is available.</p> : <ol>{detail.history.map((event) => <li key={value(event, 'id')}><span className={styles.timelineDot} /><div className={styles.eventTop}><strong>{titleCase(value(event, 'action'))}</strong><time>{readableDate(event.occurredAt)}</time></div><p>{value(event, 'actorName')}</p>{value(event, 'reason') && <blockquote>{value(event, 'reason')}</blockquote>}{value(event, 'assigneeName') && <p>Assigned to {value(event, 'assigneeName')}</p>}</li>)}</ol>}</section>
         </>}
       </aside>
     </div>
 
-    {permissions.has('housekeeping.create') && !canCreate && <div className={styles.accessNotice} role="status"><strong>Choose a facility and department where you can create Housekeeping requests.</strong><span>Request scope follows your assigned permissions.</span></div>}
+    {permissions.has('housekeeping.create') && !canCreate && <div className={styles.accessNotice} role="status"><strong>Choose a facility and department where you can create Housekeeping requests.</strong><span></span></div>}
     {canCreate && <section className={styles.requestPanel} aria-labelledby="request-title"><div className={styles.panelHeader}><div><p className={styles.sectionKicker}>New work</p><h2 id="request-title">Request housekeeping</h2><p>Use operational details only. Clinical cleaning protocols are not configured in this workspace.</p></div><span className={styles.requestBadge}>Authenticated requester</span></div>
       <form className={styles.requestForm} onSubmit={submitRequest}>
         <label>Task title<input value={title} onChange={(event) => setTitle(event.target.value)} minLength={2} maxLength={180} required placeholder="For example, prepare room for next use" /></label>
@@ -199,7 +200,7 @@ export function HousekeepingWorkspace() {
         <div className={styles.formFooter}><p>Actor, facility, location, and timestamps are recorded and validated by the server.</p><button className={`${styles.primaryButton} btn-tone btn-confirm`} disabled={busy || !facilityId || title.trim().length < 2}>Create request</button></div>
       </form>
     </section>}
-    {!loadingOptions && !facilities.length && <div className={styles.accessNotice} role="status"><strong>No Housekeeping scope is configured for this account.</strong><span>Ask an administrator to assign the minimum Housekeeping permissions at the appropriate facility or department scope.</span></div>}
+    {!loadingOptions && !facilities.length && <div className={styles.accessNotice} role="status"><strong>No Housekeeping scope is configured for this account.</strong><span>Ask an administrator for Housekeeping access.</span></div>}
     <footer className={styles.footer}><span>Housekeeping V1 · Operational workflow</span><span>Task versioning and server-attributed history enabled</span></footer>
   </DsPage>;
 }

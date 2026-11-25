@@ -1,5 +1,6 @@
 'use client';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { DateField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
@@ -95,7 +96,7 @@ export function ProcurementWorkspace() {
   const [summary, setSummary] = useState<Row | null>(null);
   const [lookups, setLookups] = useState<Lookups>({ suppliers: [], facilities: [], departments: [], items: [], locations: [] });
   const [selected, setSelected] = useState<{ kind: 'order' | 'receipt'; data: Row } | null>(null);
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearch] = useState(''); const search = useDebouncedValue(searchInput);
   const [status, setStatus] = useState('');
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
@@ -271,7 +272,7 @@ export function ProcurementWorkspace() {
 
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.85fr)]">
       <Panel title={tab === 'orders' ? 'Purchase Order register' : 'Goods Receipt register'} action={<span className="text-xs text-slate-500">{page.total} records</span>}>
-        <div className="mb-4 flex flex-wrap gap-2"><label className="sr-only" htmlFor="procurement-search">Search Procurement records</label><input id="procurement-search" className={`${control} min-w-56 flex-1`} value={search} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} placeholder="Search document, Supplier"/><select aria-label="Filter by workflow status" className={`${control} w-auto min-w-40`} value={status} onChange={(event) => { setStatus(event.target.value); setOffset(0); }}><option value="">All statuses</option>{(tab === 'orders' ? ['draft','submitted','approved','partially_received','received','rejected','cancelled'] : ['draft','posted','cancelled']).map((value) => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}</select></div>
+        <div className="mb-4 flex flex-wrap gap-2"><label className="sr-only" htmlFor="procurement-search">Search Procurement records</label><input id="procurement-search" className={`${control} min-w-56 flex-1`} value={searchInput} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} placeholder="Search document, Supplier"/><select aria-label="Filter by workflow status" className={`${control} w-auto min-w-40`} value={status} onChange={(event) => { setStatus(event.target.value); setOffset(0); }}><option value="">All statuses</option>{(tab === 'orders' ? ['draft','submitted','approved','partially_received','received','rejected','cancelled'] : ['draft','posted','cancelled']).map((value) => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}</select></div>
         {loading ? <div className="py-12 text-center text-sm text-slate-500">Loading Procurement records…</div> : page.items.length === 0 ? <div className="rounded-lg border border-dashed border-slate-300 px-4 py-10 text-center"><p className="text-sm font-semibold text-slate-800">No records found</p><p className="mt-1 text-sm text-slate-500">Create a Purchase Order or adjust your search and status filters.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b text-xs uppercase tracking-wide text-slate-500">{(tab === 'orders' ? ['Document','Supplier','Facility','Date','Total','Status'] : ['Receipt','Purchase Order','Supplier','Location','Date','Status']).map((heading) => <th key={heading} className="px-3 py-2 font-semibold">{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{page.items.map((row) => { const id = text(row,'id',''); return <tr key={id} onClick={() => void showDetail(tab === 'orders' ? 'order' : 'receipt',id)} className={`cursor-pointer hover:bg-blue-50 ${selected?.data.id === id ? 'bg-blue-50' : ''}`}>
           <td className="px-3 py-3 font-semibold text-slate-900">{text(row,tab === 'orders' ? 'po_number' : 'receipt_number')}</td>{tab === 'orders' ? <><td className="px-3 py-3 text-slate-700">{text(row,'supplier_name')}</td><td className="px-3 py-3 text-slate-700">{text(row,'facility_name')}</td><td className="px-3 py-3 text-slate-700">{date(row.ordered_at)}</td><td className="px-3 py-3 text-slate-700">{money(row.total_amount,text(row,'currency','USD'))}</td></> : <><td className="px-3 py-3 text-slate-700">{text(row,'po_number')}</td><td className="px-3 py-3 text-slate-700">{text(row,'supplier_name')}</td><td className="px-3 py-3 text-slate-700">{text(row,'location_name')}</td><td className="px-3 py-3 text-slate-700">{date(row.received_at)}</td></>}<td className="px-3 py-3"><Status value={text(row,'status','unknown')}/></td>
         </tr>; })}</tbody></table></div>}

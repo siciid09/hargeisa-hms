@@ -176,7 +176,7 @@ export function AuditActivity() {
                 <td><time dateTime={item.occurredAt}>{dateTime(item.occurredAt, data.timeZone, 'medium', 'short')}</time></td>
                 <td><strong className="audit-actor">{actorName(item)}</strong>{item.actor?.email && item.actor.name && <span className="audit-secondary">{item.actor.email}</span>}{item.actor?.username && item.actor.username !== item.actor.name && <span className="audit-secondary">@{item.actor.username}</span>}</td>
                 <td><span className={`audit-action${actionTone(item.action)}`}>{actionLabel(item.action)}</span><span className="audit-secondary audit-raw-action">{item.action}</span></td>
-                <td><strong className="audit-resource">{entityLabel(item.entityType)}</strong><span className="audit-secondary audit-entity-id">{item.entityId ? `ID ${item.entityId}` : 'No entity ID recorded'}</span></td>
+                <td><strong className="audit-resource">{entityLabel(item.entityType)}</strong></td>
                 <td className="audit-open-cell"><button type="button" className="audit-open" onClick={(event) => openDetails(item, event.currentTarget, setSelected, lastTrigger)} aria-label={`View details for ${actionLabel(item.action)}`}>View details <Icon name="arrow" size={14}/></button></td>
               </tr>)}
               {!data.records.length && <tr><td colSpan={5} className="audit-no-page-results">No events on this page.</td></tr>}
@@ -184,7 +184,7 @@ export function AuditActivity() {
             <div className="audit-mobile-list">{data.records.map((item) => <button key={item.id} type="button" className="audit-mobile-card" onClick={(event) => openDetails(item, event.currentTarget, setSelected, lastTrigger)}>
               <span className="audit-mobile-top"><span className="audit-mobile-actor">{actorName(item)}</span><time dateTime={item.occurredAt}>{dateTime(item.occurredAt, data.timeZone, 'short', 'short')}</time></span>
               <span className="audit-mobile-action">{actionLabel(item.action)} <span>·</span> {entityLabel(item.entityType)}</span>
-              {item.entityId && <span className="audit-mobile-id">ID {item.entityId}</span>}
+              
               <span className="audit-mobile-view">View event <Icon name="arrow" size={13}/></span>
             </button>)}</div>
             <div className="audit-pagination"><span>Showing {data.total === 0 ? 0 : (data.page - 1) * data.pageSize + 1}–{Math.min(data.page * data.pageSize, data.total)} of {data.total.toLocaleString()}</span><div><button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={busy || data.page <= 1}>Previous</button><span>Page {data.page}{data.totalPages ? ` of ${data.totalPages}` : ''}</span><button type="button" onClick={() => setPage((current) => current + 1)} disabled={busy || data.page >= data.totalPages}>Next</button></div></div>

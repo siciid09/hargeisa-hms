@@ -300,7 +300,7 @@ export function ManagementDashboard() {
         note={error || summary?.metricsStatus === 'error' ? 'Data unavailable' : card.note}
         loading={loading && !summary}
       />)}
-      {!cards.length && <div className="module-panel module-unavailable"><div className="empty-symbol"><Icon name="shield" size={21}/></div><strong>No overview metrics are available</strong><span>Your assigned permissions don&apos;t grant access to the summary data sources.</span></div>}
+      {!cards.length && <div className="module-panel module-unavailable"><div className="empty-symbol"><Icon name="shield" size={21}/></div><strong>No overview metrics are available</strong><span>Your role cannot see these totals.</span></div>}
     </section>
 
     <section className="dashboard-content-grid">
@@ -363,7 +363,7 @@ export function ManagementDashboard() {
         permission={canReadActivity}
         errorText="Unable to load recent activity."
         emptyText="No recent activity."
-        restrictedText="Your permissions do not allow access to audit activity."
+        restrictedText="Only administrators see recent activity."
         onRetry={retryDashboard}
       >
         {(items) => items.map((item) => <ActivityRow key={item.id} item={item} timeZone={timeZone || 'UTC'}/>) }

@@ -478,7 +478,7 @@ export function QueueManagementWorkspace() {
                   <h3 className="font-semibold text-slate-900">Live queue</h3>
                   <QueueBoard key={queueDetails.id} queueId={queueDetails.id} />
                   <h3 className="mt-8 font-semibold text-slate-900">Entry history</h3>
-                  {!canReadEntries ? <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This unfiltered entry list requires an organization-wide <code>queue_entries.read</code> grant. The API continues to enforce its own scope checks.</p>
+                  {!canReadEntries ? <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Only staff who can see every queue see this list. Open My Queue for your own queue.</p>
                     : entriesLoading ? <p className="mt-3 text-sm text-slate-600" role="status">Loading queue entries…</p>
                       : entriesError ? <div className="mt-3" role="alert"><p className="text-sm text-red-800">{entriesError}</p><button type="button" className="mt-2 text-sm font-semibold text-blue-700" onClick={() => setReloadDetails((value) => value + 1)}>Retry</button></div>
                         : entries.length === 0 ? <p className="mt-3 text-sm text-slate-600">No entries are recorded for this queue.</p>

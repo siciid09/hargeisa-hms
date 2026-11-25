@@ -2,7 +2,7 @@ import { IcuWorkspace } from '@/components/modules/icu/icu-workspace';
 
 export const metadata = {
   title: 'ICU | Hospital Management',
-  description: 'Organization-scoped ICU census and bed board.',
+  description: 'ICU patients and beds.',
 };
 
 export default function IcuPage() {

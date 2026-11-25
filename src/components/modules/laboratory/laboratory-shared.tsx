@@ -117,7 +117,7 @@ export function PatientPicker({ token, value, onChange, disabled = false, label 
               <strong>{patient.label}</strong><small>Patient record</small>
             </button>)}
     </div>}
-    <span className="lab-field-hint">Patient search uses the organization-scoped patient directory.</span>
+    <span className="lab-field-hint">Type a name, phone number or MRN.</span>
   </div>;
 }
 
@@ -155,7 +155,7 @@ export function TestMultiPicker({ token, selected, onChange, disabled = false }:
               <span><strong>{test.code} · {test.name}</strong><small>{[test.category, test.specimenType].filter(Boolean).join(' · ') || 'Laboratory test'}</small></span>
             </button>)}
     </div>
-    <span className="lab-field-hint">Select one or more active tests. The server checks organization, availability, and duplicates when the order is saved.</span>
+    <span className="lab-field-hint">Tick one or more tests. A test already on an open order for this patient is refused.</span>
   </fieldset>;
 }
 

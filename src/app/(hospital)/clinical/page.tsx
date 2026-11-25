@@ -2,7 +2,7 @@ import { ClinicalPatientSearch } from '@/components/modules/clinical-patient-sea
 
 export const metadata = {
   title: 'Medical Records | Hospital Management',
-  description: 'Search organization-scoped patient clinical records.',
+  description: 'Search patient clinical records.',
 };
 
 export default function ClinicalPage() {

@@ -39,6 +39,6 @@ export function ModulePage({ module, initialSettingsSection = 'general' }: { mod
             ? <UsersAccessManagement token={token} />
           : supported.includes(module)
             ? <ManagementList module={module as Extract<ModuleName, 'Patients' | 'Staff' | 'Departments' | 'Appointments' | 'Facilities'>} token={token} />
-            : <section className="module-view"><div className="module-heading"><div><div className="eyebrow"><span className="live-dot" /> MANAGEMENT</div><h1>{module}</h1><p>This screen requires a dedicated organization-scoped API workflow.</p></div></div><div className="module-panel module-unavailable"><div className="empty-symbol"><Icon name="shield" size={21} /></div><strong>Secure module setup in progress</strong><span>This area will be enabled when its data source and permission checks are connected.</span></div></section>;
+            : <section className="module-view"><div className="module-heading"><div><div className="eyebrow"><span className="live-dot" /> MANAGEMENT</div><h1>{module}</h1><p>This screen is not ready yet.</p></div></div><div className="module-panel module-unavailable"><div className="empty-symbol"><Icon name="shield" size={21} /></div><strong>Secure module setup in progress</strong><span>This area is not ready yet.</span></div></section>;
   return <div className="module-route-main">{content}</div>;
 }

@@ -94,7 +94,7 @@ export function QueueBoard({ queueId }: { queueId: string }) {
     `/api/v1/queue-entries/${encodeURIComponent(entry.id)}/actions/${action}`, actionReason ? { reason: actionReason } : {},
     (updated) => `${updated.ticketNumber ?? 'Entry'}: ${statusLabel(updated.status).toLowerCase()}.`);
 
-  if (!canRead) return <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Viewing the queue requires the queue_entries.read permission.</p>;
+  if (!canRead) return <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">You cannot see this queue. Ask an administrator.</p>;
   if (!board) return error ? <p role="alert" className="mt-3 text-sm text-rose-800">{error}</p> : <p className="mt-3 text-sm text-slate-600" role="status">Loading queue…</p>;
 
   const serving = board.entries.filter((e) => e.status === 'called' || e.status === 'in_service');

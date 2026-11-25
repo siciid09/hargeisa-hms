@@ -12,6 +12,14 @@ const pages = [...new Set(hospitalNavigation.flatMap((s) => s.items.map((i) => i
   .filter((h) => !only.length || only.some((o) => h === o || h.startsWith(o)));
 
 
+/** Developer wording that must not reach staff screens. */
+const TECHNICAL_PHRASES = [
+  /\b[a-z_]+\.(read|create|update|delete|manage|cancel|verify|schedule|perform)\b permission/i, /requires? (the )?[A-Z][a-z]+ [a-z ]*permission/,
+  /\bpermission code\b/i, /organization-scoped/i, /\bidempoten/i, /\bUUID\b/, /\bendpoint\b/i, /\bapplication user\b/i,
+  /owner acknowledgement/i, /versioned lifecycle/i, /authenticated audit/i, /\bshadow record\b/i, /\bserver derives\b/i,
+  /\bencounter-bound\b/i, /\bJSON\b/, /\bHTTP \d{3}\b/, /\bnull\b/, /\bundefined\b/, /\bNaN\b/, /\[object Object\]/,
+];
+
 test.describe.configure({ mode: 'default' });
 let page;
 test.beforeAll(async ({ browser }) => {
@@ -45,6 +53,13 @@ for (const href of pages) {
       tabs.push(...(await contrastProblems(page, tabRows)).map((p) => `hovered: ${p}`));
       await page.mouse.move(0, 0);
     }
+    // Fix notes 2026-11-24 E18: staff never see record IDs or developer wording.
+    const text = await page.locator('main').innerText().catch(() => '');
+    const rawIds = [...new Set(text.match(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi) ?? [])];
+    // The admin Roles page lists permission descriptions from the database; technical detail is expected there.
+    const jargon = href === '/roles' ? [] : TECHNICAL_PHRASES.filter((p) => p.test(text)).map(String);
+    expect.soft(rawIds, `record IDs shown on ${href}`).toEqual([]);
+    expect.soft(jargon, `technical wording on ${href}`).toEqual([]);
     expect.soft(failures, `API 5xx on ${href}`).toEqual([]);
     expect.soft(contrast, `low-contrast band text on ${href}`).toEqual([]);
     expect.soft(tabs, `low-contrast tab text on ${href}`).toEqual([]);

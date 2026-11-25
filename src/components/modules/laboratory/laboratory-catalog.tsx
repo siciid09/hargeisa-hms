@@ -55,7 +55,7 @@ export function LaboratoryCatalog({ token, permissions }: Props) {
   }
 
   return <section className="lab-section">
-    <SectionHeading title="Test catalog" description="Organization-scoped laboratory tests and clinical reference details." action={permissions.has('lab_test_catalog.create') ? <ActionButton variant="primary" onClick={() => { setEditing(null); setDialog('create'); setError(''); }}>Add test</ActionButton> : undefined}/>
+    <SectionHeading title="Test catalog" description="Laboratory tests with their reference ranges and units." action={permissions.has('lab_test_catalog.create') ? <ActionButton variant="primary" onClick={() => { setEditing(null); setDialog('create'); setError(''); }}>Add test</ActionButton> : undefined}/>
     <div className="lab-toolbar lab-catalog-filters">
       <label className="lab-field"><span>Test name</span><input value={name} onChange={(event) => { setName(event.target.value); setPage(1); }} placeholder="Search by name"/></label>
       <label className="lab-field"><span>Code</span><input value={code} onChange={(event) => { setCode(event.target.value); setPage(1); }} placeholder="Search code"/></label>
@@ -80,7 +80,7 @@ export function LaboratoryCatalog({ token, permissions }: Props) {
       } catch (cause) { setError(formErrorText(cause)); }
       finally { setBusy(false); }
     }}/ >}
-    {dialog === 'detail' && editing && <LaboratoryDialog title="Catalog test detail" description="Organization-scoped test definition." onClose={() => setDialog(null)}><dl className="lab-detail-grid">{[
+    {dialog === 'detail' && editing && <LaboratoryDialog title="Catalog test detail" description="Test details." onClose={() => setDialog(null)}><dl className="lab-detail-grid">{[
       ['Code', v(editing, 'code')], ['Name', v(editing, 'name')], ['Category', v(editing, 'category') || '—'], ['Specimen type', v(editing, 'specimenType', 'specimen_type') || '—'],
       ['Unit', v(editing, 'unit') || '—'], ['Reference range', v(editing, 'referenceRangeText', 'reference_range_text') || '—'], ['Turnaround', rowNumber(editing, 'turnaroundMinutes', 'turnaround_minutes') == null ? '—' : `${rowNumber(editing, 'turnaroundMinutes', 'turnaround_minutes')} minutes`], ['Billing price', `${billingPrice(editing.price)} (set in Billing → Pricing)`], ['State', editing.active === true ? 'Active' : 'Inactive'],
     ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></LaboratoryDialog>}

@@ -43,7 +43,7 @@ test('doctor: orders a lab test from the catalog', async ({ page }) => {
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Patient', { exact: false }).first().fill(name);
   await dialog.getByRole('option', { name: new RegExp(name) }).first().click();
-  const facility = dialog.getByLabel('Facility for new service request');
+  const facility = dialog.getByLabel('Facility', { exact: true });
   if (await facility.count()) await facility.selectOption(FACILITY);
   await dialog.getByPlaceholder('Search active tests by name').fill('');
   await dialog.getByRole('listbox', { name: 'Active laboratory tests' }).getByRole('option').first().click();

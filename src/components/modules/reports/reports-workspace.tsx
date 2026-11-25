@@ -158,7 +158,7 @@ export function ReportsWorkspace() {
   const visibleFilters = report?.filters.filter((key) => key !== 'limit' && key !== 'offset') ?? [];
 
   return <DsPage area="operations" className="mx-auto w-full max-w-screen-2xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
-    <DsPageHeader title="Reports" description="Organization-scoped operational, clinical, finance, and inventory reports." icon="chart-bar" meta={<span>Organization · {catalog?.organization || shell?.context.organizationName || 'Current organization'}</span>} />
+    <DsPageHeader title="Reports" description="Operations, clinical, finance and stock reports for the hospital." icon="chart-bar" meta={<span>Organization · {catalog?.organization || shell?.context.organizationName || 'Current organization'}</span>} />
 
     {catalogState === 'loading' && <section className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-600" role="status">Loading available reports…</section>}
     {catalogState === 'error' && <section className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert">{catalogError}</section>}

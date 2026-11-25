@@ -189,7 +189,7 @@ export function SuppliersWorkspace() {
   if (!canRead) return <DsPage area="auto" className="mx-auto max-w-4xl p-6"><div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your role does not have permission to read Suppliers.</div></DsPage>;
 
   return <DsPage area="operations" className="mx-auto max-w-[1500px] space-y-5 p-4 sm:p-6">
-    <DsPageHeader title="Suppliers" description="Manage organization-scoped supplier details while retaining references in financial and inventory history." icon="truck" actions={<>{canCreate && <button type="button" onClick={() => { setActionError(''); setFormMode('create'); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">Add supplier</button>}</>} />
+    <DsPageHeader title="Suppliers" description="Supplier details. Past purchases and stock records keep their supplier." icon="truck" actions={<>{canCreate && <button type="button" onClick={() => { setActionError(''); setFormMode('create'); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">Add supplier</button>}</>} />
 
     {summary && <section aria-label="Supplier summary" className="grid gap-3 sm:grid-cols-3">
       {([['Total suppliers', summary.total], ['Active', summary.active], ['Inactive', summary.inactive]] as const).map(([label, count]) => <article key={label} className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><p className="text-xs font-medium text-slate-500">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums text-slate-950">{count}</p></article>)}

@@ -386,10 +386,10 @@ export function SettingsWorkspace({ token, initialSection = 'general' }: { token
             <DataImportPanel token={token} />
           </>}
           {section === 'access' && <>
-            <SectionTitle eyebrow="Authorization" title="Access & permissions" description="Your effective access comes from the authenticated role and permission context. Role assignments are managed in Users & Access." />
+            <SectionTitle eyebrow="Authorization" title="Access & permissions" description="What your role lets you do. Roles are changed in Users & Access." />
             <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-4"><dl className="divide-y divide-slate-200"><Detail label="Role" value={context?.role.name || 'Not available'} /><Detail label="Role code" value={context?.role.code || 'Not available'} /><Detail label="Organization" value={context?.organizationName || 'Not available'} /><Detail label="Effective permissions" value={String(context?.permissions.length ?? 0)} /></dl></div>
             <div className="mb-3 flex items-center justify-between gap-3"><h3 className="text-sm font-semibold text-slate-900">Permission codes</h3><span className="text-xs text-slate-500">Loaded from your authenticated access context</span></div>
-            {context?.permissions.length ? <ul className="grid min-w-0 gap-2 sm:grid-cols-2">{context.permissions.slice().sort((a, b) => a.localeCompare(b)).map((permission) => <li key={permission} className="min-w-0 break-all rounded-lg border border-slate-200 px-3 py-2.5 font-mono text-xs text-slate-700">{permission}</li>)}</ul> : <Notice title="No effective permissions were returned">The current session did not include a permission list. Refresh the page or contact an administrator.</Notice>}
+            {context?.permissions.length ? <ul className="grid min-w-0 gap-2 sm:grid-cols-2">{context.permissions.slice().sort((a, b) => a.localeCompare(b)).map((permission) => <li key={permission} className="min-w-0 break-all rounded-lg border border-slate-200 px-3 py-2.5 font-mono text-xs text-slate-700">{permission}</li>)}</ul> : <Notice title="No effective permissions were returned">Your access list could not be loaded. Refresh the page.</Notice>}
             <p className="mt-5 text-xs leading-5 text-slate-500">This page does not change role assignments or permissions for your account.</p>
           </>}
         </section>

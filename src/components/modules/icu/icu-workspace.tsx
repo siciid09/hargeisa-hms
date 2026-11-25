@@ -326,7 +326,7 @@ function MonitoringSection({ token, stayId, canRead, canCreate, onConflict }: { 
       </form>
     </section>}
 
-    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Your role does not have ICU monitoring read permission. Record history is not displayed.</p>}
+    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">You cannot see the record history.</p>}
     {canRead && resource.state === 'loading' && <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600" role="status">Loading monitoring records…</p>}
     {canRead && resource.state === 'error' && <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert"><p>{resource.error}</p><button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-2 font-semibold underline">Retry</button></div>}
     {canRead && resource.state === 'ready' && resource.data.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">No monitoring records have been recorded for this ICU stay.</p>}
@@ -463,7 +463,7 @@ function AssessmentsSection({ token, stayId, canRead, canCreate, canUpdate, onCo
       </form>
     </section>}
 
-    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Your role does not have ICU assessment read permission. Assessment history is not displayed.</p>}
+    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">You cannot see the assessment history.</p>}
     {canRead && resource.state === 'loading' && <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600" role="status">Loading assessments…</p>}
     {canRead && resource.state === 'error' && <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert"><p>{resource.error}</p><button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-2 font-semibold underline">Retry</button></div>}
     {canRead && resource.state === 'ready' && resource.data.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">No assessments have been recorded for this ICU stay.</p>}
@@ -663,7 +663,7 @@ function FluidSection({ token, stayId, canRead, canCreate, onConflict }: { token
       {summary.length ? <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{summary.map((row) => <div key={row.unit} className="rounded-lg border border-slate-200 px-4 py-3"><p className="text-xs font-semibold text-slate-600">Unit: {row.unit}</p><dl className="mt-3 grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-slate-500">Intake</dt><dd className="mt-1 font-semibold tabular-nums text-emerald-800">{row.hasIntake ? `${formatFluidAmount(row.intake)} ${row.unit}` : 'Not recorded'}</dd></div><div><dt className="text-xs text-slate-500">Output</dt><dd className="mt-1 font-semibold tabular-nums text-blue-800">{row.hasOutput ? `${formatFluidAmount(row.output)} ${row.unit}` : 'Not recorded'}</dd></div>{row.hasIntake && row.hasOutput && <div className="col-span-2 border-t border-slate-100 pt-2"><dt className="text-xs text-slate-500">Net balance</dt><dd className="mt-1 font-semibold tabular-nums text-slate-900">{formatFluidAmount(row.intake - row.output)} {row.unit}</dd></div>}</dl></div>)}</div> : <p className="mt-3 text-sm text-slate-600">Totals are unavailable because the current correction history is ambiguous or no supported intake/output amount and unit can be summarized.</p>}
     </section>}
 
-    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Your role does not have ICU fluid read permission. Fluid history is not displayed.</p>}
+    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">You cannot see the fluid history.</p>}
     {canRead && resource.state === 'ready' && resource.data.length > 0 && <ol className="space-y-3" aria-label="ICU fluid history, newest first">{resource.data.map((record) => {
       const supersedingRecords = correctionChildren.get(record.id) ?? [];
       const flowIsIntake = record.recordType === 'intake';
@@ -760,7 +760,7 @@ function RoundsSection({ token, stayId, canRead, canCreate, onConflict }: { toke
     {canRead && resource.state === 'loading' && <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600" role="status">Loading round records…</p>}
     {canRead && resource.state === 'error' && <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert"><p>{resource.error}</p><button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-2 font-semibold underline">Retry</button></div>}
     {canRead && resource.state === 'ready' && resource.data.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">No ICU rounds have been recorded for this stay.</p>}
-    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Your role does not have ICU round read permission. Round history is not displayed.</p>}
+    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">You cannot see the round history.</p>}
     {canRead && resource.state === 'ready' && resource.data.length > 0 && <ol className="space-y-3" aria-label="ICU rounds, newest first">{resource.data.map((round) => {
       const values: Array<[string, unknown]> = [
         ['Participants', round.participants], ['Clinical summary', round.clinicalSummary], ['Assessment', round.assessment],
@@ -857,7 +857,7 @@ function ClinicalEventsSection({ token, stayId, canRead, canCreate, onConflict }
     {canRead && resource.state === 'loading' && <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600" role="status">Loading clinical events…</p>}
     {canRead && resource.state === 'error' && <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert"><p>{resource.error}</p><button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-2 font-semibold underline">Retry</button></div>}
     {canRead && resource.state === 'ready' && resource.data.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">No clinical events have been recorded for this ICU stay.</p>}
-    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Your role does not have ICU clinical event read permission. Event history is not displayed.</p>}
+    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">You cannot see the event history.</p>}
     {canRead && resource.state === 'ready' && resource.data.length > 0 && <ol className="space-y-3" aria-label="ICU clinical events, newest first">{resource.data.map((clinicalEvent) => {
       const values: Array<[string, unknown]> = [['Description', clinicalEvent.description], ['Intervention', clinicalEvent.intervention], ['Outcome', clinicalEvent.outcome]];
       const present = values.filter(([, value]) => displayClinicalValue(value) !== '');
@@ -979,7 +979,7 @@ function HandoversSection({ token, stayId, canRead, canCreate, canAcknowledge, o
     {canRead && resource.state === 'loading' && <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600" role="status">Loading handovers…</p>}
     {canRead && resource.state === 'error' && <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert"><p>{resource.error}</p><button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-2 font-semibold underline">Retry</button></div>}
     {canRead && resource.state === 'ready' && resource.data.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">No handovers have been recorded for this stay.</p>}
-    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Your role does not have ICU handover read permission. Handover history is not displayed.</p>}
+    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">You cannot see the handover history.</p>}
     {canRead && resource.state === 'ready' && resource.data.length > 0 && <ol className="space-y-3" aria-label="ICU handovers, newest first">{resource.data.map((handover) => {
       const values: Array<[string, unknown]> = [
         ['Clinical summary', handover.clinicalSummary], ['Current condition', handover.currentCondition], ['Active problems', handover.activeProblems],
@@ -991,7 +991,7 @@ function HandoversSection({ token, stayId, canRead, canCreate, canAcknowledge, o
         <dl className="mt-4 grid gap-x-5 gap-y-3 sm:grid-cols-2"><div><dt className="text-xs font-medium text-slate-500">From staff ID</dt><dd className="mt-1 break-all text-sm text-slate-800">{handover.fromStaffId ?? 'Not returned'}</dd></div><div><dt className="text-xs font-medium text-slate-500">To staff ID</dt><dd className="mt-1 break-all text-sm text-slate-800">{handover.toStaffId ?? 'Not returned'}</dd></div>{handover.acknowledgedAt && <><div><dt className="text-xs font-medium text-slate-500">Acknowledged by staff ID</dt><dd className="mt-1 break-all text-sm text-slate-800">{handover.acknowledgedByStaffId ?? 'Not returned'}</dd></div><div><dt className="text-xs font-medium text-slate-500">Acknowledged at</dt><dd className="mt-1 text-sm text-slate-800">{dateTime(handover.acknowledgedAt)}</dd></div></>}</dl>
         {present.length > 0 ? <dl className="mt-4 grid gap-x-5 gap-y-3 sm:grid-cols-2">{present.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs font-medium text-slate-500">{label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-800">{displayClinicalValue(value)}</dd></div>)}</dl> : <p className="mt-4 text-sm text-slate-500">No additional handover details were returned.</p>}
         {!handover.acknowledgedAt && canAcknowledge && <button type="button" disabled={pending} onClick={() => void acknowledge(handover)} className="mt-4 min-h-10 rounded-lg border border-blue-700 px-4 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:cursor-wait disabled:opacity-60 btn-tone btn-confirm">{pending ? 'Saving…' : 'Acknowledge handover'}</button>}
-        {!handover.acknowledgedAt && !canAcknowledge && <p className="mt-4 text-xs text-slate-500">Acknowledgment requires ICU care update permission.</p>}
+        {!handover.acknowledgedAt && !canAcknowledge && <p className="mt-4 text-xs text-slate-500">Only ICU nurses and doctors can acknowledge.</p>}
       </li>;
     })}</ol>}
     {canCreate && !canRead && <p className="text-xs text-slate-500">You may create a handover, but this role cannot read saved handover history.</p>}
@@ -1292,7 +1292,7 @@ function DischargeSummarySection({ token, stayId, status, canRead, canCreate, on
           {canAddSummary && <button type="button" onClick={() => { setFormOpen((open) => !open); setFeedback(null); }} className="min-h-9 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">{formOpen ? 'Close form' : 'Create summary'}</button>}
         </div>
       </div>
-      {!canCreate && <p className="mt-3 text-xs text-slate-500">ICU care create permission is required to create a summary.</p>}
+      {!canCreate && <p className="mt-3 text-xs text-slate-500">Only ICU staff can write a summary.</p>}
       {canCreate && !canAddSummary && <p className="mt-3 text-xs text-slate-500">A summary can be created while discharge is pending or after the ICU stay is discharged.</p>}
     </section>
 
@@ -1437,7 +1437,7 @@ function VentilatorsSection({ token, stay, canRead, canManage, canCreateRecords,
   return <div className="space-y-4">
     <section className="rounded-lg border border-slate-200 bg-slate-50 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-900">Ventilators / Devices</h3><p className="mt-1 text-xs text-slate-600">ICU ventilators and assignment history for this stay.</p></div><button type="button" disabled={inventoryState === 'loading' || assignmentsState === 'loading'} onClick={() => void refresh(true)} className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 disabled:opacity-50 btn-tone btn-secondary">{inventoryState === 'loading' || assignmentsState === 'loading' ? 'Refreshing…' : 'Refresh'}</button></div></section>
     {feedback && <p className={`rounded-lg border px-4 py-3 text-sm ${clinicalFeedbackClass(feedback.tone)}`} role={feedback.tone === 'error' || feedback.tone === 'conflict' ? 'alert' : 'status'}>{feedback.message}</p>}
-    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Your role does not have ICU care read permission for ventilator inventory and history.</p>}
+    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">You cannot see ventilators.</p>}
     {canRead && inventoryState === 'loading' && <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600" role="status">Loading facility ventilator inventory…</p>}
     {canRead && inventoryState === 'error' && <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert"><p>{inventoryError}</p><button type="button" onClick={() => void refresh()} className="mt-2 font-semibold underline">Retry</button></div>}
     {canRead && inventoryState === 'ready' && inventory.data.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 bg-white p-5 text-center text-sm text-slate-600">No ventilators are registered for this facility.</p>}
@@ -1453,7 +1453,7 @@ function VentilatorsSection({ token, stay, canRead, canManage, canCreateRecords,
     {canManage && !['admitted', 'active'].includes(stay.status ?? '') && <p className="text-sm text-slate-600">A ventilator can be assigned only to an admitted or active ICU stay.</p>}
     {canAssign && <form onSubmit={(event) => void submitAssignment(event)} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:max-w-2xl sm:p-5"><h4 className="text-sm font-semibold text-slate-900">Assign a ventilator</h4><label className="grid gap-1 text-xs font-medium text-slate-700"><span>Available ventilator <span className="text-rose-700">*</span></span><select required value={selectedVentilatorId} onChange={(event) => setSelectedVentilatorId(event.target.value)} disabled={pending || availableVentilators.length === 0} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"><option value="">{availableVentilators.length ? 'Choose a ventilator' : 'No available ventilators in this facility'}</option>{availableVentilators.map((ventilator) => <option key={ventilator.id} value={ventilator.id}>{[ventilator.equipmentCode || ventilator.id, ventilator.model, ventilator.status].filter(Boolean).join(' · ')}</option>)}</select></label><ClinicalTextArea label="Assignment reason" name="assignReason" maxLength={2000} rows={2} required defaultValue={assignReason} /><ClinicalTextArea label="Notes" name="assignNotes" maxLength={5000} rows={2} defaultValue={assignNotes} /><button type="submit" disabled={pending || !selectedVentilatorId || !assignReason.trim()} className="min-h-10 w-fit rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white disabled:opacity-50 btn-tone btn-confirm">{pending ? 'Saving…' : 'Assign ventilator'}</button></form>}
     {canRead && canManage && inventoryState === 'ready' && availableVentilators.length === 0 && ['admitted', 'active'].includes(stay.status ?? '') && <p className="text-sm text-slate-600">No ventilators with an assignable status are available in this facility.</p>}
-    {canManage && !canRead && <p className="text-sm text-amber-800">ICU care read permission is required to select a ventilator and review assignments.</p>}
+    {canManage && !canRead && <p className="text-sm text-amber-800">You cannot choose a ventilator.</p>}
   </div>;
 }
 
@@ -1919,8 +1919,8 @@ export function IcuWorkspace() {
           <section className="mt-4 border-t border-slate-100 pt-4">
             <h3 className="text-sm font-semibold text-slate-900">ICU bed assignment</h3>
             {selectedStay.icuBedId ? <p className="mt-2 text-sm text-slate-700">Current assignment: <span className="font-semibold">{selectedStay.bedNumber ?? selectedStay.icuBedId}</span></p> : <p className="mt-2 text-sm text-slate-600">This ICU stay has no current bed assignment.</p>}
-            {!canReadUnitsAndBeds && <p className="mt-2 text-sm text-amber-800">ICU bed read permission is required to load eligible beds for assignment.</p>}
-            {canReadUnitsAndBeds && !canUpdateStay && <p className="mt-2 text-sm text-slate-600">Bed assignment actions require ICU stay update permission on the current API.</p>}
+            {!canReadUnitsAndBeds && <p className="mt-2 text-sm text-amber-800">You cannot see ICU beds.</p>}
+            {canReadUnitsAndBeds && !canUpdateStay && <p className="mt-2 text-sm text-slate-600">Only ICU staff can assign beds.</p>}
             {canUpdateStay && selectedStay.version === null && <p className="mt-2 text-sm text-amber-800">A stay version was not returned, so bed actions are unavailable. Reload the stay details.</p>}
             {canUpdateStay && !bedActionStatuses.has(selectedStay.status ?? '') && <p className="mt-2 text-sm text-slate-600">Bed changes are unavailable for a terminal or unrecognized ICU stay status.</p>}
             {canReadUnitsAndBeds && beds.state === 'loading' && <p className="mt-2 text-sm text-slate-500" role="status">Loading current bed availability…</p>}

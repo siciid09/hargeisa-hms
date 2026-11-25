@@ -502,7 +502,7 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     />}
     {transitionDialog && <ClinicalFormDialog
       title={transitionDialog.status === 'cancelled' ? 'Cancel medication order' : 'Discontinue medication order'}
-      description="A reason is required and the authenticated staff member is recorded by the server."
+      description="Give a reason. Your name is recorded with it."
       fields={[{ name: 'discontinuationReason', label: 'Reason', type: 'textarea', required: true }]}
       submitLabel={transitionDialog.status === 'cancelled' ? 'Cancel order' : 'Discontinue order'}
       busy={dialogBusy}

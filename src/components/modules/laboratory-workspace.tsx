@@ -56,7 +56,7 @@ export function LaboratoryWorkspace() {
   }, [available, permissions, shell, tab]);
 
   if (!shell) return <DsPage area="auto" aria-busy="true" className="lab-workspace module-view"><LabLoading label="Loading your Laboratory access"/></DsPage>;
-  if (!available.length) return <DsPage area="auto" className="lab-workspace module-view"><LabEmpty title="Laboratory access unavailable" detail="Your account does not have permission to read any Laboratory workspace."/></DsPage>;
+  if (!available.length) return <DsPage area="auto" className="lab-workspace module-view"><LabEmpty title="Laboratory access unavailable" detail="You cannot see the Laboratory. Ask an administrator."/></DsPage>;
 
   function chooseTab(next: LaboratoryTab, status?: string) {
     setTab(next); setFilterStatus(status ?? ''); setFilterCritical(''); setInitialResultId(''); setSpecimenCode('');

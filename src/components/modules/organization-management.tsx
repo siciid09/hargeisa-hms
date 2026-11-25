@@ -298,7 +298,7 @@ export function OrganizationManagement({ token }: { token: string }) {
           <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600"><Icon name="shield" size={19} /></span><div><h2 className="font-semibold text-slate-900">Organization profile could not be loaded</h2><p className="mt-1 text-sm text-slate-600">{error}</p><button onClick={() => setReload((value) => value + 1)} className="mt-4 text-sm font-semibold text-blue-700 hover:text-blue-800">Try again</button></div></div>
         </div>
       ) : !canRead ? (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900" role="status"><strong>Organization access is restricted</strong><p className="mt-1">Your account needs the organizations.read permission to view this organization.</p></div>
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900" role="status"><strong>Organization access is restricted</strong><p className="mt-1">You cannot see the organization details. Ask an administrator.</p></div>
       ) : !organization ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No organization profile is available for the authenticated account.</div>
       ) : (
