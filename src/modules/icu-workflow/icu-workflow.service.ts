@@ -502,11 +502,14 @@ export async function createIcuBed(scope: IcuScope, input: unknown, key: string)
 
 export async function getIcuStay(scope: IcuScope, stayId: string) {
   const result = await query(`
-    SELECT s.*, u.name AS unit_name, b.bed_number, a.admission_number
+    SELECT s.*, u.name AS unit_name, b.bed_number, a.admission_number,
+      NULLIF(btrim(coalesce(NULLIF(btrim(p.preferred_name), ''), concat_ws(' ', p.first_name, p.middle_name, p.last_name))), '') AS patient_name,
+      p.medical_record_number
     FROM hms.icu_stays s JOIN hms.facilities f ON f.id=s.facility_id
     JOIN hms.icu_units u ON u.id=s.icu_unit_id
     LEFT JOIN hms.icu_beds b ON b.id=s.icu_bed_id
     LEFT JOIN hms.admissions a ON a.id=s.admission_id
+    LEFT JOIN hms.patients p ON p.id=s.patient_id
     WHERE s.id=$1::uuid AND f.organization_id=$2::uuid
   `, [stayId, scope.organizationId]);
   if (!result.rows[0]) throw new NotFoundError('ICU stay was not found in this organization.');
@@ -706,9 +709,13 @@ export async function updateIcuAdmissionCompatibility(
 
 export async function searchIcuStays(scope: IcuScope, facilityId?: string, status?: string, patientId?: string) {
   const result = await query(`
-    SELECT s.*, u.name AS unit_name, b.bed_number
+    SELECT s.*, u.name AS unit_name, b.bed_number,
+      -- names for the list (staff never read record IDs)
+      NULLIF(btrim(coalesce(NULLIF(btrim(p.preferred_name), ''), concat_ws(' ', p.first_name, p.middle_name, p.last_name))), '') AS patient_name,
+      p.medical_record_number
     FROM hms.icu_stays s JOIN hms.facilities f ON f.id=s.facility_id
     JOIN hms.icu_units u ON u.id=s.icu_unit_id
+    LEFT JOIN hms.patients p ON p.id=s.patient_id
     LEFT JOIN hms.icu_beds b ON b.id=s.icu_bed_id
     WHERE f.organization_id=$1::uuid AND ($2::uuid IS NULL OR s.facility_id=$2::uuid)
       AND ($3::text IS NULL OR s.status=$3) AND ($4::uuid IS NULL OR s.patient_id=$4::uuid)

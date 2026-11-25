@@ -40,6 +40,8 @@ export type IcuStay = {
   id: string;
   facilityId: string | null;
   patientId: string | null;
+  patientName?: string | null;
+  medicalRecordNumber?: string | null;
   encounterId: string | null;
   admissionId: string | null;
   icuUnitId: string | null;
@@ -397,6 +399,8 @@ export function normalizeIcuStay(row: DatabaseRow): IcuStay | null {
     id,
     facilityId: text(field(row, 'facility_id', 'facilityId')),
     patientId: text(field(row, 'patient_id', 'patientId')),
+    patientName: text(field(row, 'patient_name', 'patientName')),
+    medicalRecordNumber: text(field(row, 'medical_record_number', 'medicalRecordNumber')),
     encounterId: text(field(row, 'encounter_id', 'encounterId')),
     admissionId: text(field(row, 'admission_id', 'admissionId')),
     icuUnitId: text(field(row, 'icu_unit_id', 'icuUnitId')),

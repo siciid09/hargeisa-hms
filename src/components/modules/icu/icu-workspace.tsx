@@ -1,5 +1,6 @@
 'use client';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { NewIcuStay } from './new-icu-stay';
 
 import { DateField, DateTimeField } from '@/components/ui/date-field';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -20,6 +21,8 @@ type ResourceLoadResult<T> = { state: 'ready'; data: T[] } | { state: 'error'; e
 
 const initialResource = <T,>(): Resource<T> => ({ data: [], state: 'loading', error: '' });
 const currentStayStatuses = new Set(['admitted', 'active', 'discharge_pending']);
+// Listed stays also show those waiting to come in, so "Admit to ICU" can be pressed (guide walk 2026-11-25).
+const listedStayStatuses = new Set([...currentStayStatuses, 'planned', 'awaiting_admission']);
 const bedActionStatuses = new Set(['planned', 'awaiting_admission', 'admitted', 'active', 'discharge_pending']);
 
 type LifecycleActionName = 'await-admission' | 'admit' | 'activate' | 'cancel' | 'request-discharge' | 'resume-care' | 'transfer-out' | 'discharge';
@@ -1501,6 +1504,9 @@ export function IcuWorkspace() {
   const mutationPendingRef = useRef(false);
   const [mutationFeedback, setMutationFeedback] = useState<MutationFeedback | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [newStayOpen, setNewStayOpen] = useState(false);
+  const [newStayNotice, setNewStayNotice] = useState('');
+  const canCreateStay = permissions.has('icu_admissions.create');
   const [refreshing, setRefreshing] = useState(true);
 
   const load = useCallback((signal: AbortSignal) => Promise.all([
@@ -1546,6 +1552,10 @@ export function IcuWorkspace() {
   const canShowUnfilteredStays = hasEmptyUnitConfiguration || !canReadUnitsAndBeds;
   const currentStays = useMemo(
     () => stays.data.filter((stay) => currentStayStatuses.has((stay.status ?? '').toLowerCase()) && (selectedUnitIdForDisplay ? stay.icuUnitId === selectedUnitIdForDisplay : canShowUnfilteredStays)),
+    [canShowUnfilteredStays, selectedUnitIdForDisplay, stays.data],
+  );
+  const listedStays = useMemo(
+    () => stays.data.filter((stay) => listedStayStatuses.has((stay.status ?? '').toLowerCase()) && (selectedUnitIdForDisplay ? stay.icuUnitId === selectedUnitIdForDisplay : canShowUnfilteredStays)),
     [canShowUnfilteredStays, selectedUnitIdForDisplay, stays.data],
   );
   const unitBeds = useMemo(
@@ -1750,7 +1760,12 @@ export function IcuWorkspace() {
           >
             <Icon name="clock" size={16}/>{refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
+          {canCreateStay && selectedUnit && <button type="button" onClick={() => { setNewStayNotice(''); setNewStayOpen(true); }} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 text-sm font-bold text-emerald-900 shadow-sm hover:bg-emerald-50">New ICU stay</button>}
         </div></>} />
+      {newStayNotice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{newStayNotice}</p>}
+      {newStayOpen && selectedUnit && <NewIcuStay token={token} unit={{ id: selectedUnit.id, name: selectedUnit.name ?? 'ICU', facilityId: selectedUnit.facilityId ?? '' }}
+        beds={unitBeds.map((bed) => ({ id: bed.id, bedNumber: bed.bedNumber ?? 'Bed', operationalStatus: bed.operationalStatus, occupied: bed.status?.toLowerCase() === 'occupied' || bed.physicalActive === false || bed.isActive === false }))}
+        onClose={() => setNewStayOpen(false)} onCreated={(message) => { setNewStayOpen(false); setNewStayNotice(message); retry(); }} />}
 
       {hasAnyError && <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="status">Some ICU data could not be loaded. See the affected section for details; previously loaded data remains visible.</div>}
 
@@ -1758,7 +1773,7 @@ export function IcuWorkspace() {
         <Metric label="ICU beds" value={bedCensusReady ? unitBeds.length : null} hint={bedCensusReady ? selectedUnit?.name ?? 'Selected unit' : 'Waiting for bed data'}/>
         <Metric label="Occupied beds" value={bedCensusReady ? occupiedCount : null}/>
         <Metric label="Available beds" value={bedCensusReady ? availableCount : null} hint={bedCensusReady ? 'Active overlay and physical bed' : 'Waiting for bed data'}/>
-        {canReadStays && <Metric label="Current stays returned" value={stayMetricsReady ? currentStays.length : null} hint="Stays API returns up to 100 rows"/>}
+        {canReadStays && <Metric label="Patients in ICU" value={stayMetricsReady ? currentStays.length : null}/>}
       </section>}
 
       {units.state === 'error' && units.data.length > 0 && <p className="-mt-3 text-sm text-amber-800" role="status">The ICU unit list could not be refreshed; the last loaded selection remains in use.</p>}
@@ -1778,7 +1793,7 @@ export function IcuWorkspace() {
           {beds.state === 'ready' && unitBeds.length === 0 && <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">No ICU beds are listed for this unit.</div>}
           {unitBeds.length > 0 && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {unitBeds.map((bed) => {
-              const assignedStay = currentStays.find((stay) => stay.icuBedId === bed.id);
+              const assignedStay = listedStays.find((stay) => stay.icuBedId === bed.id);
               const equipment = [
                 bed.hasCardiacMonitor === true ? 'Cardiac monitor' : null,
                 bed.hasVentilator === true ? 'Ventilator' : null,
@@ -1799,12 +1814,12 @@ export function IcuWorkspace() {
                 <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-100 pt-3 text-xs">
                   {bed.operationalStatus && <div><dt className="text-slate-500">Operational state</dt><dd className="mt-0.5 font-medium text-slate-800">{humanize(bed.operationalStatus)}</dd></div>}
                   {bed.physicalActive !== null && <div><dt className="text-slate-500">Physical bed</dt><dd className="mt-0.5 font-medium text-slate-800">{bed.physicalActive ? 'Active' : 'Inactive'}</dd></div>}
-                  {bed.wardId && <div><dt className="text-slate-500">Ward</dt><dd className="mt-0.5 truncate font-medium text-slate-800">{bed.wardId}</dd></div>}
+                  
                   {bed.roomId && <div><dt className="text-slate-500">Room</dt><dd className="mt-0.5 truncate font-medium text-slate-800">{bed.roomId}</dd></div>}
                   {bed.locationId && <div><dt className="text-slate-500">Location</dt><dd className="mt-0.5 truncate font-medium text-slate-800">{bed.locationId}</dd></div>}
                 </dl>
                 {equipment.length > 0 && <p className="mt-3 text-xs text-slate-600"><span className="font-medium text-slate-700">Equipment:</span> {equipment.join(' · ')}</p>}
-                {assignedStay && <div className="mt-3 rounded-md border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-900"><span className="font-semibold">Current stay:</span> {assignedStay.stayNumber ?? assignedStay.id}<span className="block mt-0.5 break-all text-blue-800">Patient ID {assignedStay.patientId ?? 'not returned'}</span></div>}
+                {assignedStay && <div className="mt-3 rounded-md border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-900"><span className="font-semibold">Current stay:</span> {assignedStay.stayNumber ?? assignedStay.id}<span className="block mt-0.5 break-all text-blue-800">{assignedStay.patientName || assignedStay.medicalRecordNumber || 'Patient'}</span></div>}
               </article>;
             })}
           </div>}
@@ -1815,20 +1830,20 @@ export function IcuWorkspace() {
         </>}
       </Panel>}
 
-      {canReadStays && <Panel title="Active ICU stays" description={selectedUnit ? `Current stays in ${selectedUnit.name ?? selectedUnit.code ?? 'the selected unit'}` : canShowUnfilteredStays ? 'Current stays across the organization' : 'Current stays in the selected unit'} right={<span className="text-xs text-slate-500">{stayMetricsReady ? `${currentStays.length} stays` : 'Loading'}</span>}>
+      {canReadStays && <Panel title="ICU stays" description={selectedUnit ? `Current stays in ${selectedUnit.name ?? selectedUnit.code ?? 'the selected unit'}` : canShowUnfilteredStays ? 'Current stays across the organization' : 'Current stays in the selected unit'} right={<span className="text-xs text-slate-500">{stayMetricsReady ? `${currentStays.length} stays` : 'Loading'}</span>}>
         <ResourceMessage resource={stays} label="active ICU stays" retry={retry}/>
         {stays.state === 'error' && stays.data.length > 0 && <p className="mb-3 text-xs text-amber-800">Showing the last loaded stay data.</p>}
-        {stays.state === 'ready' && currentStays.length === 0 && (selectedUnitIdForDisplay !== '' || canShowUnfilteredStays) && <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">No current ICU stays are listed for this unit.</div>}
-        {currentStays.length > 0 && <>
+        {stays.state === 'ready' && listedStays.length === 0 && (selectedUnitIdForDisplay !== '' || canShowUnfilteredStays) && <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">No current ICU stays are listed for this unit.</div>}
+        {listedStays.length > 0 && <>
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[700px] border-collapse text-left text-sm">
-              <thead><tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500"><th className="pb-3 pr-4 font-semibold">Stay</th><th className="pb-3 pr-4 font-semibold">Patient identifier</th><th className="pb-3 pr-4 font-semibold">Bed</th><th className="pb-3 pr-4 font-semibold">Acuity</th><th className="pb-3 pr-4 font-semibold">Admitted</th><th className="pb-3 font-semibold">Status</th></tr></thead>
-              <tbody>{currentStays.map((stay) => {
+              <thead><tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500"><th className="pb-3 pr-4 font-semibold">Stay</th><th className="pb-3 pr-4 font-semibold">Patient</th><th className="pb-3 pr-4 font-semibold">Bed</th><th className="pb-3 pr-4 font-semibold">Acuity</th><th className="pb-3 pr-4 font-semibold">Admitted</th><th className="pb-3 font-semibold">Status</th></tr></thead>
+              <tbody>{listedStays.map((stay) => {
                 const matchedBed = stay.icuBedId ? bedById.get(stay.icuBedId) : undefined;
                 const selected = selectedStayId === stay.id;
                 return <tr className={`border-b border-slate-100 last:border-0 ${selected ? 'bg-blue-50/70' : ''}`} key={stay.id} aria-selected={selected}>
                   <td className="py-3 pr-4 font-semibold text-slate-900"><button type="button" className={`rounded px-1 py-0.5 text-left hover:text-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-600 ${selected ? 'bg-blue-50 text-blue-900' : ''}`} aria-pressed={selected} disabled={mutationPending} onClick={() => selectStay(stay.id)}>{stay.stayNumber ?? stay.id}{selected && <span className="ml-2 text-xs font-medium text-blue-700">Selected</span>}</button></td>
-                  <td className="max-w-48 break-all py-3 pr-4 text-slate-700">{stay.patientId ?? 'Not returned'}</td>
+                  <td className="max-w-48 py-3 pr-4 text-slate-700"><strong className="block text-slate-900">{stay.patientName || 'Patient'}</strong><span className="text-xs text-slate-500">{stay.medicalRecordNumber || 'No MRN'}</span></td>
                   <td className="py-3 pr-4 text-slate-700">{stay.bedNumber ?? matchedBed?.bedNumber ?? (stay.icuBedId ? 'Assigned' : 'Not assigned')}</td>
                   <td className="py-3 pr-4 text-slate-700">{stay.acuityLevel ? humanize(stay.acuityLevel) : 'Not recorded'}</td>
                   <td className="py-3 pr-4 text-slate-700">{dateTime(stay.admissionDatetime)}</td>
@@ -1837,13 +1852,13 @@ export function IcuWorkspace() {
               })}</tbody>
             </table>
           </div>
-          <ul className="space-y-3 md:hidden">{currentStays.map((stay) => {
+          <ul className="space-y-3 md:hidden">{listedStays.map((stay) => {
             const matchedBed = stay.icuBedId ? bedById.get(stay.icuBedId) : undefined;
             const selected = selectedStayId === stay.id;
             return <li className="rounded-lg border border-slate-200 p-4" key={stay.id}>
               <button type="button" className={`w-full rounded text-left focus:outline-none focus:ring-2 focus:ring-blue-600 ${selected ? 'ring-2 ring-blue-600 ring-offset-2' : ''}`} aria-pressed={selected} disabled={mutationPending} onClick={() => selectStay(stay.id)}>
                 <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="break-all text-sm font-semibold text-slate-900">{stay.stayNumber ?? stay.id}{selected && <span className="ml-2 text-xs font-medium text-blue-700">Selected</span>}</h3><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">{humanize(stay.status)}</span></div>
-                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs"><div><dt className="text-slate-500">Patient ID</dt><dd className="mt-0.5 break-all font-medium text-slate-800">{stay.patientId ?? 'Not returned'}</dd></div><div><dt className="text-slate-500">Bed</dt><dd className="mt-0.5 font-medium text-slate-800">{stay.bedNumber ?? matchedBed?.bedNumber ?? (stay.icuBedId ? 'Assigned' : 'Not assigned')}</dd></div><div><dt className="text-slate-500">Acuity</dt><dd className="mt-0.5 font-medium text-slate-800">{stay.acuityLevel ? humanize(stay.acuityLevel) : 'Not recorded'}</dd></div><div><dt className="text-slate-500">Admitted</dt><dd className="mt-0.5 font-medium text-slate-800">{dateTime(stay.admissionDatetime)}</dd></div></dl>
+                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs"><div><dt className="text-slate-500">Patient</dt><dd className="mt-0.5 font-medium text-slate-800">{stay.patientName || stay.medicalRecordNumber || 'Not returned'}</dd></div><div><dt className="text-slate-500">Bed</dt><dd className="mt-0.5 font-medium text-slate-800">{stay.bedNumber ?? matchedBed?.bedNumber ?? (stay.icuBedId ? 'Assigned' : 'Not assigned')}</dd></div><div><dt className="text-slate-500">Acuity</dt><dd className="mt-0.5 font-medium text-slate-800">{stay.acuityLevel ? humanize(stay.acuityLevel) : 'Not recorded'}</dd></div><div><dt className="text-slate-500">Admitted</dt><dd className="mt-0.5 font-medium text-slate-800">{dateTime(stay.admissionDatetime)}</dd></div></dl>
               </button>
             </li>;
           })}</ul>
@@ -1862,8 +1877,8 @@ export function IcuWorkspace() {
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Patient</p>
-              <p className="mt-1 text-lg font-semibold text-slate-950">Patient name not returned by the ICU stay API</p>
-              <p className="mt-1 break-all text-sm text-slate-600">Patient ID {selectedStay.patientId ?? 'not returned'}</p>
+              <p className="mt-1 text-lg font-semibold text-slate-950">{selectedStay.patientName || listedStays.find((item) => item.id === selectedStay.id)?.patientName || 'Patient'}</p>
+              <p className="mt-1 break-all text-sm text-slate-600">{selectedStay.patientName || selectedStay.medicalRecordNumber || 'Patient'}</p>
               <p className="mt-0.5 text-xs text-slate-500">MRN not returned by the ICU stay API</p>
             </div>
             <span className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${selectedStay.status === 'active' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>{humanize(selectedStay.status)}</span>
