@@ -201,7 +201,7 @@ function RequestDialog({ api, onClose, onDone }: { api: Api; onClose: () => void
       : <><input className={inputClass} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search by name, phone or MRN" autoFocus />
         {visible.length > 0 && <ul className="mt-1 max-h-44 divide-y overflow-y-auto rounded-lg border">{visible.map((m) => <li key={m.id}><button type="button" className="w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => setPatient(m)}>{patientLabel(m)} <span className="text-slate-500">MRN {m.medical_record_number}</span></button></li>)}</ul>}</>}</Field>
     <div className="grid gap-3 sm:grid-cols-2">
-      <Field label="Encounter"><select className={inputClass} value={form.encounterId} onChange={set('encounterId')} disabled={!patient}><option value="">Choose encounter</option>{encounters.map((e) => <option key={e.id} value={e.id}>{e.encounterNumber ?? 'Encounter'} · {human(e.encounterType)} · {human(e.status)}</option>)}</select></Field>
+      <Field label="Visit"><select className={inputClass} value={form.encounterId} onChange={set('encounterId')} disabled={!patient}><option value="">Choose the visit</option>{encounters.map((e) => <option key={e.id} value={e.id}>{e.encounterNumber ?? 'Visit'} · {human(e.encounterType)} · {human(e.status)}</option>)}</select></Field>
       <Field label="Urgency"><select className={inputClass} value={form.urgency} onChange={set('urgency')}>{URGENCIES.map((u) => <option key={u} value={u}>{human(u)}</option>)}</select></Field>
       <Field label="Planned procedure"><input className={inputClass} maxLength={255} value={form.procedureName} onChange={set('procedureName')} /></Field>
       <Field label="Facility"><select className={inputClass} value={facilityId} onChange={set('facilityId')}>{facilities.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></Field>
@@ -234,7 +234,7 @@ function ScheduleDialog({ api, request, theatres, onClose, onDone }: { api: Api;
   }
   return <Modal title={`Schedule: ${request.procedureName}`} onClose={onClose} busy={busy}><form onSubmit={submit} className="space-y-3">
     <p className="text-sm text-slate-600"><RecordLink kind="patient" id={request.patientId}>{request.patientName}</RecordLink> · MRN <RecordLink kind="patient" id={request.patientId}>{request.patientMrn}</RecordLink> · {request.requestNumber}</p>
-    {!request.hasEncounter && <p className="text-sm text-rose-800">This request has no encounter and cannot be scheduled.</p>}
+    {!request.hasEncounter && <p className="text-sm text-rose-800">This request has no visit and cannot be scheduled.</p>}
     {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label="Theatre"><select className={inputClass} value={form.theatreLocationId} onChange={set('theatreLocationId')}><option value="">Choose theatre</option>{theatres.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
