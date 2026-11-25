@@ -1,5 +1,6 @@
 'use client';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { IcuSetup } from './icu-setup';
 import { NewIcuStay } from './new-icu-stay';
 
 import { DateField, DateTimeField } from '@/components/ui/date-field';
@@ -1769,6 +1770,7 @@ export function IcuWorkspace() {
 
       {hasAnyError && <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="status">Some ICU data could not be loaded. See the affected section for details; previously loaded data remains visible.</div>}
 
+      {permissions.has('icu_beds.create') && <IcuSetup token={token} units={units.data.map((u) => ({ id: u.id, code: u.code, name: u.name, icuType: u.icuType, capacity: u.capacity, facilityId: u.facilityId }))} onChanged={retry} />}
       {canReadUnitsAndBeds && <section aria-label="ICU census" className={`grid grid-cols-2 gap-3 ${canReadStays ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
         <Metric label="ICU beds" value={bedCensusReady ? unitBeds.length : null} hint={bedCensusReady ? selectedUnit?.name ?? 'Selected unit' : 'Waiting for bed data'}/>
         <Metric label="Occupied beds" value={bedCensusReady ? occupiedCount : null}/>
