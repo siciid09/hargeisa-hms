@@ -138,7 +138,7 @@ export function MedicalGasWorkspace() {
     let live = true;
     const params = new URLSearchParams({ facilityId, page: '1', limit: '100', active: 'true' });
     if (can('gas_types.read')) void apiFetch(`/api/v1/medical-gas/gas-types?facilityId=${encodeURIComponent(facilityId)}`).then((response) => read<Row[]>(response, 'Gas types could not be loaded.')).then((data) => { if (live) setGasTypes(data); }).catch(() => {});
-    if (can('locations.read') && can('medical_gas.record')) void apiFetch(`/api/v1/locations?${params}`).then((response) => read<Location[] | { data?: Location[] }>(response, 'Facility locations could not be loaded.')).then((data) => { if (live) setLocations(Array.isArray(data) ? data : data.data ?? []); }).catch(() => {});
+    if (can('locations.read') && (can('medical_gas.record') || can('medical_gas.report_fault'))) void apiFetch(`/api/v1/locations?${params}`).then((response) => read<Location[] | { data?: Location[] }>(response, 'Facility locations could not be loaded.')).then((data) => { if (live) setLocations(Array.isArray(data) ? data : data.data ?? []); }).catch(() => {});
     return () => { live = false; };
   }, [apiFetch, can, facilityId, read, token, reload]);
 
@@ -185,14 +185,14 @@ export function MedicalGasWorkspace() {
     {loading && facilityId && !s && <div className="space-y-3" aria-label="Loading Medical Gas records">{[0, 1, 2].map((n) => <div key={n} className="h-24 animate-pulse rounded-xl bg-slate-100" />)}</div>}
 
     {s && <>
-      <section aria-label="Setup steps" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {can('medical_gas.configure') && <section aria-label="Setup steps" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {steps.map((step) => <button key={step.tab} type="button" onClick={() => setTab(step.tab)} aria-current={tab === step.tab ? 'step' : undefined}
           className={`flex items-start gap-3 rounded-2xl border-2 p-4 text-left transition ${tab === step.tab ? 'border-sky-700 bg-sky-50' : 'border-slate-200 bg-white hover:border-slate-400'}`}>
           <span className={`grid size-10 shrink-0 place-items-center rounded-full text-lg font-extrabold ${step.done ? 'bg-emerald-600 text-white' : step === nextStep ? 'bg-sky-700 text-white' : 'bg-slate-200 text-slate-600'}`}>{step.done ? '✓' : step.n}</span>
           <span><span className="block text-base font-bold text-slate-900">{step.n}. {step.title}</span><span className="block text-sm text-slate-600">{step.hint}</span>
             <span className="mt-1 block text-xs font-bold uppercase tracking-wide text-slate-500">{step.done ? `${counts[step.tab as keyof typeof counts]} recorded` : step === nextStep ? 'Next step' : 'Not started'}</span></span>
         </button>)}
-      </section>
+      </section>}
 
       <nav aria-label="Medical gas sections" className="flex flex-wrap gap-2">
         {workTabs.map((item) => <button key={item.tab} type="button" aria-current={tab === item.tab ? 'page' : undefined} onClick={() => setTab(item.tab)}>{item.label}{item.badge ? ` (${item.badge})` : ''}</button>)}
@@ -479,13 +479,13 @@ function FaultsTab({ s, can, busy, mutate }: StepProps) {
     void mutate('faults', { systemId: v.systemId, faultType: v.faultType, locationLabel: v.locationLabel || null, description: v.description, documentationReference: v.documentationReference || null }, 'POST', 'Fault reported.').then((r) => { if (r) form.reset(); });
   }
   return <Panel title="Faults and alarms" intro="Report a fault or an alarm that someone saw. This page is not connected to the alarm panels; in an emergency follow your hospital's emergency procedure first.">
-    {can('medical_gas.record') && (s.systems.length ? <FormCard title="Report a fault or alarm" onSubmit={submit} error={error} submit="Report" busy={busy}>
+    {(can('medical_gas.record') || can('medical_gas.report_fault')) && (s.systems.length ? <FormCard title="Report a fault or alarm" onSubmit={submit} error={error} submit="Report" busy={busy}>
       <Field label="Affected system"><select name="systemId" required className={input}><option value="">Choose…</option>{s.systems.map((item) => <option key={id(item.id)} value={id(item.id)}>{val(item.systemName)}</option>)}</select></Field>
       <Field label="Fault or alarm"><input name="faultType" required maxLength={100} placeholder="e.g. Low pressure alarm" className={input} /></Field>
       <Field label="Where (optional)"><input name="locationLabel" maxLength={200} placeholder="e.g. ICU alarm panel" className={input} /></Field>
       <Field label="Evidence (optional)"><input name="documentationReference" maxLength={1000} placeholder="Photo or log number" className={input} /></Field>
       <Field label="What you saw" wide><textarea name="description" required rows={3} maxLength={4000} placeholder="e.g. Amber light on the ICU panel at 08:15; pressure gauge reading low." className={`${input} py-2`} /></Field>
-    </FormCard> : <Empty>Add a system first (setup step 2).</Empty>)}
+    </FormCard> : <Empty>{can('medical_gas.configure') ? 'Add a system first (setup step 2).' : 'No gas systems are set up for this facility yet, so a fault cannot be linked. Ask facilities / maintenance.'}</Empty>)}
     {s.faults.length ? <ul className="space-y-3">{s.faults.map((fault) => <li key={id(fault.id)} className="rounded-xl border border-slate-200 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-base font-bold text-slate-900">{val(fault.faultType)} · {val(fault.systemName)}</p><p className="text-sm text-slate-600">{val(fault.locationLabel)} · {when(fault.observedAt)}</p><p className="mt-1 text-base">{val(fault.description)}</p></div>
         <StateChip state={fault.status} labels={FAULT_STATES} tones={{ reported: 'bg-rose-100 text-rose-900', acknowledged: 'bg-amber-100 text-amber-900', work_open: 'bg-amber-100 text-amber-900', resolved: 'bg-emerald-100 text-emerald-900', closed: 'bg-slate-200 text-slate-700' }} /></div>

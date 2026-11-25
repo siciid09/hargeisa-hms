@@ -28,6 +28,9 @@ function valuesBlock(table) {
 const newCodes = [...valuesBlock('admin_module_permissions_new').matchAll(/\(\s*'([a-z0-9_.]+)'/g)].map((m) => m[1]);
 const existingCodes = [...valuesBlock('admin_module_permissions_existing').matchAll(/\('([a-z0-9_.]+)'\)/g)].map((m) => m[1]);
 const granted = new Set([...newCodes, ...existingCodes]);
+// Later permissions given to the Administrator by 20261202_blood_ambulance_gas_access.sql (owner decision 2026-11-25).
+const later = await readFile(path.join(root, 'database/migrations/20261202_blood_ambulance_gas_access.sql'), 'utf8');
+for (const m of later.matchAll(/\('admin', '([a-z0-9_.]+)'\)/g)) granted.add(m[1]);
 
 const EXCLUDED = new Set([
   'inventory.fefo_override', 'blood_issues.emergency', 'organizations.create',

@@ -716,6 +716,8 @@ SURGERY_CASES: {
     INSPECT: 'medical_gas.inspect',
     ACKNOWLEDGE: 'medical_gas.acknowledge',
     APPROVE: 'medical_gas.approve',
+    /** Report a fault or alarm only (doctors, nurses; owner decision 2026-11-25). */
+    REPORT_FAULT: 'medical_gas.report_fault',
   },
 
   ASSETS: {
@@ -1153,6 +1155,8 @@ SURGERY_CASES: {
     READ: 'ambulance.read',
     CREATE: 'ambulance.create',
     UPDATE: 'ambulance.update',
+    /** Driver work only: trip milestones and times, handovers, fuel/odometer, daily and equipment checks. */
+    TRIP: 'ambulance.trip',
   },
 
   MORTUARY: {

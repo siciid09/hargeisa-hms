@@ -273,13 +273,14 @@ export function BloodBankWorkspace() {
   useEffect(() => {
     if (!token) return;
     let active = true;
-    void Promise.all([
-      apiFetch('/api/v1/auth/context').then((response) => read<{ permissions: string[] }>(response, 'Access could not be loaded.')),
-      apiFetch('/api/v1/facilities?page=1&limit=100&active=true').then((response) => read<Facility[] | { items?: Facility[]; data?: Facility[] }>(response, 'Facilities could not be loaded.')),
-    ]).then(([context, facilityResult]) => {
+    // Access and facilities load separately: a role that cannot list facilities still gets its sections.
+    void apiFetch('/api/v1/auth/context').then((response) => read<{ permissions: string[] }>(response, 'Access could not be loaded.'))
+      .then((context) => { if (active) setPermissions(context.permissions ?? []); }).catch(() => undefined);
+    void apiFetch('/api/v1/facilities?page=1&limit=100&active=true').then((response) => read<Facility[] | { items?: Facility[]; data?: Facility[] }>(response, 'Facilities could not be loaded.'))
+    .then((facilityResult) => {
       if (!active) return;
       const facilityList = Array.isArray(facilityResult) ? facilityResult : facilityResult.items ?? facilityResult.data ?? [];
-      setPermissions(context.permissions ?? []); setFacilities(facilityList);
+      setFacilities(facilityList);
       setFacilityId((current) => current && facilityList.some((facility) => facility.id === current) ? current : facilityList[0]?.id ?? '');
       setFacilityError(facilityList.length ? '' : 'No accessible facility was returned for this account.');
     }).catch((cause: unknown) => { if (active) setFacilityError(cause instanceof Error ? cause.message : 'Facility access could not be loaded.'); });

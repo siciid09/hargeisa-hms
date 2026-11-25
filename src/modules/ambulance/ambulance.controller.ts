@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import { requirePermission } from '@/lib/authorization';
 import { PERMISSIONS } from '@/lib/permission-codes';
-import { NotFoundError, ValidationError } from '@/lib/errors';
+import { ForbiddenError, NotFoundError, ValidationError } from '@/lib/errors';
 import { errorResponse, successResponse } from '@/lib/response';
 import * as service from './ambulance.service';
 
@@ -35,6 +35,19 @@ async function resourceFacility(
   if (!resource) throw new NotFoundError('The requested Ambulance resource was not found in this organization.');
   await requirePermission(req, permission as typeof PERMISSIONS.AMBULANCE.READ, { facilityId: resource.facility_id });
   return auth;
+}
+
+/** Trip work: full ambulance update, or the driver's narrow "ambulance trips" permission. */
+async function tripWork(
+  req: NextRequest,
+  getScope: (organizationId: string, id: string) => Promise<{ facility_id: string } | null>,
+  id: string,
+) {
+  try { return await resourceFacility(req, getScope, id, PERMISSIONS.AMBULANCE.UPDATE); }
+  catch (error) {
+    if (error instanceof ForbiddenError) return resourceFacility(req, getScope, id, PERMISSIONS.AMBULANCE.TRIP);
+    throw error;
+  }
 }
 
 export async function ambulanceFacilitiesHandler(req: NextRequest) {
@@ -118,7 +131,7 @@ export async function ambulanceChecksHandler(req: NextRequest, ambulanceId: stri
       const result = await service.listChecks(auth, ambulanceId, req.nextUrl.searchParams);
       return successResponse(result.data, 200, result.meta);
     }
-    const auth = await resourceFacility(req, service.getAmbulanceScope, ambulanceId, PERMISSIONS.AMBULANCE.UPDATE);
+    const auth = await tripWork(req, service.getAmbulanceScope, ambulanceId);
     const facility = await service.getAmbulanceScope(auth.organizationId, ambulanceId);
     if (!facility) throw new NotFoundError('Ambulance was not found in this organization.');
     return successResponse(await service.recordCheck(scope(auth), ambulanceId, facility.facility_id, idempotencyKey(req), await json(req)), 201);
@@ -186,7 +199,7 @@ export async function ambulanceTripItemHandler(req: NextRequest, tripId: string)
       const auth = await resourceFacility(req, service.getTripScope, tripId, PERMISSIONS.AMBULANCE.READ);
       return successResponse(await service.getTrip(auth.organizationId, tripId));
     }
-    const auth = await resourceFacility(req, service.getTripScope, tripId, PERMISSIONS.AMBULANCE.UPDATE);
+    const auth = await tripWork(req, service.getTripScope, tripId);
     const facility = await service.getTripScope(auth.organizationId, tripId);
     if (!facility) throw new NotFoundError('Transport trip was not found in this organization.');
     return successResponse(await service.updateTrip(scope(auth), tripId, facility.facility_id, idempotencyKey(req), await json(req)));
@@ -199,7 +212,7 @@ export async function ambulanceHandoversHandler(req: NextRequest, tripId: string
       const auth = await resourceFacility(req, service.getTripScope, tripId, PERMISSIONS.AMBULANCE.READ);
       return successResponse(await service.listHandovers(auth, tripId));
     }
-    const auth = await resourceFacility(req, service.getTripScope, tripId, PERMISSIONS.AMBULANCE.UPDATE);
+    const auth = await tripWork(req, service.getTripScope, tripId);
     const facility = await service.getTripScope(auth.organizationId, tripId);
     if (!facility) throw new NotFoundError('Transport trip was not found in this organization.');
     return successResponse(await service.createHandover(scope(auth), tripId, facility.facility_id, idempotencyKey(req), await json(req)), 201);
@@ -223,7 +236,7 @@ export async function ambulanceUsageHandler(req: NextRequest, ambulanceId: strin
       const result = await service.listUsage(auth, ambulanceId, req.nextUrl.searchParams);
       return successResponse(result.data, 200, result.meta);
     }
-    const auth = await resourceFacility(req, service.getAmbulanceScope, ambulanceId, PERMISSIONS.AMBULANCE.UPDATE);
+    const auth = await tripWork(req, service.getAmbulanceScope, ambulanceId);
     const facility = await service.getAmbulanceScope(auth.organizationId, ambulanceId);
     if (!facility) throw new NotFoundError('Ambulance was not found in this organization.');
     return successResponse(await service.recordUsage(scope(auth), ambulanceId, facility.facility_id, idempotencyKey(req), await json(req)), 201);
@@ -236,7 +249,7 @@ export async function ambulanceEquipmentHandler(req: NextRequest, ambulanceId: s
       const auth = await resourceFacility(req, service.getAmbulanceScope, ambulanceId, PERMISSIONS.AMBULANCE.READ);
       return successResponse(await service.listEquipment(auth, ambulanceId));
     }
-    const auth = await resourceFacility(req, service.getAmbulanceScope, ambulanceId, PERMISSIONS.AMBULANCE.UPDATE);
+    const auth = await tripWork(req, service.getAmbulanceScope, ambulanceId);
     const facility = await service.getAmbulanceScope(auth.organizationId, ambulanceId);
     if (!facility) throw new NotFoundError('Ambulance was not found in this organization.');
     return successResponse(await service.saveEquipment(scope(auth), ambulanceId, facility.facility_id, idempotencyKey(req), await json(req)), 201);

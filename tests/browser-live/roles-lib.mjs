@@ -22,6 +22,11 @@ export function watch(page) {
 export async function login(page, role) {
   const [identifier, password] = creds(role);
   await page.goto('/');
+  // Switching logins on the same page: drop the previous session, or the sign-in page jumps to its dashboard.
+  if (await page.evaluate(() => Boolean(sessionStorage.getItem('hms-session')))) {
+    await page.evaluate(() => sessionStorage.removeItem('hms-session'));
+    await page.goto('/');
+  }
   await page.locator('#identifier').fill(identifier);
   await page.locator('#password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();

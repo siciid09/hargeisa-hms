@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import { requirePermission } from '@/lib/authorization';
-import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@/lib/errors';
 import { errorResponse, successResponse } from '@/lib/response';
 import { PERMISSIONS } from '@/lib/permission-codes';
 import {
@@ -115,7 +115,13 @@ export async function postMedicalGasHandler(req: NextRequest, segments: string[]
       else if (collection === 'maintenance-requirements' && action === 'authorize') permission = PERMISSIONS.MEDICAL_GAS.APPROVE;
       else permission = PERMISSIONS.MEDICAL_GAS.CONFIGURE;
     }
-    const { auth, facilityId: scopedFacility } = await authorizeFacility(req, resourceFacility!, permission);
+    // Reporting a fault: staff with the full "record" permission, or with "report a gas fault" only.
+    const { auth, facilityId: scopedFacility } = segments.length === 1 && collection === 'faults'
+      ? await authorizeFacility(req, resourceFacility!, permission).catch((error: unknown) => {
+        if (error instanceof ForbiddenError) return authorizeFacility(req, resourceFacility!, PERMISSIONS.MEDICAL_GAS.REPORT_FAULT);
+        throw error;
+      })
+      : await authorizeFacility(req, resourceFacility!, permission);
     let result: unknown;
     if (segments.length === 1) {
       if (collection === 'services') result = await createService(auth, key(req), { ...data, facilityId: scopedFacility });
