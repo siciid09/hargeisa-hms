@@ -22,13 +22,17 @@ export function appointmentReference(id: string) {
   return `APT-${id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 }
 
+/** Bookable = a clinic schedule AND a doctor or other clinician, never nursing staff (owner decision
+ *  2026-11-24, fix notes item 16). A nurse who has a schedule (e.g. for a nurse-led session) is not booked here. */
+const BOOKABLE_SQL = "COALESCE(s.professional_title, '') !~* 'nurs'";
+
 export async function listBookingOptions(organizationId: string): Promise<Clinic[]> {
   const result = await query<{ department_id: string; department_name: string; facility_id: string; facility_name: string; staff_id: string; staff_name: string; title: string | null }>(`
     SELECT DISTINCT d.id AS department_id, d.name AS department_name, f.id AS facility_id, f.name AS facility_name, s.id AS staff_id,
       COALESCE(NULLIF(BTRIM(s.display_name), ''), CONCAT_WS(' ', s.first_name, s.last_name)) AS staff_name, s.professional_title AS title
     FROM hms.provider_schedules ps
     JOIN hms.staff s ON s.id = ps.staff_id AND s.organization_id = $1 AND s.employment_status = 'active'
-      AND (NULLIF(BTRIM(s.professional_title), '') IS NOT NULL OR NULLIF(BTRIM(s.license_number), '') IS NOT NULL)
+      AND (NULLIF(BTRIM(s.professional_title), '') IS NOT NULL OR NULLIF(BTRIM(s.license_number), '') IS NOT NULL) AND ${BOOKABLE_SQL}
     JOIN hms.departments d ON d.id = ps.department_id AND d.active
     JOIN hms.facilities f ON f.id = d.facility_id AND f.active AND f.organization_id = $1
     WHERE ps.active AND ps.weekday IS NOT NULL AND ps.slot_minutes > 0 AND ps.starts_time < ps.ends_time
@@ -64,7 +68,7 @@ export async function findFreeSlots(organizationId: string, input: z.infer<typeo
         AND (ps.effective_from IS NULL OR ps.effective_from <= dt.day) AND (ps.effective_to IS NULL OR ps.effective_to >= dt.day)
         AND ps.department_id = $2::uuid AND ps.slot_minutes > 0 AND ps.starts_time < ps.ends_time
       JOIN hms.staff s ON s.id = ps.staff_id AND s.organization_id = $1 AND s.employment_status = 'active'
-        AND (NULLIF(BTRIM(s.professional_title), '') IS NOT NULL OR NULLIF(BTRIM(s.license_number), '') IS NOT NULL)
+        AND (NULLIF(BTRIM(s.professional_title), '') IS NOT NULL OR NULLIF(BTRIM(s.license_number), '') IS NOT NULL) AND ${BOOKABLE_SQL}
       LEFT JOIN hms.locations l ON l.id = ps.location_id
       WHERE ($5::uuid IS NULL OR ps.staff_id = $5::uuid)
         AND NOT EXISTS (SELECT 1 FROM hms.leave_requests lr WHERE lr.staff_id = ps.staff_id AND lr.workflow_status = 'approved'

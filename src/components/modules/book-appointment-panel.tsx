@@ -7,6 +7,7 @@
 // already has an appointment that day. Follow-up buttons: in 1 week, 2 weeks, 1 month.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
+import { LengthHint } from '@/components/ui/length-hint';
 import { APPOINTMENT_TYPES, APPOINTMENT_TYPE_LABELS, appointmentTypeLabel } from '@/lib/appointment-types';
 
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
@@ -15,13 +16,15 @@ type Slot = { start: string; end: string; providerStaffId: string; providerName:
 type Day = { date: string; slots: Slot[] };
 type Booked = { id: string; scheduledStart: string; scheduledEnd: string | null; status: string; departmentName?: string | null; providerName?: string | null };
 export type BookingPatient = { id: string; name: string; mrn: string; phone?: string | null };
+/** Reschedule an existing appointment: same clinic and doctor preselected, a reason for the change is required. */
+export type RescheduleTarget = { id: string; departmentId: string | null; providerStaffId: string | null; appointmentType: string | null; reason: string | null; currentStart: string };
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const addDays = (date: string, n: number) => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const monthStart = (date: string) => `${date.slice(0, 7)}-01`;
 const daysInMonth = (first: string) => { const d = new Date(`${first}T00:00:00Z`); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); };
 
-export function BookAppointmentPanel({ patient, token, onClose, onBooked }: { patient: BookingPatient; token: string; onClose: () => void; onBooked?: () => void }) {
+export function BookAppointmentPanel({ patient, token, onClose, onBooked, reschedule }: { patient: BookingPatient; token: string; onClose: () => void; onBooked?: () => void; reschedule?: RescheduleTarget | null }) {
   const [timezone, setTimezone] = useState('Africa/Mogadishu');
   const localDate = useCallback((iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso)), [timezone]);
   const time = useCallback((iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit' }).format(new Date(iso)), [timezone]);
@@ -29,15 +32,16 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked }: { pa
   const today = useMemo(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(new Date()), []);
 
   const [clinics, setClinics] = useState<Clinic[] | null>(null);
-  const [clinicId, setClinicId] = useState('');
-  const [doctorId, setDoctorId] = useState('');
+  const [clinicId, setClinicId] = useState(reschedule?.departmentId ?? '');
+  const [doctorId, setDoctorId] = useState(reschedule?.providerStaffId ?? '');
+  const [changeReason, setChangeReason] = useState('');
   const [month, setMonth] = useState(monthStart(today));
   const [days, setDays] = useState<Day[] | null>(null);
   const [suggested, setSuggested] = useState<Slot[] | null>(null);
   const [selectedDate, setSelectedDate] = useState('');
   const [slot, setSlot] = useState<Slot | null>(null);
-  const [reason, setReason] = useState('');
-  const [type, setType] = useState('');
+  const [reason, setReason] = useState(reschedule?.reason ?? '');
+  const [type, setType] = useState(reschedule?.appointmentType && (APPOINTMENT_TYPES as readonly string[]).includes(reschedule.appointmentType) ? reschedule.appointmentType : '');
   const [existing, setExisting] = useState<Booked[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -57,7 +61,7 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked }: { pa
   // Clinics and the patient's existing appointments.
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      api<Clinic[]>('/api/v1/appointments/booking-options').then((list) => { setClinics(list); if (list.length === 1) setClinicId(list[0].id); }).catch((cause) => setError(cause instanceof Error ? cause.message : 'Clinics could not be loaded.'));
+      api<Clinic[]>('/api/v1/appointments/booking-options').then((list) => { setClinics(list); if (list.length === 1) setClinicId((current) => current || list[0].id); }).catch((cause) => setError(cause instanceof Error ? cause.message : 'Clinics could not be loaded.'));
       api<Booked[]>(`/api/v1/appointments?patientId=${encodeURIComponent(patient.id)}&page=1&limit=100&scheduledOrder=desc`).then((list) => setExisting(Array.isArray(list) ? list : [])).catch(() => setExisting([]));
     }, 0);
     return () => window.clearTimeout(timer);
@@ -113,14 +117,19 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked }: { pa
   function choose(s: Slot) { setSlot(s); setSelectedDate(localDate(s.start)); setMonth(monthStart(localDate(s.start))); setError(''); }
   function followUp(daysAhead: number) { const target = addDays(today, daysAhead); setSlot(null); setMonth(monthStart(target)); setJumpTo(target); }
 
+  const missing = !clinic ? 'Choose the clinic.' : !slot ? 'Choose a free time (green days on the calendar).' : !type ? 'Choose the appointment type.' : reschedule && changeReason.trim().length < 3 ? 'Write why the appointment is moved (at least 3 characters).' : '';
   async function book() {
-    if (!slot || !clinic) return;
+    if (missing || !slot || !clinic) { setError(missing); return; }
     setBusy(true); setError('');
     try {
-      const created = await api<{ id: string; metadata?: { appointmentReference?: string } }>('/api/v1/appointments', { method: 'POST', body: JSON.stringify({
+      const body = JSON.stringify({
         facilityId: clinic.facilityId, departmentId: clinic.id, providerStaffId: slot.providerStaffId, patientId: patient.id,
         appointmentType: type, reason: reason.trim() || null, locationId: slot.locationId, scheduledDate: localDate(slot.start), scheduledStart: slot.start, scheduledEnd: slot.end,
-      }) });
+        ...(reschedule ? { changeReason: changeReason.trim() } : {}),
+      });
+      const created = reschedule
+        ? await api<{ id: string; metadata?: { appointmentReference?: string } }>(`/api/v1/appointments/${encodeURIComponent(reschedule.id)}`, { method: 'PATCH', body })
+        : await api<{ id: string; metadata?: { appointmentReference?: string } }>('/api/v1/appointments', { method: 'POST', body });
       setBooked({ id: created.id, reference: created.metadata?.appointmentReference ?? 'Booked', slot, clinic, reason: reason.trim(), type });
       setExisting((list) => [{ id: created.id, scheduledStart: slot.start, scheduledEnd: slot.end, status: 'booked', departmentName: clinic.name, providerName: slot.providerName }, ...list]);
       onBooked?.();
@@ -137,7 +146,7 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked }: { pa
   return <div className="fixed inset-0 z-[120] flex justify-end bg-slate-950/40 backdrop-blur-[1px]" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <aside role="dialog" aria-modal="true" aria-labelledby="book-title" className="booking-panel flex h-full w-full max-w-xl flex-col bg-white shadow-2xl">
       <header className="flex items-start justify-between gap-3 border-b border-slate-200 p-5">
-        <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[.14em] text-blue-700">Book appointment</p>
+        <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[.14em] text-blue-700">{reschedule ? 'Reschedule appointment' : 'Book appointment'}</p>
           <h2 id="book-title" className="mt-1 truncate text-xl font-bold text-slate-950">{patient.name}</h2>
           <p className="text-sm text-slate-600">{patient.mrn}{patient.phone ? ` · ${patient.phone}` : ''}</p></div>
         <button type="button" onClick={onClose} aria-label="Close booking panel" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100"><Icon name="close" size={18} /></button>
@@ -228,13 +237,15 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked }: { pa
           <fieldset><legend className="text-sm font-semibold text-slate-700">Appointment type (required)</legend>
             <div className="mt-1 grid grid-cols-2 gap-2">{APPOINTMENT_TYPES.map((t) => <label key={t} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-semibold ${type === t ? 'border-blue-600 bg-blue-50 text-blue-900' : 'border-slate-300 text-slate-700'}`}><input type="radio" name="appointment-type" value={t} checked={type === t} onChange={() => setType(t)} className="h-4 w-4" />{APPOINTMENT_TYPE_LABELS[t]}</label>)}</div></fieldset>
           <label className="block text-sm font-semibold text-slate-700">Reason<textarea className={`${field} py-2`} rows={2} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Follow-up after lab results" /></label>
+          {reschedule && <label className="block text-sm font-semibold text-slate-700">Why is it moved? (required)<textarea className={`${field} py-2`} rows={2} maxLength={1000} value={changeReason} onChange={(e) => { setChangeReason(e.target.value); setError(''); }} placeholder="e.g. Patient asked for a later day" /><LengthHint value={changeReason} min={3} /></label>}
         </>}
         {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
       </div>}
 
-      {!booked && <footer className="flex items-center justify-end gap-2 border-t border-slate-200 p-4">
+      {!booked && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 p-4">
+        {missing && <p id="booking-missing" className="mr-auto text-sm text-slate-600">{missing}</p>}
         <button type="button" onClick={onClose} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Cancel</button>
-        <button type="button" disabled={!slot || !type || busy} onClick={() => void book()} className="min-h-11 rounded-xl px-6 text-base btn-tone btn-confirm">{busy ? 'Booking…' : 'Book'}</button>
+        <button type="button" disabled={busy} aria-describedby={missing ? 'booking-missing' : undefined} onClick={() => void book()} className="min-h-11 rounded-xl px-6 text-base btn-tone btn-confirm">{busy ? 'Saving…' : reschedule ? 'Reschedule' : 'Book'}</button>
       </footer>}
     </aside>
   </div>;

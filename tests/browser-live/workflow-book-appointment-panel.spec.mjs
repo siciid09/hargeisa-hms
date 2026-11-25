@@ -31,7 +31,7 @@ test('reception books from the patient page: suggested slot, slip, same-day warn
   await expect(panel.getByRole('region', { name: 'Chosen time' })).toContainText('TEST-Doctor');
   await panel.getByLabel('Reason').fill('TEST- follow-up visit');
   // Item 5: the appointment type is required.
-  await expect(panel.getByRole('button', { name: 'Book', exact: true })).toBeDisabled();
+  await expect(panel.getByText('Choose the appointment type.')).toBeVisible(); // fix notes G9/H14: say what is missing
   await panel.getByRole('radio', { name: 'Follow-up' }).check();
   await panel.getByRole('button', { name: 'Book', exact: true }).click();
   const slip = panel.getByRole('region', { name: 'Appointment slip' });

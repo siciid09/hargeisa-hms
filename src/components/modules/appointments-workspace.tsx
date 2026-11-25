@@ -1,5 +1,6 @@
 "use client";
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { BookAppointmentPanel, type BookingPatient, type RescheduleTarget } from './book-appointment-panel';
 import { DateField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
@@ -253,6 +254,8 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
   const [askReason, setAskReason] = useState<{ title: string; label: string; submit: string; run: (reason: string) => Promise<void>; cancel?: () => void } | null>(null);
   const [reason, setReason] = useState('');
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
+  // The booking panel (patient page style): New appointment after the patient is chosen, and Reschedule.
+  const [panel, setPanel] = useState<{ patient: BookingPatient; reschedule: RescheduleTarget | null } | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState<Appointment | null>(null);
   const [draggingId, setDraggingId] = useState('');
   const [dropTarget, setDropTarget] = useState<{ date: string; minute: number } | null>(null);
@@ -499,6 +502,17 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
     finally { setDetailLoading(false); setHistoryLoading(false); setPatientAppointmentsLoading(false); }
   }, [apiFetch, detailOpen]);
 
+  // A link to one appointment (/appointments?open=<id>) opens its details.
+  const openedFromLink = useRef('');
+  useEffect(() => {
+    if (!context) return;
+    const id = new URLSearchParams(window.location.search).get('open');
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id) || openedFromLink.current === id) return;
+    openedFromLink.current = id;
+    void apiFetch(`/api/v1/appointments/${encodeURIComponent(id)}`).then((response) => readEnvelope<Appointment>(response, 'Appointment details could not be loaded.'))
+      .then((result) => { if (result.data) void openAppointment(result.data); }).catch(() => undefined);
+  }, [apiFetch, context, openAppointment]);
+
   useEffect(() => {
     if (!context || !filtersReady || typeof window === 'undefined') return;
     const appointmentId = new URLSearchParams(window.location.search).get('appointmentId');
@@ -595,12 +609,27 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
   }
 
   function beginReschedule(item: Appointment) {
+    setDetailOpen(false);
+    setPanel({ patient: { id: item.patientId, name: item.patientName || 'Patient', mrn: item.patientMedicalRecordNumber || '' },
+      reschedule: { id: item.id, departmentId: item.departmentId, providerStaffId: item.providerStaffId, appointmentType: item.appointmentType, reason: item.reason, currentStart: item.scheduledStart } });
+  }
+
+  function legacyReschedule(item: Appointment) {
     bookingReturnFocusRef.current = returnFocusRef.current;
     setDetailOpen(false); setRescheduleTarget(item); setBookingError(''); setBookingSuccess(null); setBookingStep(3);
     setBookingPatient(null); setBookingFacility(item.facilityId); setBookingDepartment(item.departmentId ?? '');
     setBookingProvider(item.providerStaffId ?? ''); setBookingDate(dateKeyInZone(item.scheduledStart, timeZone));
     setAppointmentType(item.appointmentType ?? ''); setReason(item.reason ?? ''); setRescheduleReason(''); setAvailability(null); setAvailabilityLoading(true); setSelectedSlot(null); setBookingOpen(true);
   }
+
+  useEffect(() => {
+    if (!bookingOpen || rescheduleTarget || bookingStep !== 2 || !bookingPatient) return;
+    const timer = window.setTimeout(() => {
+      setBookingOpen(false);
+      setPanel({ patient: { id: bookingPatient.id, name: patientName(bookingPatient), mrn: bookingPatient.medical_record_number }, reschedule: null });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [bookingOpen, bookingPatient, bookingStep, rescheduleTarget]);
 
   async function cancelAppointment(item: Appointment) {
     setAskReason({ title: 'Cancel appointment', label: 'Reason for cancelling', submit: 'Cancel appointment', run: async (why) => {
@@ -722,7 +751,8 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
   if (!canRead) return <section className="mx-auto max-w-7xl p-6"><div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900"><strong>Appointment access is restricted</strong><p className="mt-2">You cannot see the appointment schedule. Ask an administrator.</p></div></section>;
 
   return <DsPage area="clinical" className="mx-auto w-full max-w-[1680px] px-3 py-5 sm:px-5 lg:px-7" aria-labelledby="appointments-title">
-    <DsPageHeader title="Appointments" description="Manage patient appointments, schedules, and upcoming visits." icon="calendar-check" titleId="appointments-title" actions={<><div className="flex items-center gap-2">{canCreate && <button disabled={!filtersReady} onClick={beginBooking} className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 btn-tone btn-confirm"><Icon name="plus" size={16}/> New Appointment</button>}</div></>} />
+    {panel && <BookAppointmentPanel token={sessionRef.current.accessToken || ''} patient={panel.patient} reschedule={panel.reschedule} onClose={() => setPanel(null)} onBooked={() => { setReload((value) => value + 1); setSummaryReload((value) => value + 1); }} />}
+    <DsPageHeader title="Appointments" description="Manage patient appointments, schedules, and upcoming visits." icon="calendar-check" titleId="appointments-title" actions={<><div className="flex items-center gap-2">{canCreate && <button disabled={!filtersReady} onClick={beginBooking} className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 btn-tone btn-confirm"><Icon name="plus" size={16}/> New appointment</button>}</div></>} />
 
     {dragError && <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><span>{dragError}</span><button onClick={() => setDragError('')} className="text-xs font-semibold text-amber-800 underline">Dismiss</button></div>}
     <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs" aria-label="Today's appointment summary">
@@ -860,7 +890,7 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
             triggerClassName="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50"
             trigger={<>Actions <span className="inline-block rotate-90"><Icon name="chevron" size={14} /></span></>}
             items={[
-              { label: 'Reschedule', icon: 'calendar', tone: 'warning', onSelect: () => beginReschedule(selected), hidden: !(selected.providerStaffId && selected.departmentId) },
+              { label: 'Reschedule', icon: 'calendar', tone: 'warning', onSelect: () => beginReschedule(selected), },
               { label: 'Confirm appointment', icon: 'check', tone: 'primary', onSelect: () => void updateAppointmentStatus(selected, 'confirmed'), hidden: !['booked', 'rescheduled'].includes(selected.status.toLowerCase()) },
               { label: 'Mark completed', icon: 'check', tone: 'success', onSelect: () => void updateAppointmentStatus(selected, 'completed'), hidden: new Date(selected.scheduledStart).getTime() > now.getTime() },
               { label: 'Mark no-show', icon: 'clock', tone: 'warning', onSelect: () => void updateAppointmentStatus(selected, 'no_show'), hidden: new Date(selected.scheduledStart).getTime() > now.getTime() },
