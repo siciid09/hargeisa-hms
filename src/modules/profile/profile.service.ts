@@ -404,7 +404,7 @@ export async function updateProfileService(
 export async function changePasswordService(
   accessToken: string,
   payload: ChangePasswordDTO,
-): Promise<{ changed: true }> {
+): Promise<{ changed: true; session?: { accessToken: string; refreshToken: string } }> {
   const validation = changePasswordSchema.safeParse(payload);
 
   if (!validation.success) {
@@ -453,14 +453,29 @@ export async function changePasswordService(
     );
   }
 
-  await supabaseJson({
+  // Supabase Auth (2026-11-28 settings): 'require current password' needs current_password.
+  // The change is made with the user's own session, which stays valid (Supabase signs out the
+  // user's other sessions, including the check above). 'Secure password change' refuses a session
+  // older than 24 hours; then the fresh session from the check makes the change and is handed back
+  // so the screen can switch to it (the old one is signed out by the change).
+  const verified = (await verifyResponse.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string };
+  const update = (token: string) => supabaseJson({
     path: '/auth/v1/user',
     method: 'PUT',
-    accessToken,
+    accessToken: token,
     body: {
       password: validation.data.newPassword,
+      current_password: validation.data.currentPassword,
     },
   });
+  let session: { accessToken: string; refreshToken: string } | undefined;
+  try {
+    await update(accessToken);
+  } catch (error) {
+    if (!(error instanceof ProfileServiceError) || error.code !== 'reauthentication_needed' || !verified.access_token || !verified.refresh_token) throw error;
+    await update(verified.access_token);
+    session = { accessToken: verified.access_token, refreshToken: verified.refresh_token };
+  }
 
   // First login with a temporary password: the password is now the user's own, so lift the
   // server-side lock. The client then refreshes its session to get a token without the flag.
@@ -468,7 +483,7 @@ export async function changePasswordService(
     await clearMustChangePassword(authUser.id);
   }
 
-  return { changed: true };
+  return session ? { changed: true, session } : { changed: true };
 }
 
 async function clearMustChangePassword(authUserId: string) {

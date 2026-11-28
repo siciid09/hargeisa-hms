@@ -288,9 +288,18 @@ export function SettingsWorkspace({ token, initialSection = 'general' }: { token
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(password),
       });
-      await parseResponse<{ changed: true }>(response, 'The password could not be changed.');
+      const result = await parseResponse<{ changed: true; session?: { accessToken: string; refreshToken: string } }>(response, 'The password could not be changed.');
       setPassword({ currentPassword: '', newPassword: '', confirmPassword: '' });
       setPasswordSuccess('Your password has been changed.');
+      // Signed in more than 24 hours ago: the change used a new session (the old one is now signed
+      // out), so keep the new one and reload the page with it.
+      if (result?.session) {
+        try {
+          const saved = JSON.parse(sessionStorage.getItem('hms-session') || '{}') as Record<string, unknown>;
+          sessionStorage.setItem('hms-session', JSON.stringify({ ...saved, ...result.session }));
+        } catch { /* the reload then asks the user to sign in again */ }
+        window.setTimeout(() => window.location.reload(), 1500);
+      }
     } catch (error) {
       setPasswordError(error instanceof Error ? error.message : 'The password could not be changed.');
     } finally {

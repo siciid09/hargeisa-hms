@@ -45,12 +45,12 @@ export function ChangePasswordScreen() {
       const r = await fetch('/api/v1/profile/password', { method: 'POST', cache: 'no-store',
         headers: { Authorization: `Bearer ${session.accessToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ currentPassword: current, newPassword: next, confirmPassword: confirm }) });
-      const b = await r.json().catch(() => ({})) as Envelope<unknown>;
+      const b = await r.json().catch(() => ({})) as Envelope<{ session?: { accessToken: string; refreshToken: string } }>;
       if (!r.ok || !b.success) throw new Error(b.error?.message || 'Your password could not be changed.');
-      const refreshed = await fetch('/api/v1/auth/refresh', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: session.refreshToken }) });
+      const refreshed = await fetch('/api/v1/auth/refresh', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: b.data?.session?.refreshToken ?? session.refreshToken }) });
       const rb = await refreshed.json().catch(() => ({})) as Envelope<Session>;
       if (!refreshed.ok || !rb.success || !rb.data?.accessToken) { sessionStorage.removeItem('hms-session'); router.replace('/'); return; }
-      sessionStorage.setItem('hms-session', JSON.stringify({ ...session, ...rb.data, refreshToken: rb.data.refreshToken || session.refreshToken, mustChangePassword: false }));
+      sessionStorage.setItem('hms-session', JSON.stringify({ ...session, ...rb.data, refreshToken: rb.data.refreshToken || b.data?.session?.refreshToken || session.refreshToken, mustChangePassword: false }));
       router.replace('/dashboard');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Your password could not be changed.');
