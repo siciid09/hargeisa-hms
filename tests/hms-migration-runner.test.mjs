@@ -77,6 +77,7 @@ test('approved baseline protects all 24 historical files and discovers only forw
     '20261130_security_hardening.sql',
     '20261201_emergency_starters.sql',
     '20261202_blood_ambulance_gas_access.sql',
+    '20261203_lab_facility_read.sql',
   ]);
   assert.equal(migrations[0].state, undefined);
   assert.equal(migrations[1].checksum, '4311642fda31dd94b6b7b1ef499ee84e4ea35940ea5ccfa8b0d6cc8119c21a27');
@@ -291,9 +292,9 @@ test('existing-target RBAC remains adoption-only and never re-executes its SQL',
   assert.equal(queryLog.some((sql) => sql.includes(rbac.sql)), false, 'adopted RBAC migration is not re-executed');
 });
 
-test('all 68 migration SQL files can run inside a runner-owned transaction without editing them', async () => {
+test('all 69 migration SQL files can run inside a runner-owned transaction without editing them', async () => {
   const names = (await readdir(path.join(root, 'database/migrations'))).filter((name) => name.endsWith('.sql')).sort();
-  assert.equal(names.length, 68);
+  assert.equal(names.length, 69);
   for (const name of names) {
     const sql = await readFile(path.join(root, 'database/migrations', name), 'utf8');
     assert.ok(unwrapMigrationTransaction(sql).length > 0, `${name} retains a valid outer transaction wrapper`);
