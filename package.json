@@ -50,9 +50,10 @@
     "test:roles-ui": "playwright test -c playwright.roles.config.mjs"
   },
   "dependencies": {
-    "html2canvas": "^1.4.1",
+    "html2canvas-pro": "^2.6.5",
     "jose": "^6.2.12",
     "jspdf": "^4.2.1",
+    "lucide-react": "^1.82.0",
     "next": "16.3.5",
     "pg": "^8.23.0",
     "react": "19.2.8",
