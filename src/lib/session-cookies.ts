@@ -20,7 +20,20 @@ export const refreshCookieName = () => (secureCookies() ? '__Secure-hms-rt' : 'h
 const REFRESH_PATH = '/api/v1/auth';
 const REFRESH_MAX_AGE = 30 * 24 * 60 * 60;
 
-type RequestLike = Pick<NextRequest, 'headers' | 'cookies'>;
+// Some routes hand on a plain `new Request(…)` (no parsed `cookies`), so fall back to the header.
+type RequestLike = Pick<NextRequest, 'headers'> & { cookies?: Pick<NextRequest['cookies'], 'get'> };
+
+function cookieValue(req: RequestLike, name: string): string | null {
+  const parsed = req.cookies?.get?.(name)?.value;
+  if (parsed) return parsed;
+  for (const part of (req.headers.get('cookie') ?? '').split(';')) {
+    const eq = part.indexOf('=');
+    if (eq > 0 && part.slice(0, eq).trim() === name) {
+      try { return decodeURIComponent(part.slice(eq + 1).trim()) || null; } catch { return null; }
+    }
+  }
+  return null;
+}
 
 /** The access token for this request: the Bearer header, or the cookie when the header is the placeholder. */
 export function readBearerToken(req: RequestLike): string | null {
@@ -29,13 +42,13 @@ export function readBearerToken(req: RequestLike): string | null {
   const value = header.slice('Bearer '.length).trim();
   if (!value) return null;
   if (value !== TOKEN_IN_COOKIE) return value;
-  return req.cookies.get(accessCookieName())?.value || null;
+  return cookieValue(req, accessCookieName());
 }
 
 /** The refresh token: a real one from the body, or the cookie when the body holds the placeholder. */
 export function readRefreshToken(req: RequestLike, fromBody: string): string | null {
   if (fromBody !== TOKEN_IN_COOKIE) return fromBody;
-  return req.cookies.get(refreshCookieName())?.value || null;
+  return cookieValue(req, refreshCookieName());
 }
 
 export function usesCookieSession(req: RequestLike) {

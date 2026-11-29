@@ -23,7 +23,7 @@ export function watch(page) {
   return problems;
 }
 
-export async function login(page, role) {
+export async function login(page, role, retry = true) {
   const [identifier, password] = creds(role);
   await page.goto('/');
   // Switching logins on the same page: drop the previous session, or the sign-in page jumps to its dashboard.
@@ -45,7 +45,13 @@ export async function login(page, role) {
     if (!secret) throw new Error(`${role} needs its authenticator key in .env.local`);
     await page.getByLabel('6-digit code').fill(await freshTotp(secret));
     await page.getByRole('button', { name: 'Continue' }).click();
-    await page.waitForURL(/\/dashboard/, { timeout: 60_000 });
+    // Confirming a code elsewhere for the same account (another test signing in through the API)
+    // ends this password-only session in Supabase ("session ... does not exist"): sign in again once.
+    const confirmed = await page.waitForURL(/\/dashboard/, { timeout: 30_000 }).then(() => true, () => false);
+    if (!confirmed) {
+      if (!retry) throw new Error(`${role}: the authenticator code was not accepted`);
+      return login(page, role, false);
+    }
   }
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible({ timeout: 60_000 });
 }
