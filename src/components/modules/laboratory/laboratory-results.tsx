@@ -208,7 +208,9 @@ function ResultWorkbench({ id, token, permissions, onClose, onUpdated }: { id: s
         await labRequest(token, `/api/v1/lab-results/${encodeURIComponent(id)}/correct`, { method: 'POST', body: JSON.stringify(body) });
         setShowCorrection(false);
       } else await labRequest(token, `/api/v1/lab-results/${encodeURIComponent(id)}/${name}`, { method: 'POST', body: JSON.stringify(body) });
-      setNotice(`Result ${name.replaceAll('-', ' ')} recorded.`); await load(); onUpdated();
+      // Plain words for each action (was e.g. "Result verify recorded.").
+      const done: Record<string, string> = { preliminary: 'Result released as preliminary.', verify: 'Result verified. The doctor can now see it.', cancel: 'Result cancelled.', critical: 'Result marked critical.', correct: 'Correction saved.', 'critical-notification': 'Critical result call recorded.' };
+      setNotice(done[name] ?? `Result ${name.replaceAll('-', ' ')} recorded.`); await load(); onUpdated();
     } catch (cause) { setError(formErrorText(cause)); }
     finally { setBusy(false); }
   }

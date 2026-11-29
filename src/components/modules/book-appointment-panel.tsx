@@ -154,7 +154,7 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked, resche
 
       {booked ? <div className="flex-1 overflow-y-auto p-5">
         <section className="booking-slip rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-5" aria-label="Appointment slip">
-          <p className="flex items-center gap-2 text-lg font-bold text-emerald-900"><Icon name="check" size={20} /> Appointment booked</p>
+          <p className="flex items-center gap-2 text-lg font-bold text-emerald-900"><Icon name="check" size={20} /> {reschedule ? 'Appointment moved' : 'Appointment booked'}</p>
           <p className="mt-3 font-mono text-3xl font-bold tracking-wide text-slate-950">{booked.reference}</p>
           <dl className="mt-4 grid gap-2 text-base">
             <div><dt className="text-xs font-semibold uppercase text-slate-500">Patient</dt><dd className="font-semibold">{patient.name} · {patient.mrn}</dd></div>

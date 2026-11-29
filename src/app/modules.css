@@ -347,6 +347,8 @@
 .lab-specimen-code{display:inline-block;padding:4px 10px;border-radius:8px;background:#7c2d12;color:#fff;font:800 15px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.12em;white-space:nowrap}
 .lab-specimen-code-lg{padding:8px 16px;font-size:30px;border-radius:12px;background:#9a3412;box-shadow:0 2px 0 #7c2d12}
 .lab-specimen-code-empty{background:#e2e8f0;color:#475569;font-size:12px;letter-spacing:0}
+.lab-table td strong.lab-specimen-code{color:#fff;font-size:15px;font-weight:800}
+.lab-table td strong.lab-specimen-code-empty{color:#475569;font-size:12px}
 .lab-specimen-heading{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
 .lab-specimen-heading p{margin:2px 0;color:#475569;font-size:14px}
 .lab-specimen-heading .lab-specimen-patient{color:#0f172a;font-size:20px;font-weight:750}
