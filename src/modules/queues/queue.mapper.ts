@@ -10,6 +10,9 @@ export interface QueueRow {
   name: string;
   active: boolean;
   service_point?: string | null;
+  facility_name?: string | null;
+  department_name?: string | null;
+  location_name?: string | null;
 }
 
 export function mapQueueRowToDomain(
@@ -36,6 +39,11 @@ export function mapQueueRowToDomain(
 
     servicePoint:
       row.service_point ?? null,
+
+    // Names for the screen, so no record id is shown (2026-11-29).
+    facilityName: row.facility_name ?? null,
+    departmentName: row.department_name ?? null,
+    locationName: row.location_name ?? null,
   };
 }
 

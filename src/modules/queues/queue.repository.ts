@@ -157,7 +157,10 @@ export async function findQueueById(
       q.location_id,
       q.name,
       q.active,
-      q.service_point
+      q.service_point,
+      f.name AS facility_name,
+      (SELECT d.name FROM hms.departments d WHERE d.id = q.department_id) AS department_name,
+      (SELECT l.name FROM hms.locations l WHERE l.id = q.location_id) AS location_name
     FROM hms.queues q
     INNER JOIN hms.facilities f
       ON f.id = q.facility_id
@@ -201,6 +204,9 @@ export async function searchQueues(
       q.name,
       q.active,
       q.service_point,
+      f.name AS facility_name,
+      (SELECT d.name FROM hms.departments d WHERE d.id = q.department_id) AS department_name,
+      (SELECT l.name FROM hms.locations l WHERE l.id = q.location_id) AS location_name,
       COUNT(*) OVER() AS total_count
     FROM hms.queues q
     INNER JOIN hms.facilities f
@@ -402,7 +408,10 @@ export async function updateQueue(
       q.location_id,
       q.name,
       q.active,
-      q.service_point;
+      q.service_point,
+      f.name AS facility_name,
+      (SELECT d.name FROM hms.departments d WHERE d.id = q.department_id) AS department_name,
+      (SELECT l.name FROM hms.locations l WHERE l.id = q.location_id) AS location_name;
   `;
 
   const result =

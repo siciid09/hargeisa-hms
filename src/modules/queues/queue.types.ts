@@ -6,6 +6,9 @@ export interface Queue {
   name: string;
   active: boolean;
   servicePoint: string | null;
+  facilityName?: string | null;
+  departmentName?: string | null;
+  locationName?: string | null;
 }
 
 export interface CreateQueueDTO {

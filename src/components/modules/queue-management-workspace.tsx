@@ -22,6 +22,9 @@ type Queue = {
   name: string;
   active: boolean;
   servicePoint: string | null;
+  facilityName?: string | null;
+  departmentName?: string | null;
+  locationName?: string | null;
 };
 type Facility = { id: string; code: string; name: string; active: boolean };
 type Department = { id: string; facilityId: string; code: string; name: string; active: boolean };
@@ -470,9 +473,9 @@ export function QueueManagementWorkspace() {
                   <Link href={`/queues/work?queue=${encodeURIComponent(queueDetails.id)}`} className="ml-auto rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white btn-tone btn-view">Open work screen</Link>
                 </div>
                 <dl className="grid gap-3 border-b border-slate-100 p-5 text-sm sm:grid-cols-3">
-                  <div><dt className="text-xs text-slate-500">Facility reference</dt><dd className="mt-1 break-all text-slate-800">{queueDetails.facilityId}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Department reference</dt><dd className="mt-1 break-all text-slate-800">{queueDetails.departmentId || 'Not assigned'}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Location reference</dt><dd className="mt-1 break-all text-slate-800">{queueDetails.locationId || 'Not assigned'}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Facility</dt><dd className="mt-1 break-words text-slate-800">{queueDetails.facilityName || 'This hospital'}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Department</dt><dd className="mt-1 break-words text-slate-800">{queueDetails.departmentId ? queueDetails.departmentName || 'Assigned' : 'Not assigned'}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Location</dt><dd className="mt-1 break-words text-slate-800">{queueDetails.locationId ? queueDetails.locationName || 'Assigned' : 'Not assigned'}</dd></div>
                 </dl>
                 <div className="p-5">
                   <h3 className="font-semibold text-slate-900">Live queue</h3>

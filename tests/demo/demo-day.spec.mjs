@@ -195,6 +195,7 @@ test('DEMO day in the TEST facility', async ({ page }) => {
         order = await doctor('POST', '/imaging-orders', { serviceRequestId: request.id, modality: 'X-ray', bodySite: 'Chest' });
       }
       await charge(p, SVC.xray); await payAll(p.patient.id, p.i);
+      if (order.status === 'completed') return; // already reported and verified by an earlier run
       const step = async (path, body = {}) => radiology('POST', path, body).catch((e) => { if (!/-> (409|400)/.test(e.message)) throw e; });
       await step(`/imaging-orders/${order.id}/schedule`, { scheduledAt: new Date(Date.now() + (k + 1) * 600_000).toISOString() }); // must be in the future
       await step(`/imaging-orders/${order.id}/start`);
