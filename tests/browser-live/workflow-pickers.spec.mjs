@@ -1,25 +1,33 @@
-// Record pickers replace typed IDs: emergency arrivals choose the patient's open visit, and the
+// Record pickers replace typed IDs: emergency arrivals find the patient by name, and the
 // blood traceability lookup finds the patient by name and shows a readable table.
 import { test, expect } from '@playwright/test';
-import { hasCredentials, login, settle, testPatientWithVisit, visibleErrors, watch } from './roles-lib.mjs';
+import { FACILITY, hasCredentials, login, settle, testPatientWithVisit, visibleErrors, watch } from './roles-lib.mjs';
 
 async function pickPatient(scope, name) {
   await scope.getByPlaceholder('Name, MRN or phone').fill(name);
   await scope.getByRole('option', { name: new RegExp(name) }).first().click();
 }
 
-test('emergency arrival: find the patient and choose the open visit (no encounter ID)', async ({ page }) => {
+// Since the Emergency redesign (fix notes 2026-11-24, group C) the New arrival dialog picks the
+// patient by name and uses (or starts) the visit itself: no visit list and no record IDs.
+test('emergency arrival: find the patient by name; no record IDs to type', async ({ page }) => {
   test.skip(!['DOCTOR', 'RECEPTION'].every(hasCredentials), 'TEST- logins not configured');
-  const { name, encounter } = await testPatientWithVisit('TEST-PW-ER');
+  test.setTimeout(180_000);
+  const { name } = await testPatientWithVisit('TEST-PW-ER');
   const problems = watch(page);
   await login(page, 'DOCTOR');
   await page.goto('/emergency'); await settle(page);
-  const form = page.locator('form').filter({ has: page.getByLabel('Arrival type') });
-  await expect(form.getByPlaceholder(/UUID/)).toHaveCount(0);
-  await pickPatient(form, name);
-  const visit = form.getByLabel('Open visit');
-  await expect(visit.locator(`option[value="${encounter.id}"]`)).toHaveCount(1);
-  await visit.selectOption(encounter.id);
+  await page.getByRole('button', { name: 'New arrival' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New arrival' });
+  await expect(dialog.getByPlaceholder(/UUID/)).toHaveCount(0);
+  await dialog.getByPlaceholder('Name, MRN or phone').fill(name);
+  await page.getByRole('option', { name: new RegExp(name) }).first().click();
+  await dialog.getByLabel('Name', { exact: true }).first().fill('TEST-Brother');
+  await dialog.getByLabel('Relationship').selectOption('family');
+  const facility = dialog.getByLabel('Facility');
+  if (await facility.count()) await facility.selectOption(FACILITY);
+  await dialog.getByRole('button', { name: 'Start emergency visit' }).click();
+  await expect(page.getByRole('status').filter({ hasText: `${name} Patient is in the emergency queue` })).toBeVisible({ timeout: 45_000 });
   expect(problems, problems.join('\n')).toEqual([]);
   expect(await visibleErrors(page)).toEqual([]);
 });
