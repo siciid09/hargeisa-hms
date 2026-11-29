@@ -1,7 +1,7 @@
 // Automated steps from "Claude outputs/TEST-PLAN.md" that no other live test covered (2026-11-23).
 // TEST- data only. Each test names the plan step it replaces.
 import { test, expect } from '@playwright/test';
-import { apiAs, hasCredentials, login, settle, tag } from './roles-lib.mjs';
+import { apiAs, hasCredentials, login, rawToken, settle, tag } from './roles-lib.mjs';
 
 const BASE = process.env.HMS_BASE_URL ?? 'http://localhost:3000';
 const roles = ['ADMIN', 'RECEPTION', 'NURSE', 'LAB', 'PHARMACY', 'BILLING', 'DOCTOR'];
@@ -103,8 +103,6 @@ test('23 safety: a new patient and an edit show in the audit history (who and wh
 let cachedAdminToken;
 async function adminToken() {
   if (cachedAdminToken) return cachedAdminToken;
-  const fs = await import('node:fs');
-  const env = Object.fromEntries(fs.readFileSync(new URL('../../.env.local', import.meta.url), 'utf8').split(/\r?\n/).map((l) => l.match(/^([A-Z0-9_]+)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2].trim().replace(/^["']|["']$/g, '')]));
-  const r = await fetch(`${BASE}/api/v1/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: env.SMOKE_TEST_EMAIL, password: env.SMOKE_TEST_PASSWORD }) }).then((x) => x.json());
-  cachedAdminToken = r.data.accessToken; return cachedAdminToken;
+  // TEST-Admin, with its authenticator code (administrators must confirm one since 2026-11-29).
+  cachedAdminToken = await rawToken('ADMIN'); return cachedAdminToken;
 }

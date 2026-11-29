@@ -133,3 +133,13 @@ export class PasswordChangeRequiredError
     super('You must change your temporary password before continuing.', 403, { passwordChangeRequired: true });
   }
 }
+
+/** The account must confirm the sign-in with its authenticator (or set one up first, for administrators). */
+export class MfaRequiredError
+  extends AppError {
+  // Explicit: minification renames classes, and this name is the API error code.
+  override name = 'MfaRequiredError';
+  constructor(setup: boolean) {
+    super(setup ? 'Administrators must set up an authenticator app before continuing.' : 'Enter the 6-digit code from your authenticator app to continue.', 403, { mfaRequired: true, setup });
+  }
+}

@@ -9,7 +9,7 @@ import { PASSWORD_RULE_TEXT, passwordRuleProblem } from '@/lib/password-rule';
 
 type ApiFetch = (path: string, init?: RequestInit) => Promise<Response>;
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
-type Profile = { id: string; firstName: string; fatherName: string; grandfatherName: string; phone: string; email: string | null; status: string; isSelf: boolean };
+type Profile = { id: string; firstName: string; fatherName: string; grandfatherName: string; phone: string; email: string | null; status: string; isSelf: boolean; mfaEnabled?: boolean };
 type HistoryItem = { id: string; label: string; at: string; by: string | null; reason: string | null };
 
 async function read<T>(response: Response, fallback: string): Promise<T> {
@@ -36,7 +36,7 @@ function generatePassword() {
 export function UserAccountPanel({ apiFetch, userId, canUpdate, onChanged }: { apiFetch: ApiFetch; userId: string; canUpdate: boolean; onChanged: () => void }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [history, setHistory] = useState<HistoryItem[] | null>(null);
-  const [mode, setMode] = useState<'' | 'edit' | 'suspend' | 'password'>('');
+  const [mode, setMode] = useState<'' | 'edit' | 'suspend' | 'password' | 'mfa'>('');
   const [draft, setDraft] = useState({ firstName: '', fatherName: '', grandfatherName: '', phone: '' });
   const [reason, setReason] = useState('');
   const [password, setPassword] = useState('');
@@ -89,6 +89,7 @@ export function UserAccountPanel({ apiFetch, userId, canUpdate, onChanged }: { a
           ? <button type="button" disabled={busy} className={`${btn} btn-confirm`} onClick={() => void post('reactivate', {}, 'Account reactivated. The person can sign in again.')}>Reactivate account</button>
           : <button type="button" className={`${btn} btn-danger`} onClick={() => { setMode(mode === 'suspend' ? '' : 'suspend'); setReason(''); setError(''); }}>Suspend account</button>)}
         {!profile.isSelf && <button type="button" className={`${btn} btn-warn`} onClick={() => { setMode(mode === 'password' ? '' : 'password'); setPassword(generatePassword()); setError(''); }}>Set temporary password</button>}
+        {!profile.isSelf && profile.mfaEnabled && <button type="button" className={`${btn} btn-warn`} onClick={() => { setMode(mode === 'mfa' ? '' : 'mfa'); setReason(''); setError(''); }}>Reset authenticator</button>}
       </div>
 
       {mode === 'edit' && <form className="mt-4 grid gap-3 sm:grid-cols-2" aria-label="Edit name and phone" onSubmit={(event: FormEvent) => { event.preventDefault(); void post('profile', { firstName: draft.firstName, fatherName: draft.fatherName || null, grandfatherName: draft.grandfatherName || null, phone: draft.phone || null }, 'Name and phone saved.'); }}>
@@ -110,6 +111,12 @@ export function UserAccountPanel({ apiFetch, userId, canUpdate, onChanged }: { a
         <label className="mt-2 block text-sm font-semibold text-amber-900">Temporary password<span className="mt-1 flex gap-2"><input required minLength={10} maxLength={72} className={`${field} mt-0 font-mono`} value={password} onChange={(e) => setPassword(e.target.value)} /><button type="button" className={`${btn} btn-secondary`} onClick={() => setPassword(generatePassword())}>New</button></span></label>
         <p className="mt-1 text-xs text-amber-800">{PASSWORD_RULE_TEXT}</p>
         <div className="mt-3 flex gap-2"><button type="submit" disabled={busy || passwordRuleProblem(password) !== null} className={`${btn} btn-warn`}>{busy ? 'Saving…' : 'Set password'}</button><button type="button" className={`${btn} btn-secondary`} onClick={() => setMode('')}>Cancel</button></div>
+      </form>}
+
+      {mode === 'mfa' && <form className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3" aria-label="Reset authenticator" onSubmit={(event: FormEvent) => { event.preventDefault(); void post('mfa-reset', { reason }, 'Authenticator removed. At the next sign-in the person sets up a new one (administrators must; others may).'); }}>
+        <p className="text-sm text-amber-900">Use this when someone lost the phone with their authenticator and has no backup code. Their old authenticator and backup codes stop working.</p>
+        <label className="mt-2 block text-sm font-semibold text-amber-900">Reason (required)<input required minLength={3} maxLength={500} className={field} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Phone lost, confirmed in person" /><LengthHint value={reason} min={3} /></label>
+        <div className="mt-3 flex gap-2"><button type="submit" disabled={busy || reason.trim().length < 3} className={`${btn} btn-warn`}>{busy ? 'Resetting…' : 'Reset authenticator'}</button><button type="button" className={`${btn} btn-secondary`} onClick={() => setMode('')}>Cancel</button></div>
       </form>}
     </div>}
 

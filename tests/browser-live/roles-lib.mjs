@@ -2,13 +2,17 @@
 // printed or attached to reports.
 import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
+import { freshTotp } from './totp.mjs';
 
 const env = Object.fromEntries(readFileSync(new URL('../../.env.local', import.meta.url), 'utf8').split(/\r?\n/)
   .map((l) => l.match(/^([A-Z0-9_]+)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2].trim().replace(/^["']|["']$/g, '')]));
 
 export const ROLES = ['DOCTOR', 'NURSE', 'MIDWIFE', 'LAB', 'RADIOLOGY', 'PHARMACY', 'RECEPTION', 'BILLING', 'DEPTHEAD', 'QUALITY', 'SURGEON', 'ANAESTHETIST', 'THEATRENURSE', 'OBSTETRICIAN'];
-export const hasCredentials = (role) => Boolean(role === 'ADMIN' ? env.SMOKE_TEST_EMAIL : env[`TEST_LOGIN_${role}`]);
-const creds = (role) => role === 'ADMIN' ? [env.SMOKE_TEST_EMAIL, env.SMOKE_TEST_PASSWORD] : [env[`TEST_LOGIN_${role}`], env[`TEST_LOGIN_${role}_PASSWORD`]];
+// ADMIN is the TEST-Admin login (2026-11-29): administrators must use the authenticator, so its key
+// is in .env.local (TEST_LOGIN_ADMIN_TOTP_SECRET) and the helpers type the 6-digit code.
+export const hasCredentials = (role) => Boolean(env[`TEST_LOGIN_${role}`]);
+const creds = (role) => [env[`TEST_LOGIN_${role}`], env[`TEST_LOGIN_${role}_PASSWORD`]];
+export const totpSecret = (role) => env[`TEST_LOGIN_${role}_TOTP_SECRET`];
 
 /** Records browser problems: uncaught errors and API 5xx responses. */
 export function watch(page) {
@@ -31,10 +35,17 @@ export async function login(page, role) {
   await page.locator('#password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   // Sign-in calls Supabase Auth over the internet; after a dropped call ("Unable to sign in") try once more.
-  const signedIn = await page.waitForURL(/\/(dashboard|change-password)/, { timeout: 45_000 }).then(() => true, () => false);
+  const signedIn = await page.waitForURL(/\/(dashboard|change-password|mfa)/, { timeout: 45_000 }).then(() => true, () => false);
   if (!signedIn) {
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.waitForURL(/\/(dashboard|change-password)/, { timeout: 60_000 });
+    await page.waitForURL(/\/(dashboard|change-password|mfa)/, { timeout: 60_000 });
+  }
+  if (/\/mfa/.test(page.url())) {
+    const secret = totpSecret(role);
+    if (!secret) throw new Error(`${role} needs its authenticator key in .env.local`);
+    await page.getByLabel('6-digit code').fill(await freshTotp(secret));
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.waitForURL(/\/dashboard/, { timeout: 60_000 });
   }
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible({ timeout: 60_000 });
 }
@@ -89,6 +100,12 @@ export async function apiAs(role) {
     }
     if (!r.success) throw new Error(`${role} API login failed`);
     tokenCache[role] = r.data.accessToken;
+    if (r.data.mfaStep === 'verify') {
+      const code = await freshTotp(totpSecret(role));
+      const v = await fetch(`${BASE_API}/auth/mfa/confirm`, { method: 'POST', headers: { Authorization: `Bearer ${r.data.accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }).then((x) => x.json());
+      if (!v.success) throw new Error(`${role} authenticator code refused: ${v.error?.message ?? ''}`);
+      tokenCache[role] = v.data.session.accessToken;
+    }
   }
   return async (method, path, body) => {
     const headers = { Authorization: `Bearer ${tokenCache[role]}`, 'Idempotency-Key': crypto.randomUUID() };
@@ -98,6 +115,12 @@ export async function apiAs(role) {
     if (!res.ok) throw new Error(`${role} ${method} ${path} -> ${res.status} ${j.error?.message ?? ''}`);
     return j.data;
   };
+}
+
+/** The raw access token for a role (signed in through the API, authenticator code included). */
+export async function rawToken(role) {
+  await apiAs(role);
+  return tokenCache[role];
 }
 
 export const FACILITY = '8a5bda3b-2e98-48e0-aa90-e1892409fbd1';

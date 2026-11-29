@@ -4,6 +4,7 @@
 //   POST /api/v1/users/{userId}/account/suspend              users.update  blocks sign-in and every API call at once
 //   POST /api/v1/users/{userId}/account/reactivate           users.update
 //   POST /api/v1/users/{userId}/account/temporary-password   users.update  must be changed at next sign-in
+//   POST /api/v1/users/{userId}/account/mfa-reset            users.update  removes the authenticator (lost phone), with a reason
 //   GET  /api/v1/users/{userId}/account/history              users.read    audit trail of account and role changes
 // Role start/end dates use the existing PATCH /users/{userId}/roles/{userRoleId} (already audited).
 //
@@ -19,6 +20,7 @@ import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 import { PERMISSIONS } from '@/lib/permission-codes';
 import { errorResponse, successResponse } from '@/lib/response';
 import { writeAuditEvent } from '@/modules/audit/audit.writer';
+import { adminReset, enrolledFor } from '@/modules/mfa/mfa.service';
 import { temporaryPasswordProblem, updateAuthLogin } from '@/modules/staff/staff-onboarding';
 
 type Auth = { userId: string; organizationId: string };
@@ -68,7 +70,7 @@ function isSelf(auth: Auth, account: AccountRow) {
 
 export async function getAccountProfile(auth: Auth, userId: string) {
   const row = await transaction((client) => lockAccount(client, auth.organizationId, userId));
-  return { id: row.id, firstName: row.first_name ?? '', fatherName: row.middle_name ?? '', grandfatherName: row.last_name ?? '', phone: row.phone ?? '', email: row.email, status: row.status, isSelf: isSelf(auth, row) };
+  return { id: row.id, firstName: row.first_name ?? '', fatherName: row.middle_name ?? '', grandfatherName: row.last_name ?? '', phone: row.phone ?? '', email: row.email, status: row.status, isSelf: isSelf(auth, row), mfaEnabled: await enrolledFor(row.id) };
 }
 
 export async function updateAccountProfile(auth: Auth, userId: string, body: unknown) {
@@ -137,6 +139,7 @@ export async function setTemporaryPassword(auth: Auth, userId: string, body: unk
 const ACTION_LABELS: Record<string, string> = {
   'user.created': 'Account created', 'user.updated': 'Account details changed', 'user.profile_updated': 'Name or phone changed', 'PROFILE_UPDATED': 'Profile updated by the user',
   'user.suspended': 'Account suspended', 'user.reactivated': 'Account reactivated', 'user.temporary_password_set': 'Temporary password set',
+  'user.mfa_enabled': 'Authenticator switched on', 'user.mfa_disabled': 'Authenticator switched off', 'user.mfa_reset': 'Authenticator reset by an administrator', 'user.mfa_backup_code_used': 'Backup code used (authenticator removed)',
   'user.role.assigned': 'Role assigned', 'user_role.assigned': 'Role assigned', 'user.role.updated': 'Role dates or scope changed', 'user.role.removed': 'Role removed',
 };
 
@@ -175,6 +178,7 @@ export async function accountActionHandler(req: NextRequest, { userId, action }:
     if (action === 'suspend') return successResponse(await suspendAccount(auth, userId, body));
     if (action === 'reactivate') return successResponse(await reactivateAccount(auth, userId, body));
     if (action === 'temporary-password') return successResponse(await setTemporaryPassword(auth, userId, body));
+    if (action === 'mfa-reset') return successResponse(await adminReset(auth, userId, body));
     throw new NotFoundError(`Unknown account action '${action}'.`);
   } catch (error) { return errorResponse(error); }
 }

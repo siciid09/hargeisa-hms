@@ -10,7 +10,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   return accountHistoryHandler(req, { userId, action });
 }
 
-// POST /api/v1/users/{userId}/account/{profile|suspend|reactivate|temporary-password}
+// POST /api/v1/users/{userId}/account/{profile|suspend|reactivate|temporary-password|mfa-reset}
 export async function POST(req: NextRequest, { params }: Ctx) {
   const { userId, action } = await params;
   return accountActionHandler(req, { userId, action });
