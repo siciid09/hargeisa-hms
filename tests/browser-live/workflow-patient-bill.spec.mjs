@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import { apiAs, hasCredentials, login, settle, tag, testPatientWithVisit, visibleErrors, watch } from './roles-lib.mjs';
 
 test('cashier finds the patient bill, takes payment and prints the receipt (COPY on reprint)', async ({ page }) => {
-  test.skip(!['BILLING', 'ADMIN', 'RECEPTION'].every(hasCredentials), 'TEST- logins not configured');
+  test.skip(!['BILLING', 'CASHIER', 'RECEPTION'].every(hasCredentials), 'TEST- logins not configured');
   test.setTimeout(240_000);
   const { patient } = await testPatientWithVisit('TEST-BILL');
   const billing = await apiAs('BILLING');
@@ -15,7 +15,8 @@ test('cashier finds the patient bill, takes payment and prints the receipt (COPY
   await billing('POST', '/billing/charges', { patientId: patient.id, serviceId: service.id, quantity: '2' });
 
   const problems = watch(page);
-  await login(page, 'ADMIN');
+  // The real cashier role (owner check 2026-11-29): Take payment and receipts, not an administrator.
+  await login(page, 'CASHIER');
   await page.getByRole('link', { name: 'Patient Bill' }).first().click();
   await page.getByRole('searchbox', { name: 'Find a patient' }).fill(patient.medicalRecordNumber ?? patient.medical_record_number);
   await page.getByRole('list', { name: 'Patients' }).getByRole('link').first().click();
