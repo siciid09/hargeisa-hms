@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { buildCorsHeaders } from '@/lib/cors';
+import { readBearerToken, setSessionCookies, TOKEN_IN_COOKIE, usesCookieSession } from '@/lib/session-cookies';
 
 import {
   changePasswordService,
@@ -80,17 +81,8 @@ function errorResponse(error: unknown): Promise<NextResponse> {
 }
 
 function getBearerToken(req: NextRequest): string {
-  const header = req.headers.get('authorization');
-
-  if (!header || !header.startsWith('Bearer ')) {
-    throw new ProfileServiceError(
-      'MISSING_ACCESS_TOKEN',
-      401,
-      'Authorization token is required.',
-    );
-  }
-
-  const token = header.substring('Bearer '.length).trim();
+  // The Bearer header, or the httpOnly session cookie when the header is the placeholder.
+  const token = readBearerToken(req);
 
   if (!token) {
     throw new ProfileServiceError(
@@ -142,6 +134,12 @@ export async function changePasswordHandler(
     const token = getBearerToken(req);
     const body = await req.json();
     const result = await changePasswordService(token, body);
+    // A new session (old sign-in, see changePasswordService) goes into the cookies for our web app.
+    if (result.session && usesCookieSession(req)) {
+      const response = await successResponse({ ...result, session: { accessToken: TOKEN_IN_COOKIE, refreshToken: TOKEN_IN_COOKIE } });
+      setSessionCookies(response, result.session);
+      return response;
+    }
     return successResponse(result);
   } catch (error) {
     return errorResponse(error);

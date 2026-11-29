@@ -10,7 +10,7 @@ import { Icon } from '@/components/ui/icon';
 
 type LoginPayload = {
   success: boolean;
-  data?: { accessToken?: string | null; refreshToken?: string | null; expiresAt?: number | null; mustChangePassword?: boolean };
+  data?: { accessToken?: string | null; refreshToken?: string | null; expiresAt?: number | null; mustChangePassword?: boolean; mfaStep?: 'verify' | 'setup' | null };
   error?: { message?: string };
 };
 
@@ -34,7 +34,8 @@ export function LoginScreen() {
     try {
       const response = await fetch('/api/v1/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // X-Client: the session tokens stay in httpOnly cookies (lib/session-cookies.ts).
+        headers: { 'Content-Type': 'application/json', 'X-Client': 'hms-web' },
         body: JSON.stringify({ identifier: identifier.trim(), password }),
       });
       const payload = await response.json() as LoginPayload;
@@ -42,7 +43,7 @@ export function LoginScreen() {
         throw new Error(payload.error?.message || 'Sign-in failed. Check your details and try again.');
       }
       sessionStorage.setItem('hms-session', JSON.stringify(payload.data));
-      router.push(payload.data.mustChangePassword ? '/change-password' : '/dashboard');
+      router.push(payload.data.mustChangePassword ? '/change-password' : payload.data.mfaStep ? '/mfa' : '/dashboard');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Sign-in failed. Please try again.');
       setBusy(false);

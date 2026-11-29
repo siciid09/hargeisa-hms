@@ -1,8 +1,10 @@
 import { NextRequest } from 'next/server';
 import { createRemoteJWKSet, errors as JoseErrors, jwtVerify } from 'jose';
-import { AppError, PasswordChangeRequiredError, UnauthorizedError } from './errors';
+import { AppError, MfaRequiredError, PasswordChangeRequiredError, UnauthorizedError } from './errors';
+import { ADMIN_ROLE_SQL, MFA_ENROLLED_SQL, mfaStep } from './mfa-policy';
 import { query } from './database';
 import { ACTIVE_STAFF_EMPLOYMENT_SQL } from './staff-access';
+import { readBearerToken } from './session-cookies';
 
 export interface AuthContext {
   userId: string;
@@ -22,13 +24,11 @@ const JWKS = createRemoteJWKSet(
 );
 
 export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
-  const authHeader = req.headers.get('Authorization');
-  
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  // The Bearer header, or the httpOnly session cookie when the header is the placeholder.
+  const token = readBearerToken(req);
+  if (!token) {
     throw new UnauthorizedError('Missing or invalid Authorization header. Token required.');
   }
-
-  const token = authHeader.split(' ')[1];
 
   try {
     const { payload } = await jwtVerify(token, JWKS, {
@@ -61,13 +61,17 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
       organization_name: string;
       role_code: string;
       role_name: string;
+      mfa_enrolled: boolean;
+      is_admin: boolean;
     }>(
       `
         SELECT
           s.organization_id,
           o.name AS organization_name,
           r.code AS role_code,
-          r.name AS role_name
+          r.name AS role_name,
+          ${MFA_ENROLLED_SQL('u.auth_user_id')} AS mfa_enrolled,
+          ${ADMIN_ROLE_SQL('u.auth_user_id')} AS is_admin
         FROM hms.app_users u
         INNER JOIN hms.staff s ON s.user_id = u.id
         INNER JOIN hms.user_roles ur ON ur.user_id = u.id
@@ -95,6 +99,12 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
     const context = assignment.rows[0];
     if (!context) {
       throw new UnauthorizedError('No active hospital organization and role are assigned to this account.');
+    }
+
+    // Authenticator rule (lib/mfa-policy.ts): checked on every request, so it applies at once.
+    const step = mfaStep({ enrolled: context.mfa_enrolled, admin: context.is_admin }, payload.aal);
+    if (step) {
+      throw new MfaRequiredError(step === 'setup');
     }
 
     return {
@@ -135,13 +145,11 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
  * before returning any patient data.
  */
 export async function getAuthenticatedUserId(req: NextRequest): Promise<string> {
-  const authHeader = req.headers.get('Authorization');
-
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  // The Bearer header, or the httpOnly session cookie when the header is the placeholder.
+  const token = readBearerToken(req);
+  if (!token) {
     throw new UnauthorizedError('Missing or invalid Authorization header. Token required.');
   }
-
-  const token = authHeader.split(' ')[1];
 
   try {
     const { payload } = await jwtVerify(token, JWKS, {
@@ -176,5 +184,32 @@ export async function getAuthenticatedUserId(req: NextRequest): Promise<string> 
 
     console.error('Unexpected authentication error:', error);
     throw new UnauthorizedError('Failed to verify authentication token.');
+  }
+}
+
+/**
+ * The verified access token for the sign-in steps that run before the full staff context: setting
+ * up or confirming the authenticator. Returns the token itself (for calls to Supabase Auth made on
+ * the user's behalf), its user id and its assurance level (aal1 = password only, aal2 = with code).
+ */
+export async function verifySignInToken(req: NextRequest): Promise<{ token: string; userId: string; aal: string | null }> {
+  const token = readBearerToken(req);
+  if (!token) {
+    throw new UnauthorizedError('Missing or invalid Authorization header. Token required.');
+  }
+  try {
+    const { payload } = await jwtVerify(token, JWKS, {
+      issuer: `${supabaseUrl}/auth/v1`,
+      audience: 'authenticated',
+      algorithms: ['ES256'],
+    });
+    if (!payload.sub) {
+      throw new UnauthorizedError('Invalid token payload: missing user ID claim.');
+    }
+    return { token, userId: payload.sub, aal: typeof payload.aal === 'string' ? payload.aal : null };
+  } catch (error: unknown) {
+    if (error instanceof AppError) throw error;
+    if (error instanceof JoseErrors.JWTExpired) throw new UnauthorizedError('Authentication token has expired.');
+    throw new UnauthorizedError('Invalid authentication token.');
   }
 }

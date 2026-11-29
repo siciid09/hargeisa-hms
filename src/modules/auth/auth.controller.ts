@@ -1,9 +1,18 @@
 import { isPublicSignupEnabled } from '@/modules/system-settings/public-signup';
 import { guardLogin, guardRegister, TooManyAttemptsError } from '@/lib/login-rate-limit';
+import { stepAfterPassword } from '@/modules/mfa/mfa.service';
 import { headers } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { buildCorsHeaders } from '@/lib/cors';
+import {
+  clearSessionCookies,
+  readBearerToken,
+  readRefreshToken,
+  setSessionCookies,
+  usesCookieSession,
+  withoutTokens,
+} from '@/lib/session-cookies';
 
 import {
   AuthServiceError,
@@ -184,10 +193,19 @@ export async function loginHandler(
       );
     }
 
-    const result =
+    const signedIn =
         await guardLogin(req, parsed.data.identifier, () => login(
       parsed.data
     ));
+    // 'verify': confirm the authenticator code next; 'setup': administrators set one up first.
+    const result = { ...signedIn, mfaStep: await stepAfterPassword(signedIn.userId) };
+
+    // Our web app keeps the tokens in httpOnly cookies; other clients get them in the body.
+    if (usesCookieSession(req)) {
+      const response = await successResponse(withoutTokens(result), 200);
+      setSessionCookies(response, result);
+      return response;
+    }
 
     return successResponse(
       result,
@@ -251,11 +269,16 @@ export async function registerHandler(
     authUserId =
         result.userId;
 
+    const status = result.accessToken ? 201 : 202;
+    if (usesCookieSession(req) && result.accessToken) {
+      const response = await successResponse(withoutTokens(result), status);
+      setSessionCookies(response, result);
+      return response;
+    }
+
     return successResponse(
       result,
-      result.accessToken
-          ? 201
-          : 202
+      status
     );
   } catch (error) {
     if (authUserId) {
@@ -276,40 +299,20 @@ export async function logoutHandler(
   req: NextRequest
 ): Promise<NextResponse> {
   try {
-    const header =
-        req.headers.get(
-      'authorization'
-    );
-
-    if (
-      !header ||
-      !header.startsWith(
-        'Bearer '
-      )
-    ) {
-      return successResponse(
-        {
-          loggedOut: true,
-        },
-        200
-      );
+    const token = readBearerToken(req);
+    if (token) {
+      // Signing out still clears the cookies if the session had already ended at the provider.
+      await logout(token).catch(() => undefined);
     }
 
-    const token =
-        header.substring(
-      'Bearer '.length
-    ).trim();
-
-    await logout(
-      token
-    );
-
-    return successResponse(
+    const response = await successResponse(
       {
         loggedOut: true,
       },
       200
     );
+    clearSessionCookies(response);
+    return response;
   } catch (error) {
     return errorResponse(
       error
@@ -350,10 +353,26 @@ export async function refreshHandler(
       );
     }
 
+    const refreshToken = readRefreshToken(req, parsed.data.refreshToken);
+    if (!refreshToken) {
+      const response = await jsonResponse(
+        { success: false, data: null, error: { code: 'SESSION_EXPIRED', message: 'Your session has expired. Please sign in again.' } },
+        401
+      );
+      clearSessionCookies(response);
+      return response;
+    }
+
     const result =
         await refresh(
-      parsed.data.refreshToken
+      refreshToken
     );
+
+    if (parsed.data.refreshToken !== refreshToken) {
+      const response = await successResponse(withoutTokens(result), 200);
+      setSessionCookies(response, result);
+      return response;
+    }
 
     return successResponse(
       result,
@@ -370,17 +389,9 @@ export async function meHandler(
   req: NextRequest
 ): Promise<NextResponse> {
   try {
-    const header =
-        req.headers.get(
-      'authorization'
-    );
+    const token = readBearerToken(req);
 
-    if (
-      !header ||
-      !header.startsWith(
-        'Bearer '
-      )
-    ) {
+    if (!token) {
       return jsonResponse(
         {
           success: false,
@@ -396,18 +407,13 @@ export async function meHandler(
       );
     }
 
-    const token =
-        header.substring(
-      'Bearer '.length
-    ).trim();
-
     const result =
         await getCurrentUser(
       token
     );
 
     return successResponse(
-      result,
+      usesCookieSession(req) ? withoutTokens(result) : result,
       200
     );
   } catch (error) {
