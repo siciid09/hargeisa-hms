@@ -182,7 +182,7 @@ export function ExpensesWorkspace() {
       </div>
     </DsSubHeader>
 
-    <div className="grid gap-5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <DsPanel title="Expense register" description={state==='loading'?'Updating…':`${list.total.toLocaleString()} expense${list.total===1?'':'s'}`} flush label="Expense register">
         {state==='loading'&&!list.items.length?<DsSkeletonRows rows={6} label="Loading expenses"/>:state==='error'?<div className="p-4"><DsAlert tone="error" title="Expenses could not be loaded.">{error} <button type="button" className="font-semibold underline" onClick={reload}>Try again</button></DsAlert></div>
           :!list.items.length?<DsEmpty icon="building" title="No expenses match these filters" action={can('expenses.create')?<DsButton icon="plus" onClick={()=>{setFacilityForForm('');setDepartmentForForm('');setEditMode('create');}}>New expense</DsButton>:undefined}>Clear a filter, or record a new expense.</DsEmpty>
