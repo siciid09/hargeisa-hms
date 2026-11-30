@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "check:routes": "node scripts/check-routes.mjs",
     "db:migrate": "node scripts/hms-migration-runner.mjs migrate",
     "db:migrate:status": "node scripts/hms-migration-runner.mjs status",
     "db:migrate:dry-run": "node scripts/hms-migration-runner.mjs dry-run",

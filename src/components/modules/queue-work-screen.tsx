@@ -1,4 +1,5 @@
 'use client';
+import { connectionProblem, readAnswer } from '@/lib/answer-problem';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { LengthHint } from '@/components/ui/length-hint';
 
@@ -28,7 +29,6 @@ import {
   type QueueServicePoint,
 } from '@/modules/queue-entries/queue-entry.workflow';
 
-type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
 type Queue = { id: string; name: string; active: boolean; servicePoint: string | null; facilityId: string };
 type Entry = {
   id: string; queueId: string; queueName: string | null; patientId: string; patientName: string | null; patientMrn: string | null;
@@ -63,12 +63,6 @@ const PRIORITY_STYLE: Record<QueuePriority, string> = {
   emergency: 'bg-rose-600 text-white', urgent: 'bg-amber-400 text-amber-950', routine: 'bg-slate-200 text-slate-700',
 };
 
-async function read<T>(response: Response, fallback: string): Promise<T> {
-  let result: Envelope<T>;
-  try { result = await response.json() as Envelope<T>; } catch { throw new Error(fallback); }
-  if (!response.ok || !result.success || result.data === undefined) throw new Error(response.status === 401 ? 'Your session has expired. Sign in again.' : result.error?.message || fallback);
-  return result.data;
-}
 function formatWait(minutes: number | null) {
   if (minutes === null) return '—';
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
@@ -115,7 +109,8 @@ export function QueueWorkScreen() {
     const headers = new Headers(init?.headers);
     headers.set('Authorization', `Bearer ${token || ''}`);
     if (init?.body) headers.set('Content-Type', 'application/json');
-    return read<T>(await fetch(path, { ...init, headers, cache: 'no-store' }), fallback);
+    const response = await fetch(path, { ...init, headers, cache: 'no-store' }).catch((cause) => { throw connectionProblem(cause, fallback); });
+    return readAnswer<T>(response, fallback);
   }, [token]);
 
   // Queues to choose from; remember the last one on this device.

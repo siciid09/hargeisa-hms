@@ -1,5 +1,6 @@
 'use client';
 
+import { connectionProblem, readAnswer } from '@/lib/answer-problem';
 import { useCallback, useEffect, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import {
@@ -20,7 +21,6 @@ type Board = {
   entries: Entry[];
 };
 type Patient = { id: string; medical_record_number: string; first_name: string; middle_name: string | null; last_name: string | null; preferred_name: string | null };
-type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
 
 const REFRESH_MS = 20_000;
 const buttonClass = 'inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50';
@@ -29,12 +29,6 @@ const PRIORITY_STYLE: Record<QueuePriority, string> = {
   emergency: 'bg-rose-600 text-white', urgent: 'bg-amber-400 text-amber-950', routine: 'bg-slate-200 text-slate-700',
 };
 
-async function read<T>(response: Response, fallback: string): Promise<T> {
-  let result: Envelope<T>;
-  try { result = await response.json() as Envelope<T>; } catch { throw new Error(fallback); }
-  if (!response.ok || !result.success || result.data === undefined) throw new Error(response.status === 401 ? 'Your session has expired. Sign in again.' : result.error?.message || fallback);
-  return result.data;
-}
 function minutesSince(value: string | null, now: number) {
   if (!value) return '';
   const minutes = Math.max(0, Math.round((now - new Date(value).valueOf()) / 60000));
@@ -65,7 +59,8 @@ export function QueueBoard({ queueId }: { queueId: string }) {
     const headers = new Headers(init?.headers);
     headers.set('Authorization', `Bearer ${token || ''}`);
     if (init?.body) headers.set('Content-Type', 'application/json');
-    return read<T>(await fetch(path, { ...init, headers, cache: 'no-store' }), fallback);
+    const response = await fetch(path, { ...init, headers, cache: 'no-store' }).catch((cause) => { throw connectionProblem(cause, fallback); });
+    return readAnswer<T>(response, fallback);
   }, [token]);
 
   useEffect(() => {
