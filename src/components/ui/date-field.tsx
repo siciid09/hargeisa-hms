@@ -10,13 +10,15 @@ import { formatDateNumeric, parseDayMonthYear } from '@/lib/dates';
 type Props = {
   value?: string; defaultValue?: string; onChange?: (iso: string) => void; name?: string; required?: boolean;
   min?: string; max?: string; disabled?: boolean; id?: string; 'aria-label'?: string; 'aria-invalid'?: boolean | 'true' | 'false'; 'aria-describedby'?: string; className?: string;
+  /** Clicking the box itself also opens the calendar (the button on the right always does). */
+  openOnClick?: boolean;
 };
 const WEEK = ['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr']; // the Somaliland working week starts on Saturday
 const pad = (n: number) => String(n).padStart(2, '0');
 const isoOf = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
 const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(new Date());
 
-export function DateField({ value, defaultValue = '', onChange, name, required, min, max, disabled, id, className = '', ...rest }: Props) {
+export function DateField({ value, defaultValue = '', onChange, name, required, min, max, disabled, id, className = '', openOnClick, ...rest }: Props) {
   const controlled = value !== undefined;
   const [inner, setInner] = useState(defaultValue);
   const iso = controlled ? value : inner;
@@ -63,7 +65,7 @@ export function DateField({ value, defaultValue = '', onChange, name, required, 
 
   return <div ref={wrap} className={`ds-date ${className}`}>
     <input id={inputId} type="text" inputMode="numeric" autoComplete="off" placeholder="dd/mm/yyyy" value={text} disabled={disabled} required={required}
-      aria-label={rest['aria-label']} aria-describedby={rest['aria-describedby']} aria-invalid={error || rest['aria-invalid'] === true || rest['aria-invalid'] === 'true' ? true : undefined} onChange={(e) => typed(e.target.value)} onBlur={() => { if (!error && iso) setText(formatDateNumeric(iso)); }}
+      aria-label={rest['aria-label']} aria-describedby={rest['aria-describedby']} aria-invalid={error || rest['aria-invalid'] === true || rest['aria-invalid'] === 'true' ? true : undefined} onChange={(e) => typed(e.target.value)} onClick={openOnClick ? () => { if (!open) { setMonth((iso || todayIso()).slice(0, 7)); setOpen(true); } } : undefined} onBlur={() => { if (!error && iso) setText(formatDateNumeric(iso)); }}
       onKeyDown={(e) => { if (e.key === 'ArrowDown' && e.altKey === false && !open) { e.preventDefault(); setMonth((iso || todayIso()).slice(0, 7)); setOpen(true); } }} />
     <button type="button" className="ds-date-button" aria-hidden="true" tabIndex={-1} title="Choose a date" disabled={disabled} onClick={() => { setMonth((iso || todayIso()).slice(0, 7)); setOpen((v) => !v); }}><Icon name="calendar" size={17} /></button>
     {name && <input type="hidden" name={name} value={iso} />}
