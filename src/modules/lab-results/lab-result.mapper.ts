@@ -6,6 +6,7 @@ export interface LabResultRow {
   patient_name?: string;
   medical_record_number?: string;
   test_names?: string | null;
+  values_summary?: string | null;
   ordered_test_name?: string | null;
   ordered_test_code?: string | null;
   test_catalog_id?: string | null;

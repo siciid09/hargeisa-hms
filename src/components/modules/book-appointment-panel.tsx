@@ -5,7 +5,7 @@
 // (one click) → calendar (green = free slots, grey = full) → free times → reason → Book.
 // Confirmation shows the appointment reference and a printable slip. Warns when the patient
 // already has an appointment that day. Follow-up buttons: in 1 week, 2 weeks, 1 month.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Icon } from '@/components/ui/icon';
 import { LengthHint } from '@/components/ui/length-hint';
 import { APPOINTMENT_TYPES, APPOINTMENT_TYPE_LABELS, appointmentTypeLabel } from '@/lib/appointment-types';
@@ -45,6 +45,8 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked, resche
   const [existing, setExisting] = useState<Booked[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [tried, setTried] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const [booked, setBooked] = useState<{ id: string; reference: string; slot: Slot; clinic: Clinic; reason: string; type: string } | null>(null);
   const [jumpTo, setJumpTo] = useState('');
 
@@ -119,7 +121,7 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked, resche
 
   const missing = !clinic ? 'Choose the clinic.' : !slot ? 'Choose a free time (green days on the calendar).' : !type ? 'Choose the appointment type.' : reschedule && changeReason.trim().length < 3 ? 'Write why the appointment is moved (at least 3 characters).' : '';
   async function book() {
-    if (missing || !slot || !clinic) { setError(missing); return; }
+    if (missing || !slot || !clinic) { setError(missing); setTried(true); bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     setBusy(true); setError('');
     try {
       const body = JSON.stringify({
@@ -133,7 +135,7 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked, resche
       setBooked({ id: created.id, reference: created.metadata?.appointmentReference ?? 'Booked', slot, clinic, reason: reason.trim(), type });
       setExisting((list) => [{ id: created.id, scheduledStart: slot.start, scheduledEnd: slot.end, status: 'booked', departmentName: clinic.name, providerName: slot.providerName }, ...list]);
       onBooked?.();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The appointment could not be booked.'); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The appointment could not be booked.'); bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); }
     finally { setBusy(false); }
   }
 
@@ -171,7 +173,8 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked, resche
           <button type="button" onClick={() => { setBooked(null); setSlot(null); setReason(''); setType(''); }} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Book another</button>
           <button type="button" onClick={onClose} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Done</button>
         </div>
-      </div> : <div className="flex-1 space-y-5 overflow-y-auto p-5">
+      </div> : <div ref={bodyRef} className="flex-1 space-y-5 overflow-y-auto p-5">
+        {error && <p role="alert" className="rounded-xl border-2 border-rose-400 bg-rose-50 p-3 text-base font-semibold text-rose-900">{error}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-semibold text-slate-700">Clinic
             <select className={field} value={clinicId} onChange={(e) => { setClinicId(e.target.value); setDoctorId(''); setSlot(null); setSelectedDate(''); }}>
@@ -239,11 +242,10 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked, resche
           <label className="block text-sm font-semibold text-slate-700">Reason<textarea className={`${field} py-2`} rows={2} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Follow-up after lab results" /></label>
           {reschedule && <label className="block text-sm font-semibold text-slate-700">Why is it moved? (required)<textarea className={`${field} py-2`} rows={2} maxLength={1000} value={changeReason} onChange={(e) => { setChangeReason(e.target.value); setError(''); }} placeholder="e.g. Patient asked for a later day" /><LengthHint value={changeReason} min={3} /></label>}
         </>}
-        {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
       </div>}
 
       {!booked && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 p-4">
-        {missing && <p id="booking-missing" className="mr-auto text-sm text-slate-600">{missing}</p>}
+        {missing && <p id="booking-missing" className={`mr-auto text-sm ${tried ? 'font-semibold text-rose-800' : 'text-slate-600'}`}>{missing}</p>}
         <button type="button" onClick={onClose} className="min-h-11 rounded-xl px-4 text-sm btn-tone btn-secondary">Cancel</button>
         <button type="button" disabled={busy} aria-describedby={missing ? 'booking-missing' : undefined} onClick={() => void book()} className="min-h-11 rounded-xl px-6 text-base btn-tone btn-confirm">{busy ? 'Saving…' : reschedule ? 'Reschedule' : 'Book'}</button>
       </footer>}

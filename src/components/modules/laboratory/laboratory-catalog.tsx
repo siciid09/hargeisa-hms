@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { catalogProblem } from '@/lib/lab-catalog-rules';
+import { SPECIMEN_TYPES } from '@/lib/specimen-types';
 import { LAB_PAGE_SIZE, fieldText, labRequest, queryPath, useDebouncedValue, useLabPage } from './laboratory-api';
 import { ActionButton, LabEmpty, LabLoading, LabNotice, LabPagination, LaboratoryDialog, SectionHeading, SelectField, StatusPill, formErrorText } from './laboratory-shared';
 
@@ -80,7 +82,7 @@ export function LaboratoryCatalog({ token, permissions }: Props) {
       } catch (cause) { setError(formErrorText(cause)); }
       finally { setBusy(false); }
     }}/ >}
-    {dialog === 'detail' && editing && <LaboratoryDialog title="Catalog test detail" description="Test details." onClose={() => setDialog(null)}><dl className="lab-detail-grid">{[
+    {dialog === 'detail' && editing && <LaboratoryDialog title="Test" description="Test details." onClose={() => setDialog(null)}><dl className="lab-detail-grid">{[
       ['Code', v(editing, 'code')], ['Name', v(editing, 'name')], ['Category', v(editing, 'category') || '—'], ['Specimen type', v(editing, 'specimenType', 'specimen_type') || '—'],
       ['Unit', v(editing, 'unit') || '—'], ['Reference range', v(editing, 'referenceRangeText', 'reference_range_text') || '—'], ['Turnaround', rowNumber(editing, 'turnaroundMinutes', 'turnaround_minutes') == null ? '—' : `${rowNumber(editing, 'turnaroundMinutes', 'turnaround_minutes')} minutes`], ['Billing price', `${billingPrice(editing.price)} (set in Billing → Pricing)`], ['State', editing.active === true ? 'Active' : 'Inactive'],
     ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></LaboratoryDialog>}
@@ -95,6 +97,7 @@ function CatalogFormDialog({ row, busy, error, onClose, onError, onSubmit }: { r
   function change(key: keyof CatalogForm, value: string | boolean) { setForm((current) => ({ ...current, [key]: value })); }
   function submit(event: React.FormEvent) {
     event.preventDefault(); onError('');
+    const bad = catalogProblem(form.code, form.name); if (bad) { onError(bad); return; }
     const turnaround = form.turnaroundMinutes.trim() ? Number(form.turnaroundMinutes) : null;
     if (turnaround !== null && (!Number.isInteger(turnaround) || turnaround < 0)) { onError('Turnaround time must be a whole number of minutes, zero or greater.'); return; }
     void onSubmit({ code: form.code.trim(), name: form.name.trim(), category: form.category.trim() || null, specimenType: form.specimenType.trim() || null, unit: form.unit.trim() || null, referenceRangeText: form.referenceRangeText.trim() || null, turnaroundMinutes: turnaround, active: form.active });
@@ -102,7 +105,7 @@ function CatalogFormDialog({ row, busy, error, onClose, onError, onSubmit }: { r
   return <LaboratoryDialog title={row ? 'Edit catalog test' : 'Create catalog test'} description="Set the clinical test definition and reference values." onClose={onClose} closeDisabled={busy}><form className="lab-form" onSubmit={submit}>
     {error && <LabNotice>{error}</LabNotice>}
     <div className="lab-form-grid"><label className="lab-field"><span>Code <b className="lab-required">*</b></span><input value={form.code} onChange={(event) => change('code', event.target.value)} maxLength={100} required/></label><label className="lab-field"><span>Name <b className="lab-required">*</b></span><input value={form.name} onChange={(event) => change('name', event.target.value)} maxLength={255} required/></label>
-      <label className="lab-field"><span>Category</span><input value={form.category} onChange={(event) => change('category', event.target.value)} maxLength={100}/></label><label className="lab-field"><span>Specimen type</span><input value={form.specimenType} onChange={(event) => change('specimenType', event.target.value)} maxLength={100}/></label><label className="lab-field"><span>Unit</span><input value={form.unit} onChange={(event) => change('unit', event.target.value)} maxLength={100}/></label><label className="lab-field"><span>Reference range</span><input value={form.referenceRangeText} onChange={(event) => change('referenceRangeText', event.target.value)} maxLength={500}/></label><label className="lab-field"><span>Turnaround (minutes)</span><input type="number" min="0" step="1" value={form.turnaroundMinutes} onChange={(event) => change('turnaroundMinutes', event.target.value)}/></label><div className="lab-field"><span>Billing price</span><p className="text-sm text-slate-700">{row ? billingPrice(row.price) : 'Set after saving'} · <a href="/billing?tab=Pricing" className="font-semibold underline">set in Billing → Pricing</a> (service LAB-{(form.code || 'CODE').toUpperCase()})</p></div></div>
+      <label className="lab-field"><span>Category</span><input value={form.category} onChange={(event) => change('category', event.target.value)} maxLength={100}/></label><label className="lab-field"><span>Specimen type</span><select value={form.specimenType} onChange={(event) => change('specimenType', event.target.value)}><option value="">Choose…</option>{[...new Set([...SPECIMEN_TYPES, ...(form.specimenType ? [form.specimenType] : [])])].map((t) => <option key={t} value={t}>{t}</option>)}</select></label><label className="lab-field"><span>Unit</span><input value={form.unit} onChange={(event) => change('unit', event.target.value)} maxLength={100}/></label><label className="lab-field"><span>Reference range</span><input value={form.referenceRangeText} onChange={(event) => change('referenceRangeText', event.target.value)} maxLength={500}/></label><label className="lab-field"><span>Turnaround (minutes)</span><input type="number" min="0" step="1" value={form.turnaroundMinutes} onChange={(event) => change('turnaroundMinutes', event.target.value)}/></label><div className="lab-field"><span>Billing price</span><p className="text-sm text-slate-700">{row ? billingPrice(row.price) : 'Set after saving'} · <a href="/billing?tab=Pricing" className="font-semibold underline">set in Billing → Pricing</a> (service LAB-{(form.code || 'CODE').toUpperCase()})</p></div></div>
     <label className="lab-checkbox"><input type="checkbox" checked={form.active} onChange={(event) => change('active', event.target.checked)}/> Active in the catalog</label>
     <div className="lab-dialog-actions"><ActionButton onClick={onClose} disabled={busy}>Close</ActionButton><ActionButton variant="primary" type="submit" disabled={busy}>{busy ? 'Saving…' : row ? 'Save changes' : 'Create test'}</ActionButton></div>
   </form></LaboratoryDialog>;

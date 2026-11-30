@@ -2,6 +2,7 @@ export interface LabResult {
   patientName?: string;
   mrn?: string;
   testNames?: string | null;
+  valuesSummary?: string | null;
   orderedTestName?: string | null;
   orderedTestCode?: string | null;
   testCatalogId?: string | null;

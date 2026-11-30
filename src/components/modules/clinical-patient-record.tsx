@@ -13,7 +13,7 @@ import { humanizeLabel } from '@/lib/labels';
 import { ENCOUNTER_TYPES, SERVICE_TYPES, ENCOUNTER_PRIORITIES, DISCHARGE_DISPOSITIONS_SHORT, NOTE_TYPES, ALLERGY_TYPES, ALLERGY_CLINICAL_STATUSES, CONDITION_CLINICAL_STATUSES, VERIFICATION_STATUSES, CONDITION_CATEGORIES, SEVERITIES, DOSE_UNITS, DISPENSE_UNITS, ROUTES, FREQUENCIES, DISPENSE_STATUSES, HANDOVER_TYPES, PARTICIPANT_ROLES, LOCATION_STATUSES, optionsFor } from '@/lib/form-options';
 
 type Row = Record<string, unknown>;
-type CollectionKey = 'encounters' | 'notes' | 'allergies' | 'conditions' | 'medicationRequests' | 'administrations' | 'dispenses' | 'catalog' | 'procedures' | 'handovers' | 'observations' | 'appointments';
+type CollectionKey = 'encounters' | 'notes' | 'allergies' | 'conditions' | 'medicationRequests' | 'administrations' | 'dispenses' | 'catalog' | 'procedures' | 'handovers' | 'observations' | 'appointments' | 'labResults';
 type ReferenceKey = 'facilities' | 'departments' | 'locations' | 'staff';
 type SectionKey = 'overview' | 'encounters' | 'notes' | 'allergies' | 'conditions' | 'medications' | 'procedures' | 'handovers' | 'observations' | 'insurance' | 'timeline' | 'audit';
 type Collection = { state: 'loading' | 'ready' | 'denied' | 'error'; rows: Row[]; message?: string };
@@ -21,7 +21,7 @@ type PatientAuditCollection = Collection & { patientId: string };
 type ApiEnvelope<T> = { success?: boolean; data?: T; error?: { message?: string } };
 
 const blankCollection: Collection = { state: 'loading', rows: [] };
-const collectionKeys: CollectionKey[] = ['encounters', 'notes', 'allergies', 'conditions', 'medicationRequests', 'administrations', 'dispenses', 'catalog', 'procedures', 'handovers', 'observations', 'appointments'];
+const collectionKeys: CollectionKey[] = ['encounters', 'notes', 'allergies', 'conditions', 'medicationRequests', 'administrations', 'dispenses', 'catalog', 'procedures', 'handovers', 'observations', 'appointments', 'labResults'];
 
 const paths: Record<CollectionKey, (patientId: string) => string> = {
   encounters: (id) => `/api/v1/encounters?${new URLSearchParams({ patientId: id, page: '1', limit: '20' })}`,
@@ -35,6 +35,7 @@ const paths: Record<CollectionKey, (patientId: string) => string> = {
   procedures: (id) => `/api/v1/patients/${encodeURIComponent(id)}/procedures?page=1&limit=20`,
   handovers: (id) => `/api/v1/clinical-handovers?${new URLSearchParams({ patientId: id, limit: '20', offset: '0' })}`,
   observations: (id) => `/api/v1/patients/${encodeURIComponent(id)}/observations?page=1&limit=20`,
+  labResults: (id) => `/api/v1/lab-results?${new URLSearchParams({ patientId: id, limit: '20', offset: '0' })}`,
   appointments: (id) => `/api/v1/appointments?${new URLSearchParams({ patientId: id, page: '1', limit: '12', scheduledOrder: 'desc' })}`,
 };
 
@@ -43,7 +44,7 @@ const permissions: Record<CollectionKey, string> = {
   medicationRequests: 'medication_requests.read', administrations: 'medication_administrations.read',
   conditions: 'conditions.read',
   dispenses: 'medication_dispenses.read', catalog: 'medications.read', procedures: 'procedures.read',
-  handovers: 'clinical_handovers.read', observations: 'observations.read', appointments: 'appointments.read',
+  handovers: 'clinical_handovers.read', observations: 'observations.read', appointments: 'appointments.read', labResults: 'lab_results.read',
 };
 
 const sections: { key: SectionKey; label: string; icon: string; permissions?: string[] }[] = [
@@ -635,6 +636,7 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
           <StatePanel title="Allergies" collection={data.allergies} emptyText="No allergies recorded."><ul className="divide-y divide-slate-100">{data.allergies.rows.slice(0, 5).map((row) => <li key={text(row, 'id')} className="py-3 first:pt-0 last:pb-0"><p className="text-base font-semibold text-slate-900">{text(row, 'substanceName', 'substance_name')}</p><p className="mt-1 text-sm text-slate-600">{[human(text(row, 'criticality')), human(text(row, 'clinicalStatus', 'clinical_status')), text(row, 'reactionSummary', 'reaction_summary')].filter(Boolean).join(' · ') || 'No additional allergy details recorded.'}</p></li>)}</ul></StatePanel>
           <StatePanel title="Recent clinical notes" collection={data.notes} emptyText="No clinical notes recorded."><ul className="divide-y divide-slate-100">{data.notes.rows.slice(0, 4).map((row) => <li key={text(row, 'id')} className="py-3 first:pt-0 last:pb-0"><p className="text-base font-semibold text-slate-900">{text(row, 'title') || human(text(row, 'noteType', 'note_type'))}</p><p className="mt-1 text-sm text-slate-600">{[human(text(row, 'status')), get(row, 'confidential') === true ? 'Confidential' : ''].filter(Boolean).join(' · ')} · {dateTime(get(row, 'createdAt', 'created_at'))}</p></li>)}</ul></StatePanel>
           <StatePanel title="Appointments" collection={data.appointments} emptyText="No appointments recorded."><ul className="divide-y divide-slate-100">{data.appointments.rows.slice(0, 4).map((row) => <li key={text(row, 'id')} className="py-3 first:pt-0 last:pb-0"><p className="text-base font-semibold text-slate-900">{text(row, 'appointmentType', 'appointment_type') || text(row, 'serviceCode', 'service_code') || 'Appointment'}</p><p className="mt-1 text-sm text-slate-600">{[text(row, 'providerName', 'provider_name'), text(row, 'departmentName', 'department_name'), text(row, 'facilityName', 'facility_name')].filter(Boolean).join(' · ') || human(text(row, 'status'))}</p><p className="mt-1 text-sm text-slate-500">{dateTime(get(row, 'scheduledStart', 'scheduled_start'))}</p></li>)}</ul></StatePanel>
+          <StatePanel title="Laboratory results" collection={{ ...data.labResults, rows: data.labResults.rows.filter((row) => ['preliminary', 'final', 'corrected'].includes(text(row, 'resultStatus'))) }} emptyText="No laboratory results yet.">{/* Owner 2026-11-30: released results are shown before verification, clearly marked. */}<ul className="divide-y divide-slate-100">{data.labResults.rows.filter((row) => ['preliminary', 'final', 'corrected'].includes(text(row, 'resultStatus'))).slice(0, 8).map((row) => <li key={text(row, 'id')} className="py-3 first:pt-0 last:pb-0"><p className="text-base font-semibold text-slate-900">{text(row, 'orderedTestName') || 'Laboratory test'}: {text(row, 'valuesSummary') || text(row, 'resultText') || 'see the result'}</p><p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">{get(row, 'criticalResult') === true && <span className="rounded-full bg-rose-700 px-2 py-0.5 font-bold text-white">Critical</span>}<span className={`rounded-full px-2 py-0.5 font-semibold ${text(row, 'resultStatus') === 'preliminary' ? 'bg-amber-100 text-amber-950' : 'bg-emerald-100 text-emerald-900'}`}>{text(row, 'resultStatus') === 'preliminary' ? 'Not verified yet' : text(row, 'resultStatus') === 'corrected' ? 'Corrected' : 'Verified'}</span>{dateTime(get(row, 'resultedAt', 'createdAt'))}</p></li>)}</ul></StatePanel>
           <StatePanel title="Prescriptions" collection={data.medicationRequests} emptyText="No medication requests recorded."><ul className="divide-y divide-slate-100">{data.medicationRequests.rows.slice(0, 4).map((row) => <li key={text(row, 'id')} className="py-3 first:pt-0 last:pb-0"><p className="text-base font-semibold text-slate-900">{text(row, 'medicationGenericName', 'medication_generic_name') || text(row, 'medicationName', 'medication_name') || text(row, 'prescriptionNumber', 'prescription_number') || 'Medication request'}</p><p className="mt-1 text-sm text-slate-600">{[human(text(row, 'status')), text(row, 'doseText', 'dose_text'), text(row, 'route')].filter(Boolean).join(' · ')}</p><p className="mt-1 text-sm text-slate-500">{dateTime(get(row, 'authoredAt', 'authored_at'))}</p></li>)}</ul></StatePanel>
         </div>}
 

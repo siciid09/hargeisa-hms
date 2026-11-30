@@ -44,8 +44,8 @@ export function LaboratoryOverview({ token, permissions, onOpen }: LabOverviewPr
       enqueue('/api/v1/specimens', 'status', 'processing', 'processing-specimens', 'Specimens processing', 'Processing workflow', 'specimens', 'processing');
     }
     if (permissions.has('lab_results.read')) {
-      enqueue('/api/v1/lab-results', 'resultStatus', 'preliminary', 'verification-results', 'Awaiting verification', 'Preliminary results', 'results', 'preliminary');
-      enqueue('/api/v1/lab-results', 'criticalResult', 'true', 'critical-results', 'Critical results', 'Open to review notification state', 'results', '', true);
+      enqueue('/api/v1/lab-results', 'resultStatus', 'preliminary', 'verification-results', 'Waiting to be verified', 'Released, not verified yet', 'results', 'preliminary');
+      enqueue('/api/v1/lab-results', 'criticalResult', 'true', 'critical-results', 'Critical results', 'Check that the doctor was told', 'results', '', true);
     }
 
     const recentRequest = permissions.has('lab_results.read')
@@ -68,21 +68,21 @@ export function LaboratoryOverview({ token, permissions, onOpen }: LabOverviewPr
   }, [permissions, revision, token]);
 
   return <div className="lab-overview">
-    <SectionHeading title="Operational overview" description="Live work queue totals from the Laboratory services." action={<button type="button" className="lab-button lab-button-secondary btn-tone btn-secondary" onClick={reload} disabled={loading}>Refresh</button>}/>
+    <SectionHeading title="Today in the laboratory" description="Work waiting now. Press a box to open its list." action={<button type="button" className="lab-button lab-button-secondary btn-tone btn-secondary" onClick={reload} disabled={loading}>Refresh</button>}/>
     {error && <LabNotice kind="error" onDismiss={() => setError('')}>{error}</LabNotice>}
     {loading && metrics.length === 0 ? <div className="lab-overview-loading"><LabLoading label="Loading Laboratory work queues"/></div>
-      : metrics.length === 0 ? <LabEmpty title="No Laboratory queues available" detail="Your account does not have read access to a Laboratory work queue."/>
+      : metrics.length === 0 ? <LabEmpty title="No Laboratory queues available" detail="Your role cannot see the laboratory lists."/>
         : <div className="lab-metric-grid">{metrics.map((metric) => <button type="button" className="lab-metric-card" key={metric.id} onClick={() => onOpen(metric.tab, metric.critical ? 'critical' : metric.status)}>
           <span className="lab-metric-label">{metric.label}</span><strong aria-live="polite">{metric.count.toLocaleString()}</strong><small>{metric.detail}</small>
         </button>)}</div>}
 
     {permissions.has('lab_results.read') && <section className="lab-recent-section" aria-labelledby="lab-recent-title">
-      <div className="lab-recent-heading"><div><h2 id="lab-recent-title">Recent results</h2><p>Latest results returned by the Laboratory service.</p></div><button type="button" className="lab-text-button btn-tone btn-view" onClick={() => onOpen('results')}>Open results</button></div>
+      <div className="lab-recent-heading"><div><h2 id="lab-recent-title">Recent results</h2><p>The newest results.</p></div><button type="button" className="lab-text-button btn-tone btn-view" onClick={() => onOpen('results')}>Open results</button></div>
       {loading && recent.length === 0 ? <LabLoading label="Loading recent results"/>
         : recent.length === 0 ? <p className="lab-muted">No results are available yet.</p>
           : <div className="lab-table-scroll"><table className="lab-table"><caption className="lab-visually-hidden">Recent laboratory results</caption><thead><tr><th>Patient</th><th>Test</th><th>Status</th><th>Reported</th><th>Critical</th></tr></thead><tbody>{recent.map((row) => <tr key={String(row.id)}>
-            <td><strong>{String(row.patientName || row.patientId || 'Patient unavailable')}</strong>{Boolean(row.mrn) && <small>{String(row.mrn)}</small>}</td>
-            <td><strong>{String(row.orderedTestName || 'Legacy test not recorded')}</strong>{Boolean(row.orderedTestCode) && <small>{String(row.orderedTestCode)}</small>}</td>
+            <td><strong>{String(row.patientName || 'Patient')}</strong>{Boolean(row.mrn) && <small>{String(row.mrn)}</small>}</td>
+            <td><strong>{String(row.orderedTestName || 'Test not recorded')}</strong>{Boolean(row.orderedTestCode) && <small>{String(row.orderedTestCode)}</small>}</td>
             <td><StatusPill status={String(row.resultStatus || 'unknown')}/></td>
             <td>{formatLabDate(row.resultedAt || row.createdAt)}</td>
             <td>{row.criticalResult ? <StatusPill status="critical" critical/> : '—'}</td>

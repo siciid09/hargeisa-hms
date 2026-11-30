@@ -72,6 +72,7 @@ export function EmergencyTriageWorkspace() {
   const [episodeHistoryEventId, setEpisodeHistoryEventId] = useState('');
   const [assessmentHistory, setAssessmentHistory] = useState<EmergencyTriageHistoryEntry[]>([]);
   const [assessmentHistoryId, setAssessmentHistoryId] = useState('');
+  const [range, setRange] = useState<'day' | 'all'>('day');
   const [queueState, setQueueState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -157,7 +158,7 @@ export function EmergencyTriageWorkspace() {
     return () => { active = false; };
   }, [canReadTriage, currentAssessment, refreshKey, token]);
 
-  async function submit(event: FormEvent<HTMLFormElement>, path: string, method = 'POST', expectedVersion?: number, omit: string[] = []) {
+  async function submit(event: FormEvent<HTMLFormElement>, path: string, method = 'POST', expectedVersion?: number, omit: string[] = [], success = 'Saved.') {
     event.preventDefault();
     if (!token) return;
     setBusy(true); setNotice(''); setError('');
@@ -170,7 +171,7 @@ export function EmergencyTriageWorkspace() {
       if (payload.painScore !== undefined) payload.painScore = payload.painScore === '' ? null : Number(payload.painScore);
       if (expectedVersion !== undefined) payload.expectedVersion = expectedVersion;
       await api(token, path, { method, headers: { 'Idempotency-Key': idempotencyKey(), 'X-Request-Id': idempotencyKey() }, body: JSON.stringify(payload) });
-      setNotice('Saved.');
+      setNotice(success);
       refresh();
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'The action could not be completed.'); }
     finally { setBusy(false); }
@@ -282,6 +283,12 @@ export function EmergencyTriageWorkspace() {
 
   if (!shell) return <DsPage area="auto" aria-busy="true" className="mx-auto max-w-7xl px-4 py-8"><div className={`${panel} p-6`} role="status"><h1 className="text-lg font-semibold text-slate-900">Loading Emergency…</h1></div></DsPage>;
 
+  // Note 19: the list opens on the last 24 hours; anyone waiting longer is counted above it, never just hidden.
+  const DAY = 24 * 60;
+  const older = events.filter((row) => (waitingMinutes(row, now) ?? 0) >= DAY);
+  const shownEvents = range === 'all' ? events : events.filter((row) => (waitingMinutes(row, now) ?? 0) < DAY || str(row, 'id', '') === selectedId);
+  const cardStatus = (row: Row) => str(row, 'workflowStatus', '') === 'awaiting_triage' && acuityOf(row) ? 'Triage not finished' : STATUS_LABEL[str(row, 'workflowStatus', '')] ?? humanize(str(row, 'workflowStatus', ''));
+  const openTriage = (id: string) => { setSelectedId(id); window.setTimeout(() => { const form = document.getElementById('triage-panel'); form?.scrollIntoView({ block: 'start', behavior: 'smooth' }); form?.querySelector<HTMLElement>('select, input, textarea')?.focus({ preventScroll: true }); }, 250); };
   const status = str(selected, 'workflowStatus', '');
   const selectedAcuity = selected ? acuityOf(selected) : null;
   const arrival = (selected?.arrival ?? null) as ArrivalDetails | null;
@@ -303,21 +310,27 @@ export function EmergencyTriageWorkspace() {
       <section aria-label="Emergency queue" className="space-y-3">
         <div className="flex items-center justify-between"><h2 className="text-lg font-bold text-slate-900">Queue</h2><button className={`${secondary} btn-tone btn-secondary`} type="button" onClick={refresh}>Refresh</button></div>
         <ul className="flex flex-wrap gap-2 text-xs" aria-label="Acuity colours">{[1, 2, 3, 4, 5].map((level) => <li key={level} className={`rounded-full px-2 py-0.5 font-bold ${ACUITY[level].chip}`}>{level} {ACUITY[level].label}</li>)}</ul>
+        <div role="group" aria-label="Show" className="flex flex-wrap gap-2">{([['day', `Last 24 hours (${events.length - older.length})`], ['all', `Everyone (${events.length})`]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={range === value} onClick={() => setRange(value)} className={`min-h-10 rounded-full border px-4 text-sm font-semibold ${range === value ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-800'}`}>{label}</button>)}</div>
+        {range === 'day' && older.length > 0 && <p role="note" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900"><strong>{older.length} {older.length === 1 ? 'patient has' : 'patients have'} waited more than 24 hours.</strong> <button type="button" className="font-semibold underline" onClick={() => setRange('all')}>Show them</button></p>}
         {queueState === 'loading' && events.length === 0 ? <p className={`${panel} p-6 text-center text-sm text-slate-500`} role="status">Loading the queue…</p>
           : queueState === 'error' ? <p className={`${panel} p-6 text-sm text-rose-700`}>The queue could not be loaded. Press Refresh.</p>
           : events.length === 0 ? <div className={`${panel} px-4 py-10 text-center`}><p className="text-base font-semibold text-slate-700">Nobody is waiting in Emergency</p>{canCreateEvents && <p className="mt-1 text-sm text-slate-500">Press New arrival or Unknown patient when someone comes in.</p>}</div>
-          : <ul className="space-y-2">{events.map((row) => {
+          : shownEvents.length === 0 ? <p className={`${panel} p-6 text-center text-sm text-slate-700`}>Nobody new in the last 24 hours.</p>
+          : <ul className="space-y-2">{shownEvents.map((row) => {
             const rowId = str(row, 'id', ''); const active = rowId === selectedId; const level = acuityOf(row);
-            return <li key={rowId}><button type="button" onClick={() => setSelectedId(rowId)} aria-current={active ? 'true' : undefined}
-              className={`flex w-full overflow-hidden rounded-xl border bg-white text-left shadow-sm transition ${active ? 'border-blue-500 ring-2 ring-blue-200' : 'border-slate-200 hover:border-slate-300'}`}>
+            const long = (waitingMinutes(row, now) ?? 0) >= DAY; const needsTriage = str(row, 'workflowStatus', '') === 'awaiting_triage' && (canCreateTriage || canUpdateTriage);
+            return <li key={rowId} className={`overflow-hidden rounded-xl border bg-white shadow-sm transition ${active ? 'border-blue-600 ring-2 ring-blue-200' : long ? 'border-rose-400' : 'border-slate-300 hover:border-blue-400'}`}><button type="button" onClick={() => setSelectedId(rowId)} aria-current={active ? 'true' : undefined} title="Open this patient"
+              className="flex w-full cursor-pointer text-left hover:bg-slate-50">
               <span className={`flex w-14 shrink-0 flex-col items-center justify-center text-center ${level ? ACUITY[level].bar : 'bg-slate-200 text-slate-700'}`}><span className="text-2xl font-black leading-none">{level ?? '–'}</span><span className="mt-1 px-1 text-[10px] font-bold leading-tight">{level ? ACUITY[level].label : 'Not triaged'}</span></span>
               <span className="min-w-0 flex-1 p-3">
                 <span className="block truncate text-base font-bold text-slate-900">{patientLabel(row)}</span>
                 <span className="block truncate text-xs text-slate-600">{patientFacts(row)}</span>
                 {str(row, 'chiefComplaint', '') && <span className="mt-1 block truncate text-sm text-slate-700">{str(row, 'chiefComplaint')}</span>}
-                <span className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs"><span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">{STATUS_LABEL[str(row, 'workflowStatus', '')] ?? humanize(str(row, 'workflowStatus', ''))}</span><span className={waitTone(waitingMinutes(row, now))}>waiting {formatWait(waitingMinutes(row, now))}</span></span>
+                <span className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs"><span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">{cardStatus(row)}</span><span className={long ? 'rounded-full bg-rose-700 px-2 py-0.5 font-bold text-white' : waitTone(waitingMinutes(row, now))}>waiting {formatWait(waitingMinutes(row, now))}</span></span>
               </span>
-            </button></li>;
+            </button>
+            {needsTriage && <div className="border-t border-slate-200 p-2"><button type="button" onClick={() => openTriage(rowId)} aria-label={`${acuityOf(row) ? 'Finish triage' : 'Triage'} ${patientLabel(row)}`} className="min-h-11 w-full rounded-lg text-sm font-bold btn-tone btn-confirm">{acuityOf(row) ? 'Finish triage' : 'Triage'}</button></div>}
+            </li>;
           })}</ul>}
       </section>
 
@@ -329,7 +342,7 @@ export function EmergencyTriageWorkspace() {
               <div className="min-w-0">
                 <h2 className="text-2xl font-bold text-slate-900">{patientLabel(selected)}</h2>
                 <p className="mt-1 text-sm text-slate-600">{patientFacts(selected)}{str(selected, 'encounterNumber', '') ? ` · Visit ${str(selected, 'encounterNumber')}` : ''}</p>
-                <p className="mt-2 flex flex-wrap gap-2 text-sm"><Badge tone={selectedAcuity && selectedAcuity <= 2 ? 'red' : 'blue'}>{selectedAcuity ? `Acuity ${selectedAcuity} · ${ACUITY[selectedAcuity].label}` : 'Not triaged yet'}</Badge><Badge>{STATUS_LABEL[status] ?? humanize(status)}</Badge><span className={`self-center ${waitTone(waitingMinutes(selected, now))}`}>In Emergency {formatWait(waitingMinutes(selected, now))}</span></p>
+                <p className="mt-2 flex flex-wrap gap-2 text-sm"><Badge tone={selectedAcuity && selectedAcuity <= 2 ? 'red' : 'blue'}>{selectedAcuity ? `Acuity ${selectedAcuity} · ${ACUITY[selectedAcuity].label}` : 'Not triaged yet'}</Badge><Badge tone={status === 'awaiting_triage' && selectedAcuity ? 'amber' : 'slate'}>{cardStatus(selected)}</Badge><span className={`self-center ${waitTone(waitingMinutes(selected, now))}`}>In Emergency {formatWait(waitingMinutes(selected, now))}</span></p>
                 {str(selected, 'leadStaffName', '') && <p className="mt-2 text-sm text-slate-700">Lead clinician: <strong>{str(selected, 'leadStaffName')}</strong></p>}
               </div>
               <div className="flex flex-wrap gap-2"><Link className={`${secondary} inline-flex items-center`} href={`/clinical/${encodeURIComponent(str(selected, 'patientId', ''))}`}>Patient record</Link><Link className={`${secondary} inline-flex items-center`} href={`/patients/${encodeURIComponent(str(selected, 'patientId', ''))}`}>Patient profile</Link></div>
@@ -339,22 +352,23 @@ export function EmergencyTriageWorkspace() {
           </section>
 
           <div className="grid gap-5 2xl:grid-cols-2">
-            <Section title="Triage" eyebrow="Acuity 1 (most urgent) to 5" action={currentAssessment ? <Badge tone={str(currentAssessment, 'assessmentStatus') === 'finalized' ? 'green' : 'amber'}>{TRIAGE_STATUS[str(currentAssessment, 'assessmentStatus', '')] ?? humanize(str(currentAssessment, 'assessmentStatus', ''))}</Badge> : undefined}>
+            <div id="triage-panel" className="scroll-mt-24"><Section title="Triage" eyebrow="Acuity 1 (most urgent) to 5" action={currentAssessment ? <Badge tone={str(currentAssessment, 'assessmentStatus') === 'finalized' ? 'green' : 'amber'}>{TRIAGE_STATUS[str(currentAssessment, 'assessmentStatus', '')] ?? humanize(str(currentAssessment, 'assessmentStatus', ''))}</Badge> : undefined}>
               {canReadTriage && visibleTriage.length > 0 ? <div className="mb-4 space-y-2">{visibleTriage.map((item) => <div key={str(item, 'id')} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-2"><span><strong className="text-sm text-slate-900">{TRIAGE_TYPE[str(item, 'assessmentType', '')] ?? 'Triage'}</strong><span className="ml-2 text-xs text-slate-500">{displayDate(item.assessedAt)}</span></span><span className="flex items-center gap-2"><Badge tone={str(item, 'assessmentStatus') === 'finalized' ? 'green' : 'slate'}>{TRIAGE_STATUS[str(item, 'assessmentStatus', '')] ?? humanize(str(item, 'assessmentStatus', ''))}</Badge>{item.acuityLevel ? <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${ACUITY[Number(item.acuityLevel)]?.chip ?? ''}`}>Acuity {str(item, 'acuityLevel')}</span> : <span className="text-xs text-slate-500">No acuity yet</span>}</span></div>)}</div> : <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Not triaged yet.</p>}
               {(canCreateTriage || (isDraftAssessment(currentAssessment) && canUpdateTriage)) && !['closed','cancelled','legacy_unclassified'].includes(status) && <form key={`${selectedId}-${str(currentAssessment ?? {}, 'id', 'new')}-${str(currentAssessment ?? {}, 'version', '0')}`} className="grid gap-3" onSubmit={(event) => {
                 const isDraft = currentAssessment && str(currentAssessment, 'assessmentStatus') === 'draft';
                 const route = isDraft ? `/api/v1/triage-assessments/${encodeURIComponent(str(currentAssessment, 'id', ''))}` : `/api/v1/emergency-events/${encodeURIComponent(selectedId)}/triage-assessments`;
-                void submit(event, route, isDraft ? 'PATCH' : 'POST', isDraft ? Number(currentAssessment?.version) : undefined);
+                void submit(event, route, isDraft ? 'PATCH' : 'POST', isDraft ? Number(currentAssessment?.version) : undefined, [], 'Triage saved, but not finished yet. Press Finish triage.');
               }}>
                 <div className="grid gap-3 sm:grid-cols-2"><Field label="Acuity"><select className={input} name="acuityLevel" defaultValue={str(currentAssessment ?? {}, 'acuityLevel', '')}><option value="">Choose…</option>{[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>{level} · {ACUITY[level].label} ({ACUITY[level].colour})</option>)}</select></Field><Field label="How they arrived"><select className={input} name="arrivalModeCode" defaultValue={str(currentAssessment ?? {}, 'arrivalModeCode', 'unknown')}><option value="unknown">Not known</option><option value="walk_in">Walked in</option><option value="ambulance">Ambulance</option><option value="private_vehicle">Private car</option><option value="interfacility_transfer">Transfer from another hospital</option><option value="referral">Referral</option><option value="police">Police</option><option value="other">Other</option></select></Field></div>
                 <div className="grid gap-3 sm:grid-cols-2"><Field label="Pain score (0–10)"><input className={input} name="painScore" type="number" min="0" max="10" step="1" defaultValue={currentAssessment?.painScore == null ? '' : String(currentAssessment.painScore)} /></Field><Field label="Consciousness"><select className={input} name="consciousnessCode" defaultValue={str(currentAssessment ?? {}, 'consciousnessCode', 'unable_to_assess')}><option value="unable_to_assess">Cannot assess</option><option value="alert">Alert</option><option value="responds_to_voice">Responds to voice</option><option value="responds_to_pain">Responds to pain</option><option value="unresponsive">Unresponsive</option></select></Field></div>
                 <Field label="Main complaint"><textarea className={`${input} min-h-20 py-2`} name="chiefComplaint" maxLength={5000} defaultValue={str(currentAssessment ?? {}, 'chiefComplaint', '')} /></Field>
                 <Field label="Triage note"><textarea className={`${input} min-h-16 py-2`} name="notes" maxLength={5000} defaultValue={str(currentAssessment ?? {}, 'notes', '')} /></Field>
+                {currentAssessment && isDraftAssessment(currentAssessment) && <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-950">{currentAssessment.acuityLevel ? 'Triage is saved but not finished. Check it, then press Finish triage.' : 'Triage is not finished. Choose the acuity, press Save triage, then Finish triage.'}</p>}
                 <div className="flex flex-wrap gap-2"><button className={`${primary} btn-tone btn-confirm`} disabled={busy || (!isDraftAssessment(currentAssessment) && !canCreateTriage) || (isDraftAssessment(currentAssessment) && !canUpdateTriage)} type="submit">{isDraftAssessment(currentAssessment) ? 'Save triage' : currentAssessment ? 'Start reassessment' : 'Save triage'}</button>{currentAssessment && isDraftAssessment(currentAssessment) && canUpdateTriage && <button className={`${secondary} btn-tone btn-confirm`} disabled={busy || !currentAssessment.acuityLevel} type="button" title={currentAssessment.acuityLevel ? undefined : 'Choose the acuity and save first'} onClick={() => void command(`/api/v1/triage-assessments/${encodeURIComponent(str(currentAssessment, 'id', ''))}/finalize`, { expectedVersion: Number(currentAssessment.version) }, 'Triage finished.')}>Finish triage</button>}</div>
               </form>}
               {currentAssessment && str(currentAssessment, 'assessmentStatus') === 'finalized' && canUpdateTriage && <div className="mt-3 flex flex-wrap gap-2"><button className={`${secondary} btn-tone btn-confirm`} disabled={busy} type="button" onClick={() => { const reason = window.prompt('Why are you correcting this triage?'); if (!reason?.trim()) return; void command(`/api/v1/triage-assessments/${encodeURIComponent(str(currentAssessment, 'id', ''))}/corrections`, { expectedVersion: Number(currentAssessment.version), reason, acuityLevel: currentAssessment.acuityLevel, chiefComplaint: currentAssessment.chiefComplaint, arrivalModeCode: currentAssessment.arrivalModeCode, painScore: currentAssessment.painScore, consciousnessCode: currentAssessment.consciousnessCode, notes: currentAssessment.notes }); }}>Correct triage</button><button className="min-h-9 rounded-md border border-rose-200 px-3 text-sm font-medium text-rose-700 hover:bg-rose-50 btn-tone btn-danger" disabled={busy} type="button" onClick={() => { const reason = window.prompt('Why is this triage wrong?'); if (reason?.trim()) void command(`/api/v1/triage-assessments/${encodeURIComponent(str(currentAssessment, 'id', ''))}/void`, { expectedVersion: Number(currentAssessment.version), reason }); }}>Mark as entered in error</button></div>}
               <div className="mt-4 border-t border-slate-100 pt-3"><p className="text-xs font-semibold text-slate-500">Triage history</p>{visibleAssessmentHistory.length ? <ol className="mt-2 space-y-2">{visibleAssessmentHistory.map((entry) => <li key={entry.id} className="flex justify-between gap-3 text-xs text-slate-600"><span>{triageHistoryActionLabel(entry)}</span><span>{displayDate(entry.occurred_at)}</span></li>)}</ol> : <p className="mt-2 text-xs text-slate-500">Nothing saved yet.</p>}</div>
-            </Section>
+            </Section></div>
 
             <Section title="Next steps" eyebrow="Doctor, care and outcome">
               <div className="grid gap-4">

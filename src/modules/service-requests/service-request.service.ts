@@ -24,7 +24,8 @@ import type {
 
 export async function createServiceRequestService(
   organizationId: string,
-  payload: unknown
+  payload: unknown,
+  authUserId?: string
 ): Promise<ServiceRequest> {
   const parsed =
     createServiceRequestSchema.safeParse(
@@ -41,6 +42,17 @@ export async function createServiceRequestService(
   const data:
     CreateServiceRequestDTO =
       parsed.data;
+
+  // Who asked for it and for which visit (hand test note 22): when the screen does not say, it is the
+  // signed-in staff member and the patient's open visit.
+  if (!data.requestedByStaffId && authUserId) {
+    const me = await repository.staffIdForLogin(authUserId, organizationId);
+    if (me) data.requestedByStaffId = me;
+  }
+  if (!data.encounterId && authUserId) {
+    const visit = await repository.openVisitFor(data.patientId, data.facilityId, organizationId);
+    if (visit) data.encounterId = visit;
+  }
 
   const facilityExists =
     await repository.facilityBelongsToOrganization(

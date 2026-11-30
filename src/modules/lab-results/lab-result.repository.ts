@@ -558,6 +558,8 @@ export async function searchLabResults(
           lr.critical_notified_at,
           lr.critical_notified_to_staff_id,
           lr.metadata,
+          (SELECT string_agg(concat_ws(' ', CASE WHEN ri.analyte_name IS DISTINCT FROM oi.test_name_snapshot THEN ri.analyte_name || ':' END, COALESCE(ri.value_numeric::text, ri.value_text), ri.unit, CASE WHEN ri.abnormal_flag IN ('low', 'high') THEN '(' || ri.abnormal_flag || ')' END), '; ' ORDER BY ri.sort_order, ri.id)
+             FROM hms.lab_result_items ri WHERE ri.lab_result_id = lr.id) AS values_summary,
           lr.created_at,
           lr.updated_at
         FROM hms.lab_results lr
@@ -588,6 +590,7 @@ export async function searchLabResults(
         patientName: row.patient_name,
         mrn: row.medical_record_number,
         testNames: row.test_names,
+        valuesSummary: row.values_summary ?? null,
         orderedTestName: row.ordered_test_name,
         orderedTestCode: row.ordered_test_code,
         testCatalogId: row.test_catalog_id,

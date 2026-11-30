@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { catalogProblem } from '@/lib/lab-catalog-rules';
+
 const optionalNullableText = (max: number) =>
   z
     .string()
@@ -19,13 +21,15 @@ export const createLabTestCatalogSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .max(100),
+    .max(100)
+    .refine((v) => !catalogProblem(v, undefined), { message: 'The code needs at least 2 characters and at least one letter, for example CBC.' }),
 
   name: z
     .string()
     .trim()
     .min(1)
-    .max(255),
+    .max(255)
+    .refine((v) => !catalogProblem(undefined, v), { message: 'Write the full test name, for example Full blood count.' }),
 
   category:
     optionalNullableText(100),
@@ -79,6 +83,7 @@ export const updateLabTestCatalogSchema =
       .trim()
       .min(1)
       .max(100)
+      .refine((v) => !catalogProblem(v, undefined), { message: 'The code needs at least 2 characters and at least one letter, for example CBC.' })
       .optional(),
 
     name: z
@@ -86,6 +91,7 @@ export const updateLabTestCatalogSchema =
       .trim()
       .min(1)
       .max(255)
+      .refine((v) => !catalogProblem(undefined, v), { message: 'Write the full test name, for example Full blood count.' })
       .optional(),
 
     category:

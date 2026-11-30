@@ -239,7 +239,10 @@ export async function transitionSpecimen(scope: Scope, next: 'collected' | 'rece
 }
 
 export async function releaseResult(scope: Scope, next: 'preliminary' | 'final' | 'cancelled', reason?: string) {
-  return transaction(async (client) => {
+  return transaction((client) => releaseResultInTransaction(client, scope, next, reason));
+}
+
+export async function releaseResultInTransaction(client: PoolClient, scope: Scope, next: 'preliminary' | 'final' | 'cancelled', reason?: string) {
     const found = await client.query<Record<string, unknown>>(`
       SELECT lr.* FROM hms.lab_results lr JOIN hms.patients p ON p.id=lr.patient_id
       WHERE lr.id=$1 AND p.organization_id=$2 FOR UPDATE
@@ -273,7 +276,6 @@ export async function releaseResult(scope: Scope, next: 'preliminary' | 'final' 
       action: `lab_result.${next}`, entityType: 'lab_result', entityId: scope.id,
       oldValues: { resultStatus: row.result_status }, newValues: { resultStatus: next, verifiedByStaffId: staffId }, reason: reason?.trim() });
     return updated.rows[0];
-  });
 }
 
 export async function correctFinalResult(scope: Scope, input: unknown) {
@@ -398,8 +400,49 @@ export async function designateCriticalResult(scope: Scope) {
       patientId: String(row.patient_id), encounterId: row.encounter_id ? String(row.encounter_id) : undefined,
       action: 'lab_result.critical_designated', entityType: 'lab_result', entityId: scope.id,
       oldValues: { criticalResult: row.critical_result }, newValues: { criticalResult: true } });
-    return updated.rows[0];
+    const alerted = row.critical_result ? [] : await alertCriticalResult(client, scope.organizationId, scope.authUserId, scope.id);
+    return { ...updated.rows[0], alerted };
   });
+}
+
+/** Owner decision 2026-11-30: a critical result alerts, in the app and at once, the doctor who ordered the
+ *  test and the active heads of the department that asked for it. Returns the names alerted. Phoning and
+ *  recording the call stays required before verifying. */
+export async function alertCriticalResult(client: PoolClient, organizationId: string, authUserId: string, resultId: string): Promise<string[]> {
+  const people = await client.query<{ name: string }>(`
+    WITH r AS (
+      SELECT lr.id, lr.patient_id, lr.encounter_id, lo.id AS order_id, sr.facility_id,
+        COALESCE(sr.requested_department_id, en.department_id) AS department_id, sr.requested_by_staff_id,
+        COALESCE(oi.test_name_snapshot, 'Laboratory test') AS test_name,
+        CONCAT_WS(' ', p.first_name, p.middle_name, p.last_name) AS patient_name, p.medical_record_number AS mrn
+      FROM hms.lab_results lr JOIN hms.patients p ON p.id = lr.patient_id AND p.organization_id = $1
+      JOIN hms.lab_orders lo ON lo.id = lr.lab_order_id
+      LEFT JOIN hms.service_requests sr ON sr.id = lo.service_request_id
+      LEFT JOIN hms.encounters en ON en.id = COALESCE(lr.encounter_id, lo.encounter_id, sr.encounter_id)
+      LEFT JOIN hms.lab_order_items oi ON oi.id = lr.lab_order_item_id
+      WHERE lr.id = $2),
+    actor AS (SELECT s.id, s.user_id FROM hms.app_users u JOIN hms.staff s ON s.user_id = u.id AND s.organization_id = $1 WHERE u.auth_user_id = $3 LIMIT 1),
+    target AS (
+      SELECT DISTINCT s.id, s.user_id, COALESCE(NULLIF(BTRIM(s.display_name), ''), CONCAT_WS(' ', s.first_name, s.last_name)) AS name
+      FROM hms.staff s JOIN hms.app_users u ON u.id = s.user_id AND u.status = 'active' CROSS JOIN r
+      WHERE s.organization_id = $1 AND lower(btrim(s.employment_status)) = 'active' AND (
+        s.id = r.requested_by_staff_id
+        OR (r.requested_by_staff_id IS NULL AND s.user_id = (SELECT a.user_id FROM hms.audit_logs a WHERE a.organization_id = $1 AND a.action = 'lab_order.created' AND a.entity_type = 'lab_order' AND a.entity_id::text = r.order_id::text ORDER BY a.occurred_at LIMIT 1))
+        OR (r.department_id IS NOT NULL AND EXISTS (
+          SELECT 1 FROM hms.user_roles ur JOIN hms.roles ro ON ro.id = ur.role_id AND ro.code = 'department-head'
+          WHERE ur.user_id = s.user_id AND ur.active AND (ur.starts_at IS NULL OR ur.starts_at <= now()) AND (ur.ends_at IS NULL OR ur.ends_at > now())
+            AND (ur.department_id = r.department_id OR (ur.department_id IS NULL AND EXISTS (
+              SELECT 1 FROM hms.staff_department_assignments sa WHERE sa.staff_id = s.id AND sa.active AND sa.department_id = r.department_id AND (sa.ends_at IS NULL OR sa.ends_at > now()))))))))
+    , sent AS (
+      INSERT INTO hms.notifications (organization_id, facility_id, recipient_user_id, recipient_staff_id, notification_type, title, body, priority, channel, status,
+        source_domain, source_entity_type, source_entity_id, action_path, action_label, created_by_user_id, created_by_staff_id, metadata)
+      SELECT $1, NULL, t.user_id, t.id, 'laboratory.critical_result', left('CRITICAL: ' || r.test_name || ', ' || r.patient_name, 180),
+        left('Critical laboratory result for ' || r.patient_name || ' (' || r.mrn || '): ' || r.test_name || '. Not verified yet. Act now; the laboratory will also phone you.', 2000),
+        'urgent', 'in_app', 'unread', 'laboratory', 'lab_result', r.id, '/laboratory?resultId=' || r.id, 'Open the result', a.user_id, a.id, '{}'::jsonb
+      FROM target t CROSS JOIN r CROSS JOIN actor a RETURNING recipient_staff_id)
+    SELECT t.name FROM target t WHERE t.id IN (SELECT recipient_staff_id FROM sent) ORDER BY t.name`, [organizationId, resultId, authUserId]);
+  await writeAuditEvent(client, { organizationId, authUserId, action: 'lab_result.critical_alert_sent', entityType: 'lab_result', entityId: resultId, newValues: { alerted: people.rows.map((p) => p.name) } });
+  return people.rows.map((p) => p.name);
 }
 
 export async function getResultVersions(organizationId: string, labResultId: string) {

@@ -53,7 +53,8 @@ export async function createServiceRequestHandler(
     const result =
       await service.createServiceRequestService(
         auth.organizationId,
-        body
+        body,
+        auth.userId
       );
 
     await recordAuditEvent({ organizationId: auth.organizationId, authUserId: auth.userId, action: 'SERVICE_REQUEST_CREATED', entityType: 'service_requests', entityId: result.id, patientId: result.patientId, encounterId: result.encounterId ?? undefined, newValues: { status: result.status } });

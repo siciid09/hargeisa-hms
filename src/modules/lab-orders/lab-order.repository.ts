@@ -30,6 +30,14 @@ export async function findLabOrderById(
           p.medical_record_number,
           (SELECT string_agg(oi.test_name_snapshot, ', ' ORDER BY oi.created_at, oi.id)
              FROM hms.lab_order_items oi WHERE oi.lab_order_id=lo.id) AS test_names,
+          (SELECT sr.request_number FROM hms.service_requests sr WHERE sr.id = lo.service_request_id) AS request_number,
+          (SELECT e.encounter_number FROM hms.encounters e WHERE e.id = COALESCE(lo.encounter_id, (SELECT sr.encounter_id FROM hms.service_requests sr WHERE sr.id = lo.service_request_id))) AS encounter_number,
+          -- The requester; orders made before the requester was saved fall back to who created the order.
+          COALESCE(
+            (SELECT COALESCE(NULLIF(BTRIM(s.display_name), ''), CONCAT_WS(' ', s.first_name, s.last_name)) FROM hms.service_requests sr JOIN hms.staff s ON s.id = sr.requested_by_staff_id WHERE sr.id = lo.service_request_id),
+            (SELECT COALESCE(NULLIF(BTRIM(s.display_name), ''), CONCAT_WS(' ', s.first_name, s.last_name)) FROM hms.audit_logs a JOIN hms.staff s ON s.user_id = a.user_id AND s.organization_id = $2
+              WHERE a.organization_id = $2 AND a.action = 'lab_order.created' AND a.entity_type = 'lab_order' AND a.entity_id::text = lo.id::text ORDER BY a.occurred_at LIMIT 1)
+          ) AS requested_by_name,
           lo.encounter_id,
           lo.test_id,
           lo.status,
@@ -259,7 +267,8 @@ export async function createLabOrder(
         VALUES (
           $1,
           $2,
-          $3,
+          -- The visit of the request when the order does not name one (hand test note 22).
+          COALESCE($3::uuid, (SELECT sr.encounter_id FROM hms.service_requests sr WHERE sr.id = $1)),
           $4,
           COALESCE($5, 'draft'),
           COALESCE($6, now()),

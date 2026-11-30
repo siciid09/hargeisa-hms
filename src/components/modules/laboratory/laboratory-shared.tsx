@@ -164,7 +164,7 @@ export function StatusPill({ status, critical = false }: { status: string; criti
   const positive = ['completed', 'processed', 'final', 'corrected', 'received'].includes(normalized);
   const attention = ['preliminary', 'processing', 'collected', 'submitted', 'in progress'].includes(normalized);
   return <span className={`lab-status ${critical ? 'lab-status-critical' : positive ? 'lab-status-positive' : attention ? 'lab-status-attention' : ''}`}>
-    {critical && <span aria-hidden="true">●</span>}{normalized || 'Unknown'}{critical ? ' · critical' : ''}
+    {critical && <span aria-hidden="true">●</span>}{normalized === 'preliminary' ? 'Not verified yet' : normalized === 'final' ? 'Verified' : normalized || 'Unknown'}{critical ? ' · critical' : ''}
   </span>;
 }
 

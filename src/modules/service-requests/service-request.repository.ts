@@ -875,3 +875,18 @@ export async function deleteServiceRequest(
 
   return result.rows[0] ?? null;
 }
+
+/** The staff record of a login, in this organization. */
+export async function staffIdForLogin(authUserId: string, organizationId: string): Promise<string | null> {
+  const result = await query<{ id: string }>(
+    'SELECT s.id FROM hms.app_users u JOIN hms.staff s ON s.user_id = u.id AND s.organization_id = $2 WHERE u.auth_user_id = $1 LIMIT 1', [authUserId, organizationId]);
+  return result.rows[0]?.id ?? null;
+}
+
+/** The patient's newest open visit in this facility. */
+export async function openVisitFor(patientId: string, facilityId: string, organizationId: string): Promise<string | null> {
+  const result = await query<{ id: string }>(
+    `SELECT e.id FROM hms.encounters e JOIN hms.facilities f ON f.id = e.facility_id AND f.organization_id = $3
+      WHERE e.patient_id = $1 AND e.facility_id = $2 AND e.status = 'in_progress' ORDER BY e.started_at DESC NULLS LAST LIMIT 1`, [patientId, facilityId, organizationId]);
+  return result.rows[0]?.id ?? null;
+}
