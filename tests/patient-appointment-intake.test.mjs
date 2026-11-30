@@ -290,6 +290,7 @@ test('synthetic patient registration can proceed to an organization-scoped appoi
 
   const patientResponse = await patientRoute.POST(jsonRequest('http://localhost/api/v1/patients', {
     first_name: 'Synthetic Intake Patient',
+    no_phone_reason: 'Synthetic patient',
   }));
   const patientBody = await responseBody(patientResponse);
   assert.equal(patientResponse.status, 201);
@@ -325,6 +326,16 @@ test('synthetic patient registration can proceed to an organization-scoped appoi
     departmentId: availabilityCheck.departmentId,
   }, { organizationId, staffId: providerStaffId, facilityId, departmentId });
   assert.ok(state.calls.some((call) => call.type === 'appointment-audit' && call.event.organizationId === organizationId));
+});
+
+test('registration needs a phone, or a reason why there is none (owner decision 2026-11-30)', async () => {
+  reset({ permissions: new Set(['patients.create']) });
+  for (const extra of [{}, { no_phone_reason: 'x' }, { contacts: [{ contact_type: 'email', contact_value: 'a@example.com' }] }]) {
+    const refused = await patientRoute.POST(jsonRequest('http://localhost/api/v1/patients', { first_name: 'Synthetic Patient', ...extra }));
+    assert.equal(refused.status, 422);
+    assert.match((await responseBody(refused)).error.message, /Enter the phone number/);
+  }
+  assert.equal(state.calls.some((call) => call.type === 'create-patient'), false);
 });
 
 test('patient registration rejects invalid or caller-supplied identity fields before repository writes', async () => {

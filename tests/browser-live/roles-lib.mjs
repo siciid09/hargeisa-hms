@@ -92,7 +92,7 @@ export async function settle(page, maxMs = 6_000) {
   }
 }
 
-const BASE_API = 'http://localhost:3000/api/v1';
+const BASE_API = `${process.env.HMS_BASE_URL ?? 'http://localhost:3000'}/api/v1`;
 const tokenCache = {};
 /** Node-side API client for test set-up as a TEST- role (same rules as the UI). */
 export async function apiAs(role) {
@@ -116,6 +116,8 @@ export async function apiAs(role) {
   return async (method, path, body) => {
     const headers = { Authorization: `Bearer ${tokenCache[role]}`, 'Idempotency-Key': crypto.randomUUID() };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
+    // The phone is required at registration; set-up patients without one state the reason.
+    if (method === 'POST' && path === '/patients' && body && !(body.contacts ?? []).some((c) => c.contact_type === 'phone') && body.no_phone_reason === undefined) body = { ...body, no_phone_reason: 'Automatic test' };
     const res = await fetch(BASE_API + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(`${role} ${method} ${path} -> ${res.status} ${j.error?.message ?? ''}`);

@@ -32,6 +32,7 @@ test('admin edits the district list; registration offers it, Other, and two emer
   await dialog.getByLabel('First name').fill(`TEST-Lists${t}`);
   await dialog.getByLabel(/^Father's name/).fill('Warsame');
   await dialog.getByRole('combobox', { name: 'Sex' }).selectOption('male');
+  await dialog.getByLabel('Phone number after +252').first().fill(`63${String(Date.now()).slice(-7)}`);
   await dialog.getByLabel('Region', { exact: true }).selectOption('Gabiley');
   await dialog.getByLabel('District', { exact: true }).selectOption(district);
   await dialog.getByLabel('Nationality', { exact: true }).selectOption({ label: 'Other…' });

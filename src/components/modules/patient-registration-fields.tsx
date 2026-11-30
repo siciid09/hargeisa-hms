@@ -22,7 +22,7 @@ export type PatientFormValues = {
   marital_status: string; nationality: string; occupation: string; preferred_language: string; blood_group: string; rhesus_factor: string;
 };
 export type RegistrationExtrasValues = {
-  phone: string; email: string; region: string; district: string; city: string; addressLine1: string;
+  phone: string; noPhone: boolean; noPhoneReason: string; email: string; region: string; district: string; city: string; addressLine1: string;
   emergencyName: string; emergencyRelationship: string; emergencyPhone: string;
   emergency2Name: string; emergency2Relationship: string; emergency2Phone: string;
 };
@@ -94,9 +94,13 @@ export function PatientRegistrationFields({ mode, form, setField, extras, setExt
     </div>
 
     {(mode === 'create' || mode === 'edit') && <>
-      <div className="patient-form-section-title">3 · Contact and address <span>Optional</span></div>
+      <div className="patient-form-section-title">3 · Contact and address <span>Phone required, address optional</span></div>
       <div className="patient-form-grid">
-        <Field label="Phone" error={errors.phone} hint="Somaliland number, e.g. 63 412 3456"><PhoneInput value={extras.phone} invalid={Boolean(errors.phone)} onChange={(digits) => setExtra('phone', digits)} /></Field>
+        {extras.noPhone
+          ? <Field label="Why is there no phone?" required error={errors.phone} ><input maxLength={120} placeholder="e.g. elderly, child, no phone" aria-invalid={Boolean(errors.phone)} value={extras.noPhoneReason} onChange={(event) => setExtra('noPhoneReason', event.target.value)} /></Field>
+          : <Field label="Phone" required={mode === 'create'} error={errors.phone} hint="Somaliland number, e.g. 63 412 3456"><PhoneInput value={extras.phone} invalid={Boolean(errors.phone)} onChange={(digits) => setExtra('phone', digits)} /></Field>}
+        <label className="patient-no-phone"><input type="checkbox" checked={extras.noPhone} onChange={(event) => setExtras((current) => ({ ...current, noPhone: event.target.checked, ...(event.target.checked ? { phone: '' } : { noPhoneReason: '' }) }))} /> Patient has no phone</label>
+        {extras.noPhone && <p className="patient-form-wide patient-field-hint" role="note">If possible, add a relative&apos;s phone below as an emergency contact.</p>}
         <Field label="Email" error={errors.email}><input type="email" maxLength={254} value={extras.email} onChange={(event) => setExtra('email', event.target.value)} /></Field>
         <Field label="Region"><ChoiceSelect allowOther aria-label="Region" otherPlaceholder="Region or country" options={regionList.map((region) => ({ value: region.name, label: region.name }))} value={extras.region} onChange={(value) => setExtras((current) => ({ ...current, region: value, district: '' }))} /></Field>
         <Field label="District">{districts.length

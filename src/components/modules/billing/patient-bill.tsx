@@ -72,6 +72,11 @@ export function PatientBill({ patientId }: { patientId: string }) {
       </div>
     </div>
     <DsPageHeader title={bill.patient.name} description=<>{bill.patient.mrn}{bill.patient.phone ? ` · ${bill.patient.phone}` : ''}{bill.account ? ` · Account ${String(bill.account.account_number)}` : ' · No billing account yet'}</> icon="receipt" />
+    {bill.groups.some((g) => g.items.some((i) => i.needsPrice)) && <section aria-label="Needs price" role="note" className="rounded-2xl border border-violet-300 bg-violet-50 p-4 text-violet-950 print:hidden">
+      <p className="font-bold">No price yet, so it is not in the totals below</p>
+      <ul className="mt-1 list-disc pl-5 text-sm">{bill.groups.flatMap((g) => g.items.filter((i) => i.needsPrice).map((i) => <li key={i.chargeId}>{i.description} <span className="text-violet-800">({date(i.createdAt)})</span></li>))}</ul>
+      <p className="mt-1 text-sm">The cashier cannot take this payment until billing sets the price in Billing, Pricing.</p>
+    </section>}
     <section aria-label="Totals" className="grid grid-cols-2 gap-3 lg:grid-cols-4">{tiles.map(([label, value, tone]) => <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</p><p className={`mt-1 text-2xl font-bold tabular-nums ${tone}`}>{money(value, cur)}</p></div>)}</section>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
     {bill.stay && <section aria-label="Stay" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4">

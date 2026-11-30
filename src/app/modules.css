@@ -390,3 +390,4 @@
 .department-form-dialog .staff-field input,.department-form-dialog .staff-field select,.department-form-dialog .staff-field textarea{min-height:46px;font-size:16px}
 .department-form-dialog .staff-field input::placeholder,.department-form-dialog .staff-field textarea::placeholder{color:#94a3b8}
 .staff-field-hint{color:#64748b;font-size:13px}
+.patient-no-phone{display:flex;align-items:center;gap:8px;min-height:44px;align-self:end;color:#334155;font-size:14px;font-weight:600}.patient-no-phone input{width:20px;height:20px}

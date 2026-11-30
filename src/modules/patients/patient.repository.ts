@@ -18,10 +18,10 @@ const patientManagementColumns = [
   'date_of_birth_estimated', 'marital_status', 'nationality', 'occupation',
   'preferred_language', 'blood_group', 'rhesus_factor', 'status', 'created_at', 'updated_at',
   'identity_status', 'merged_into_patient_id', `metadata->>'provisionalCode' AS provisional_code`, `metadata->>'motherPatientId' AS mother_patient_id`,
-  `metadata->>'clan' AS clan`,
+  `metadata->>'clan' AS clan`, `metadata->>'noPhoneReason' AS no_phone_reason`,
 ].join(', ');
 
-const editablePatientColumns: Record<Exclude<keyof UpdatePatientManagementDTO, 'clan'>, string> = {
+const editablePatientColumns: Record<Exclude<keyof UpdatePatientManagementDTO, 'clan' | 'no_phone_reason'>, string> = {
   first_name: 'first_name', middle_name: 'middle_name', last_name: 'last_name',
   preferred_name: 'preferred_name', sex_at_birth: 'sex_at_birth', gender_identity: 'gender_identity',
   date_of_birth: 'date_of_birth', date_of_birth_estimated: 'date_of_birth_estimated',
@@ -93,13 +93,16 @@ export class PatientRepository {
   async updatePatient(patientId: string, organizationId: string, data: UpdatePatientManagementDTO, client?: PoolClient): Promise<PatientRow | null> {
     const fields: string[] = [];
     const values: unknown[] = [];
+    let metadata = 'metadata';
     for (const [key, value] of Object.entries(data) as [keyof UpdatePatientManagementDTO, unknown][]) {
       if (value === undefined) continue;
       values.push(value);
-      // Clan lives in metadata: set it, or drop the key when cleared.
-      if (key === 'clan') fields.push(`metadata = CASE WHEN $${values.length}::text IS NULL THEN metadata #- '{clan}' ELSE metadata || jsonb_build_object('clan', $${values.length}::text) END`);
-      else fields.push(`${editablePatientColumns[key]} = $${values.length}`);
+      // These live in metadata: set the key, or drop it when cleared (one assignment for both).
+      const metadataKey = key === 'clan' ? 'clan' : key === 'no_phone_reason' ? 'noPhoneReason' : null;
+      if (metadataKey) metadata = `(CASE WHEN $${values.length}::text IS NULL THEN ${metadata} #- '{${metadataKey}}' ELSE ${metadata} || jsonb_build_object('${metadataKey}', $${values.length}::text) END)`;
+      else fields.push(`${editablePatientColumns[key as keyof typeof editablePatientColumns]} = $${values.length}`);
     }
+    if (metadata !== 'metadata') fields.push(`metadata = ${metadata}`);
     if (fields.length === 0) return this.findPatientById(patientId, organizationId, client);
     values.push(patientId, organizationId);
     const result = await this.executeQuery(

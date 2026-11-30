@@ -39,7 +39,7 @@ test('radiology study files: upload on the study, listed per study, wrong patien
     const adminToken = await rawToken('ADMIN');
     const form = new FormData();
     form.append('file', new Blob([PNG], { type: 'image/png' }), 'x.png'); form.append('documentType', 'imaging_report'); form.append('title', 'TEST- wrong study'); form.append('imagingStudyId', other.id);
-    const r = await fetch(`http://localhost:3000/api/v1/patients/${study.patientId}/documents`, { method: 'POST', headers: { Authorization: `Bearer ${adminToken}`, 'Idempotency-Key': crypto.randomUUID() }, body: form });
+    const r = await fetch(`${process.env.HMS_BASE_URL ?? 'http://localhost:3000'}/api/v1/patients/${study.patientId}/documents`, { method: 'POST', headers: { Authorization: `Bearer ${adminToken}`, 'Idempotency-Key': crypto.randomUUID() }, body: form });
     expect(r.status).toBe(400);
   }
 });

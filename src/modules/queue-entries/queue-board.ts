@@ -563,6 +563,26 @@ export async function queueAppointmentsHandler(req: NextRequest, { queueId }: { 
   } catch (error) { return errorResponse(error); }
 }
 
+/** Prescriptions written and dispensed for the patient in this visit (since they first queued within the last day). */
+export async function queueEntryPrescriptionsHandler(req: NextRequest, entryId: string) {
+  try {
+    const auth = await requirePermission(req, PERMISSIONS.QUEUE_ENTRIES.READ);
+    if (!uuid.safeParse(entryId).success) throw new ValidationError('Queue entry id must be a valid identifier.');
+    const found = await query<{ facility_id: string; department_id: string | null; patient_id: string; since: Date }>(`
+      SELECT q.facility_id, q.department_id, qe.patient_id,
+        (SELECT min(o.joined_at) FROM hms.queue_entries o WHERE o.patient_id = qe.patient_id AND o.joined_at BETWEEN qe.joined_at - interval '24 hours' AND qe.joined_at) AS since
+      FROM hms.queue_entries qe JOIN hms.queues q ON q.id = qe.queue_id JOIN hms.facilities f ON f.id = q.facility_id
+      WHERE qe.id = $1 AND f.organization_id = $2`, [entryId, auth.organizationId]);
+    const entry = found.rows[0];
+    if (!entry) throw new NotFoundError('Queue entry was not found in this organization.');
+    await requirePermission(req, PERMISSIONS.QUEUE_ENTRIES.READ, { facilityId: entry.facility_id, departmentId: entry.department_id });
+    const counts = await query<{ written: number; dispensed: number }>(`
+      SELECT (SELECT count(*) FROM hms.medication_requests m WHERE m.patient_id = $1 AND m.authored_at >= $2 AND m.status NOT IN ('cancelled', 'discontinued', 'stopped', 'entered_in_error'))::int AS written,
+        (SELECT count(*) FROM hms.medication_dispenses d WHERE d.patient_id = $1 AND d.dispensed_at >= $2)::int AS dispensed`, [entry.patient_id, entry.since]);
+    return successResponse(counts.rows[0]);
+  } catch (error) { return errorResponse(error); }
+}
+
 export async function queueStaffHandler(req: NextRequest, { queueId }: { queueId: string }) {
   try {
     const { auth, queue } = await authorizeForQueue(req, PERMISSIONS.QUEUE_ENTRIES.READ, queueId);

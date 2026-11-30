@@ -104,6 +104,8 @@ export function QueueWorkScreen() {
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [allowing, setAllowing] = useState<Entry | null>(null);
   const [allowReason, setAllowReason] = useState('');
+  const [allowError, setAllowError] = useState('');
+  const [nothingGiven, setNothingGiven] = useState<{ entry: Entry; written: number } | null>(null);
 
   const api = useCallback(async <T,>(path: string, init?: RequestInit, fallback = 'The queue could not be loaded.') => {
     const headers = new Headers(init?.headers);
@@ -171,8 +173,20 @@ export function QueueWorkScreen() {
   // Pay first: the doctor in charge, department head or admin may allow an unpaid patient (reason required).
   async function allowUnpaid() {
     if (!allowing) return;
-    const saved = await post<{ basis: string }>(`${allowing.id}:allow`, '/api/v1/billing/clearances', { entityType: 'queue_entry', entityId: allowing.id, reason: allowReason.trim() }, 'Could not allow service without payment.');
-    if (saved) { setNotice(`${allowing.ticketNumber ?? 'Patient'} may be served without payment. The reason is recorded.`); setAllowing(null); setAllowReason(''); }
+    // Errors show inside the popup, where the person is looking (hand test note 13).
+    setBusy(`${allowing.id}:allow`); setAllowError('');
+    try { await api<{ basis: string }>('/api/v1/billing/clearances', { method: 'POST', body: JSON.stringify({ entityType: 'queue_entry', entityId: allowing.id, reason: allowReason.trim() }) }, 'Could not allow service without payment.'); }
+    catch (cause) { setAllowError(cause instanceof Error ? cause.message : 'Could not allow service without payment.'); return; }
+    finally { setBusy(''); setTick((value) => value + 1); }
+    { setNotice(`${allowing.ticketNumber ?? 'Patient'} may be served without payment. The reason is recorded.`); setAllowing(null); setAllowReason(''); }
+  }
+  // Pharmacy: warn before closing a visit with nothing dispensed (hand test note 16).
+  async function completePharmacy(entry: Entry) {
+    setBusy(`${entry.id}:check`); setError('');
+    const count = await api<{ written: number; dispensed: number }>(`/api/v1/queue-entries/${encodeURIComponent(entry.id)}/prescriptions`).catch(() => null);
+    setBusy('');
+    if (count && count.dispensed === 0) { setNothingGiven({ entry, written: count.written }); return; }
+    await act(entry, 'complete', 'done');
   }
   async function sendBack(entry: Entry) {
     const updated = await post<Entry>(`${entry.id}:send-back`, `/api/v1/queue-entries/${encodeURIComponent(entry.id)}/actions/send-back`, {}, 'The patient could not be sent back.');
@@ -234,9 +248,20 @@ export function QueueWorkScreen() {
       <form role="dialog" aria-modal="true" aria-label="Allow without payment" onSubmit={(e) => { e.preventDefault(); void allowUnpaid(); }} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
         <h2 className="text-lg font-bold text-slate-900">Allow without payment</h2>
         <p className="text-sm text-slate-600">{allowing.patientName} · {allowing.payStatus?.label}. Only the doctor in charge, the department head or an administrator can allow this. The reason is recorded.</p>
+        {allowError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-800">{allowError}</p>}
         <label className="block text-sm font-semibold text-slate-700">Reason<textarea required minLength={3} maxLength={500} rows={3} value={allowReason} onChange={(e) => setAllowReason(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-base" placeholder="e.g. Severe pain; family is paying at the cashier now" /><LengthHint value={allowReason} min={3} /></label>
         <div className="flex justify-end gap-2"><button type="button" onClick={() => setAllowing(null)} className={`${btn} btn-secondary`}>Cancel</button><button type="submit" disabled={Boolean(busy) || allowReason.trim().length < 3} className={`${btn} btn-warn`}>Allow</button></div>
       </form>
+    </div>}
+    {nothingGiven && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/40 p-4" role="presentation" onKeyDown={(e) => { if (e.key === 'Escape') setNothingGiven(null); }}>
+      <section role="alertdialog" aria-modal="true" aria-label="Nothing dispensed" className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
+        <h2 className="text-lg font-bold text-slate-900">Nothing dispensed</h2>
+        <p className="text-base text-slate-700">{nothingGiven.entry.patientName}: {nothingGiven.written ? 'a prescription was written, but no medicine was given.' : 'no prescription was written for this visit.'} {nothingGiven.entry.fromEntryId ? 'You can send the patient back to the doctor.' : ''}</p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" autoFocus onClick={() => setNothingGiven(null)} className={`${btn} btn-secondary`}>Go back</button>
+          <button type="button" onClick={() => { const { entry } = nothingGiven; setNothingGiven(null); void act(entry, 'complete', 'done'); }} className={`${btn} btn-warn`}>Done without medicine</button>
+        </div>
+      </section>
     </div>}
     {finishing && <FinishConsult api={api} entry={finishing} onCancel={() => setFinishing(null)}
       onDone={(result) => {
@@ -264,11 +289,11 @@ export function QueueWorkScreen() {
             {entry.status === 'called' && <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'start', isConsultQueue ? 'is with the doctor' : 'is being served')} className={`${btn} btn-view`}>{isConsultQueue ? 'Patient arrived' : 'Start'}</button>}
             {isConsultQueue
               ? <button type="button" disabled={Boolean(busy)} onClick={() => setFinishing(entry)} className={`${btn} btn-confirm`}>Finish consult…</button>
-              : <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'complete', 'done')} className={`${btn} btn-confirm`}>Done</button>}
+              : <button type="button" disabled={Boolean(busy)} onClick={() => void (queue?.servicePoint === 'pharmacy' ? completePharmacy(entry) : act(entry, 'complete', 'done'))} className={`${btn} btn-confirm`}>Done</button>}
             {!isConsultQueue && entry.fromEntryId && !entry.returnToDoctor && <button type="button" disabled={Boolean(busy)} onClick={() => void sendBack(entry)} className={`${btn} btn-warn`}>Send back to doctor</button>}
             {entry.status === 'called' && <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'call_later', 'will be called later; the next patient comes first')} className={`${btn} btn-secondary`}>Call later</button>}
             {entry.status === 'called' && <button type="button" disabled={Boolean(busy)} onClick={() => void act(entry, 'no_show', 'marked as no-show')} className={`${btn} btn-secondary`}>No-show</button>}
-            {entry.payStatus && UNPAID.has(entry.payStatus.state) && <button type="button" disabled={Boolean(busy)} onClick={() => { setAllowing(entry); setAllowReason(''); }} className={`${btn} btn-warn`}>Allow without payment</button>}
+            {entry.payStatus && UNPAID.has(entry.payStatus.state) && <button type="button" disabled={Boolean(busy)} onClick={() => { setAllowing(entry); setAllowReason(''); setAllowError(''); }} className={`${btn} btn-warn`}>Allow without payment</button>}
           </>}
         </EntryCard>)}
         {board && serving.length === 0 && <Empty>Press Call next to bring in the next patient.</Empty>}
@@ -319,7 +344,7 @@ function EntryCard({ entry, now, closed, children }: { entry: Entry; now: number
 
 const PAY_TONE: Record<string, string> = { paid: 'bg-emerald-100 text-emerald-800', no_charge: 'bg-slate-100 text-slate-600', cleared: 'bg-sky-100 text-sky-900', exempt: 'bg-slate-100 text-slate-700', not_paid: 'bg-rose-100 text-rose-800', needs_price: 'bg-violet-100 text-violet-800' };
 function PayTag({ status }: { status: NonNullable<Entry['payStatus']> }) {
-  return <p className="mt-1 text-xs"><span title={status.reason ? `Reason: ${status.reason}${status.clearedBy ? ` (${status.clearedBy})` : ''}` : undefined} className={`rounded px-1.5 py-0.5 font-bold ${PAY_TONE[status.state] ?? 'bg-slate-100'}`}>{status.label}</span></p>;
+  return <p className="mt-1 text-xs"><span title={status.reason ? `Reason: ${status.reason}${status.clearedBy ? ` (${status.clearedBy})` : ''}` : undefined} className={`rounded px-1.5 py-0.5 font-bold ${PAY_TONE[status.state] ?? 'bg-slate-100'}`}>{status.label}</span>{status.state === 'needs_price' && <span className="mt-1 block text-slate-700">Ask billing to set the price, or allow without payment. The cashier cannot take it yet.</span>}</p>;
 }
 const UNPAID = new Set(['not_paid', 'needs_price']);
 
@@ -333,6 +358,17 @@ function FinishConsult({ api, entry, onCancel, onDone }: { api: Api; entry: Entr
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [written, setWritten] = useState<number | null>(null);
+  const [sendWithout, setSendWithout] = useState(false);
+  const wantsPharmacy = picked.some((o) => CONSULT_OUTCOME_RULES[o].servicePoint === 'pharmacy');
+  // Prescription chosen but nothing written: say so before the patient walks to the pharmacy (note 16).
+  useEffect(() => {
+    if (!wantsPharmacy) return;
+    const controller = new AbortController();
+    api<{ written: number }>(`/api/v1/queue-entries/${encodeURIComponent(entry.id)}/prescriptions`, { signal: controller.signal }).then((r) => setWritten(r.written)).catch(() => { if (!controller.signal.aborted) setWritten(null); });
+    return () => controller.abort();
+  }, [api, entry.id, wantsPharmacy]);
+  const noPrescription = wantsPharmacy && written === 0;
 
   // Destination queues per outcome, so the doctor can pick when there is more than one.
   useEffect(() => {
@@ -355,6 +391,7 @@ function FinishConsult({ api, entry, onCancel, onDone }: { api: Api; entry: Entr
     event.preventDefault();
     const checked = validateConsultOutcomes(picked);
     if (!checked.ok) { setError(checked.message); return; }
+    if (noPrescription && !sendWithout) { setError('No prescription written yet. Write it first, or tick "Send without a prescription".'); return; }
     setSaving(true); setError('');
     try {
       const chosenTargets = Object.fromEntries(Object.entries(chosen).filter(([outcome, id]) => id && picked.includes(outcome as ConsultOutcome)));
@@ -383,6 +420,11 @@ function FinishConsult({ api, entry, onCancel, onDone }: { api: Api; entry: Entr
             {picked.includes(outcome) && options.length > 1 && <select className={`${input} mt-2`} value={chosen[outcome] ?? ''} onChange={(event) => setChosen((c) => ({ ...c, [outcome]: event.target.value }))} aria-label={`${point} queue`}>
               <option value="">{options[0].name} (default)</option>{options.slice(1).map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
             </select>}
+            {point === 'pharmacy' && picked.includes(outcome) && noPrescription && <div role="alert" className="mt-2 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+              <p className="font-bold">No prescription written yet.</p>
+              <Link href={`/clinical/${encodeURIComponent(entry.patientId)}?section=medications`} className={`${btn} btn-view`}>Write the prescription</Link>
+              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="h-5 w-5" checked={sendWithout} onChange={(event) => { setSendWithout(event.target.checked); setError(''); }} /> Send without a prescription</label>
+            </div>}
             {outcome === 'refer' && picked.includes('refer') && <p className="ml-8 mt-1 text-xs text-slate-600">Record the referral details on the <Link href="/referrals" className="font-semibold underline">Referrals</Link> page.</p>}
             {outcome === 'admit' && picked.includes('admit') && <p className="ml-8 mt-1 text-xs text-slate-600">The ward queue gets the patient; create the admission on <Link href="/admissions" className="font-semibold underline">Admissions</Link>.</p>}
           </div>;

@@ -36,6 +36,8 @@ export const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // A second production build for tests (HMS_DIST_DIR=.next-emergency-test) leaves the running one alone.
+  distDir: process.env.HMS_DIST_DIR || '.next',
   poweredByHeader: false,
   async headers() {
     return [

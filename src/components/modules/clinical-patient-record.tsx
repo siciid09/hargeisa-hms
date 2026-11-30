@@ -176,7 +176,12 @@ export function ClinicalPatientRecord({ patientId, initialEncounterId = '' }: { 
   const [data, setData] = useState<Record<CollectionKey, Collection>>(() => Object.fromEntries(collectionKeys.map((key) => [key, blankCollection])) as Record<CollectionKey, Collection>);
   const [references, setReferences] = useState<Record<ReferenceKey, Collection>>({ facilities: blankCollection, departments: blankCollection, locations: blankCollection, staff: blankCollection });
   const [refreshKey, setRefreshKey] = useState(0);
-  const [activeSection, setActiveSection] = useState<SectionKey>(initialEncounterId ? 'encounters' : 'overview');
+  const [activeSection, setActiveSection] = useState<SectionKey>(() => {
+    // A link may open one section, e.g. ?section=medications from Finish consult.
+    const linked = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('section');
+    if (linked === 'medications') return 'medications';
+    return initialEncounterId ? 'encounters' : 'overview';
+  });
   const [selectedEncounterId, setSelectedEncounterId] = useState(initialEncounterId);
   const [encounterDetail, setEncounterDetail] = useState<Row | null>(null);
   const [participants, setParticipants] = useState<Collection>(blankCollection);

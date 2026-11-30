@@ -14,7 +14,7 @@ import { writeAuditEvent } from '@/modules/audit/audit.writer';
 import { ensureAutoCharges } from './auto-charges';
 
 export type PayState = 'paid' | 'not_paid' | 'needs_price' | 'cleared' | 'exempt' | 'no_charge';
-export type PayStatus = { state: PayState; owed: string; label: string; clearedBy?: string | null; reason?: string | null };
+export type PayStatus = { state: PayState; owed: string; label: string; clearedBy?: string | null; reason?: string | null; /** Services the patient cannot pay yet because they have no price. */ missingPrices?: string };
 export const PAY_FIRST_POINTS = new Set(['opd', 'laboratory', 'radiology', 'pharmacy']);
 const POINT_SOURCES: Record<string, string[]> = { opd: ['queue_entry', 'appointment'], laboratory: ['lab_order_item'], radiology: ['imaging_order'], pharmacy: ['medication_request'] };
 
@@ -41,7 +41,7 @@ export async function queuePayStatuses(organizationId: string, servicePoint: str
   }
   await refreshCharges(organizationId, entries.map((e) => e.patient_id));
   const sources = POINT_SOURCES[servicePoint];
-  const rows = await query<{ entry_id: string; admitted: boolean; emergency: boolean; cleared_by: string | null; clear_reason: string | null; owed: string; unpaid: number; needs_price: number; charges: number }>(`
+  const rows = await query<{ entry_id: string; admitted: boolean; emergency: boolean; cleared_by: string | null; clear_reason: string | null; owed: string; unpaid: number; needs_price: number; charges: number; unpriced: string | null }>(`
     WITH e AS (SELECT * FROM jsonb_to_recordset($2::jsonb) AS x(id uuid, patient_id uuid, encounter_id uuid, appointment_id uuid, origin_id uuid, joined_at timestamptz))
     SELECT e.id AS entry_id,
       EXISTS (SELECT 1 FROM hms.admissions ad WHERE ad.patient_id = e.patient_id AND ad.status = 'admitted') AS admitted,
@@ -50,10 +50,11 @@ export async function queuePayStatuses(organizationId: string, servicePoint: str
         WHERE bc.organization_id = $1 AND bc.kind = 'serve_unpaid' AND bc.entity_type = 'queue_entry' AND bc.entity_id = e.id ORDER BY bc.created_at DESC LIMIT 1) AS cleared_by,
       (SELECT bc.reason FROM hms.billing_clearances bc WHERE bc.organization_id = $1 AND bc.kind = 'serve_unpaid' AND bc.entity_type = 'queue_entry' AND bc.entity_id = e.id ORDER BY bc.created_at DESC LIMIT 1) AS clear_reason,
       coalesce(sum(CASE WHEN c.unpaid THEN c.owed ELSE 0 END), 0)::text AS owed,
-      count(*) FILTER (WHERE c.unpaid)::int AS unpaid, count(*) FILTER (WHERE c.needs_price)::int AS needs_price, count(c.id)::int AS charges
+      count(*) FILTER (WHERE c.unpaid)::int AS unpaid, count(*) FILTER (WHERE c.needs_price)::int AS needs_price, count(c.id)::int AS charges,
+      string_agg(DISTINCT c.service, ', ') FILTER (WHERE c.needs_price) AS unpriced
     FROM e
     LEFT JOIN LATERAL (
-      SELECT ec.id, ec.needs_price,
+      SELECT ec.id, ec.needs_price, (SELECT cc.name FROM hms.charge_catalog cc WHERE cc.id = ec.charge_id) AS service,
         (ec.status IN ('unbilled', 'reserved') OR (ec.status = 'invoiced' AND i.status <> 'paid')) AS unpaid,
         CASE WHEN ec.status IN ('unbilled', 'reserved') THEN ec.total_amount ELSE coalesce(i.balance_amount, 0) END AS owed
       FROM hms.encounter_charges ec LEFT JOIN hms.invoices i ON i.id = ec.reserved_invoice_id
@@ -70,7 +71,7 @@ export async function queuePayStatuses(organizationId: string, servicePoint: str
     else if (r.emergency) out[r.entry_id] = { state: 'exempt', owed: r.owed, label: 'Emergency: pay later' };
     else if (r.unpaid === 0) out[r.entry_id] = { state: r.charges ? 'paid' : 'no_charge', owed: '0.00', label: r.charges ? 'Paid' : 'Nothing to pay' };
     else if (r.cleared_by !== null || r.clear_reason) out[r.entry_id] = { state: 'cleared', owed: r.owed, label: 'Allowed unpaid', clearedBy: r.cleared_by, reason: r.clear_reason };
-    else if (r.needs_price) out[r.entry_id] = { state: 'needs_price', owed: r.owed, label: 'Not paid · price missing' };
+    else if (r.needs_price) out[r.entry_id] = { state: 'needs_price', owed: r.owed, label: `Not paid · no price yet: ${r.unpriced ?? 'service'}${Number(r.owed) > 0 ? ` · USD ${Number(r.owed).toFixed(2)} to pay` : ''}`, missingPrices: r.unpriced ?? 'The service' };
     else out[r.entry_id] = { state: 'not_paid', owed: r.owed, label: `Not paid · USD ${Number(r.owed).toFixed(2)}` };
   }
   return out;
@@ -90,6 +91,7 @@ export async function assertMayServe(client: PoolClient, auth: { organizationId:
     }
     return;
   }
+  if (status.state === 'needs_price') throw Object.assign(new ConflictError(`${status.label}. The cashier cannot take this payment until billing sets the price (Billing, Pricing). The doctor in charge, the department head or an administrator may also allow service without payment.`), { code: 'PAYMENT_REQUIRED' });
   throw Object.assign(new ConflictError(`${status.label}. Send the patient to the cashier first, or ask the doctor in charge, the department head or an administrator to allow it.`), { code: 'PAYMENT_REQUIRED' });
 }
 

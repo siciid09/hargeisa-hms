@@ -42,4 +42,6 @@ test('call later: back in line after the next patient, arrival time kept', async
   const then = await admin('POST', `/queues/${q.id}/actions/call-next`, {});
   expect(then.patientId ?? then.patient_id ?? then.entry?.patientId).toBe(first.patient.id);
   await admin('POST', `/queue-entries/${a.id}/actions/no_show`, {});
+  // Owner 2026-11-30: this queue is switched on only while the test runs.
+  await admin('PATCH', `/queues/${q.id}`, { active: false });
 });

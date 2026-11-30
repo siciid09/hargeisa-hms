@@ -180,7 +180,7 @@ export function MfaScreen() {
         {/* eslint-disable-next-line @next/next/no-img-element -- a data: URI from the sign-in service */}
         <img src={setup.qrCode} alt="QR code to add Hargeisa HMS to your authenticator app" width={192} height={192} className="mx-auto h-48 w-48 rounded-lg border border-slate-200 bg-white p-2" />
         <details className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
-          <summary className="cursor-pointer font-medium">Cannot scan? Type this key instead</summary>
+          <summary className="cursor-pointer font-medium">Can&rsquo;t scan? Type this key instead</summary>
           <p className="mt-2 break-all font-mono text-base tracking-wide text-slate-900" aria-label="Set-up key">{groupKey(setup.secret)}</p>
           <p className="mt-1 text-xs text-slate-600">Choose &quot;time based&quot; if the app asks.</p>
         </details>

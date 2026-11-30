@@ -61,7 +61,8 @@ export class PatientController {
         await patientService.registerPatient(
           auth.organizationId,
           auth.userId,
-          body
+          body,
+          { requirePhone: true }
         );
 
       return successResponse(

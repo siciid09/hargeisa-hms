@@ -6,14 +6,19 @@ import { ConflictError, PatientNotFoundError, PatientValidationError, SequenceGe
 import { mapToPatientDTO } from './patient.mapper'; // <-- IMPORT MAPPER
 
 export class PatientService {
-  async registerPatient(organizationId: string, authUserId: string, payload: unknown): Promise<Patient> {
+  /** requirePhone: the registration screen (owner decision 2026-11-30). Unknown emergency patients and newborns are exempt. */
+  async registerPatient(organizationId: string, authUserId: string, payload: unknown, options: { requirePhone?: boolean } = {}): Promise<Patient> {
     const parseResult = CreatePatientManagementSchema.safeParse(payload);
     
     if (!parseResult.success) {
       throw new PatientValidationError('Review the patient information and correct the highlighted fields.', parseResult.error.format());
     }
 
-    const { contacts, address, emergency_contact: singleEmergencyContact, emergency_contacts: emergencyContactList, clan, ...patientFields } = parseResult.data;
+    const { contacts, address, emergency_contact: singleEmergencyContact, emergency_contacts: emergencyContactList, clan, no_phone_reason: noPhoneReason, ...patientFields } = parseResult.data;
+    const hasPhone = (contacts ?? []).some((contact) => contact.contact_type === 'phone');
+    if (options.requirePhone && !hasPhone && (noPhoneReason ?? '').length < 3) {
+      throw new PatientValidationError('Enter the phone number, or tick "Patient has no phone" and write a short reason.', { phone: { _errors: ['Enter the phone number.'] } });
+    }
     const emergencyContacts = [...(singleEmergencyContact ? [singleEmergencyContact] : []), ...(emergencyContactList ?? [])];
 
     try {
@@ -43,7 +48,7 @@ export class PatientService {
           photo_storage_path: null,
           status: 'active',
           merged_into_patient_id: null,
-          metadata: clan ? { clan } : {},
+          metadata: { ...(clan ? { clan } : {}), ...(noPhoneReason && !hasPhone ? { noPhoneReason } : {}) },
         };
 
         const newPatient = await patientRepository.createPatient(dataToInsert, client);

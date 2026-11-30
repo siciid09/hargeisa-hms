@@ -14,7 +14,7 @@ export default defineConfig({
   reporter: [['list'], ['json', { outputFile: path.join(tmpdir(), 'hms-roles-playwright.json') }]],
   outputDir: path.join(tmpdir(), 'hms-roles-playwright-results'),
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: process.env.HMS_BASE_URL ?? 'http://localhost:3000',
     browserName: 'chromium',
     channel: 'chromium', // full Chromium build (headless shell is not installed)
     headless: true,

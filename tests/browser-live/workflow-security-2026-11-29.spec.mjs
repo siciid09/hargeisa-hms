@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 import { apiAs, hasCredentials, login, settle, totpSecret } from './roles-lib.mjs';
 import { freshTotp, totp } from './totp.mjs';
 
-const BASE = 'http://localhost:3000/api/v1';
+const BASE = `${process.env.HMS_BASE_URL ?? 'http://localhost:3000'}/api/v1`;
 
 test('the browser never holds the session tokens: httpOnly cookies, placeholder in storage', async ({ page, browser }) => {
   test.skip(!hasCredentials('NURSE'), 'nurse login not configured');
@@ -84,8 +84,10 @@ test('optional authenticator: set up with backup codes, sign in with a code, los
   await section.getByRole('link', { name: 'Set up authenticator' }).click();
   await page.waitForURL(/\/mfa\?setup=1/);
   await page.getByRole('button', { name: 'Start set-up' }).click();
+  // The picture must really be drawn (hand test 2026-11-30: the QR code was empty for everybody).
   await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible();
-  await page.getByText('Cannot scan? Type this key instead').click();
+  await expect.poll(() => page.getByRole('img', { name: /QR code/ }).evaluate((img) => img.naturalWidth)).toBeGreaterThan(50);
+  await page.getByText(/Can.t scan\? Type this key instead/).click();
   const secret = (await page.getByLabel('Set-up key').innerText()).replace(/\s/g, '');
   await page.getByLabel('6-digit code').fill(await freshTotp(secret));
   await page.getByRole('button', { name: 'Confirm code' }).click();

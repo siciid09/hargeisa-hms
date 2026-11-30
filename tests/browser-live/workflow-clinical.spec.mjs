@@ -24,6 +24,8 @@ test('reception: registers a new patient', async ({ page }) => {
   await fillField(dialog, 'First name', first);
   await fillField(dialog, "Father's name", 'Browser'); // Somali naming since the registration redesign
   await dialog.getByRole('combobox', { name: 'Sex' }).selectOption('male');
+  await dialog.getByLabel('Patient has no phone').check();
+  await dialog.getByLabel('Why is there no phone?').fill('TEST- elderly');
   await dialog.getByRole('button', { name: 'Register patient' }).click();
   // The new record opens in the patient detail view.
   await settle(page);
@@ -62,7 +64,7 @@ test('pharmacist: dispenses a prescription', async ({ page }) => {
   const { patient, encounter } = await testPatientWithVisit('TEST-PW-RX');
   const doctor = await apiAs('DOCTOR');
   const meds = await doctor('GET', '/medications?limit=20');
-  const med = (meds.items ?? meds)[0];
+  const med = (meds.items ?? meds).find((m) => /^TEST-OMEP/.test(m.code)); // no stock link: DEMO- stock must not be used up
   const rx = await doctor('POST', '/medication-requests', { patientId: patient.id, encounterId: encounter.id, medicationId: med.id, status: 'active', intent: 'order', priority: 'routine',
     authoredAt: new Date().toISOString(), doseText: 'TEST- 1 tab', doseQuantity: 1, doseUnit: 'tab', route: 'oral', frequencyText: 'three times daily', frequencyPerDay: 3, durationDays: 5, quantityPrescribed: 15, refillsAllowed: 0 });
   await allowUnpaid('medication_request', rx.id); // pay first: payment is not part of this test

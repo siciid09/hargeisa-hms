@@ -27,13 +27,14 @@ test('edit patient: contacts prefilled and saved; Enter does not submit', async 
   await page.waitForTimeout(1500);
   await expect(dialog).toBeVisible();
 
-  await phone.fill('634005555');
+  const digits = `63${String(Date.now()).slice(-7)}`; // unique: a phone another patient has asks first (note 11)
+  await phone.fill(digits);
   await dialog.getByLabel('Contact 1 relationship').selectOption('sister');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Patient details saved.').or(page.getByRole('status').filter({ hasText: 'saved' })).first()).toBeVisible({ timeout: 30_000 });
 
   const contacts = await reception('GET', `/patients/${created.id}/contacts`);
-  expect(contacts.filter((c) => c.active).map((c) => c.contact_value)).toEqual(['+252 63 400 5555']);
+  expect(contacts.filter((c) => c.active).map((c) => c.contact_value)).toEqual([`+252 ${digits.slice(0, 2)} ${digits.slice(2, 5)} ${digits.slice(5)}`]);
   const relatives = await reception('GET', `/patients/${created.id}/relatives`);
   expect(relatives.filter((r) => r.active && r.is_emergency_contact).map((r) => `${r.full_name}/${r.relationship_type}`)).toEqual(['TEST-Sister Two/sister']);
   expect(problems).toEqual([]);

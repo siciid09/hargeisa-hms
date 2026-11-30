@@ -92,7 +92,9 @@ async function audit(organizationId: string | null, actorAuthUserId: string, act
   }));
 }
 
-const attemptBucket = (authUserId: string) => `mfa:user:${createHash('sha256').update(authUserId).digest('hex')}`;
+// The key must fit the rule in hms.auth_rate_limits (login:id:<sha256>). The earlier 'mfa:user:…' key was
+// refused by the database, so wrong codes were never counted (found 2026-11-30).
+export const attemptBucket = (authUserId: string) => `login:id:${createHash('sha256').update(`mfa:${authUserId}`).digest('hex')}`;
 
 async function guarded<T>(authUserId: string, work: () => Promise<T>): Promise<T> {
   const bucket = attemptBucket(authUserId);
@@ -131,7 +133,15 @@ export async function startSetup(signIn: { token: string; userId: string; aal: s
   const created = await asUser<{ id: string; totp: { qr_code: string; secret: string; uri: string } }>(signIn.token, 'POST', '/factors', {
     factor_type: 'totp', issuer: ISSUER, friendly_name: `Authenticator ${new Date().toISOString().slice(0, 16)}`,
   });
-  return { factorId: created.id, qrCode: created.totp.qr_code, secret: created.totp.secret, uri: created.totp.uri };
+  return { factorId: created.id, qrCode: qrImage(created.totp.qr_code), secret: created.totp.secret, uri: created.totp.uri };
+}
+
+/** The sign-in service returns the QR code as SVG text, which a browser cannot show as an image address
+ *  (hand test 2026-11-30: no QR code was shown to anybody). Make it a proper image address. */
+export function qrImage(raw: string) {
+  if (/^data:[^,]*;base64,/.test(raw)) return raw;
+  const svg = raw.startsWith('data:') ? raw.slice(raw.indexOf(',') + 1) : raw;
+  return `data:image/svg+xml;base64,${Buffer.from(/^\s*%3C/i.test(svg) ? decodeURIComponent(svg) : svg, 'utf8').toString('base64')}`;
 }
 
 function newBackupCode() {

@@ -4,7 +4,7 @@
 import { test, expect } from '@playwright/test';
 import { apiAs, hasCredentials, login, settle, tag, visibleErrors, watch } from './roles-lib.mjs';
 
-const API = 'http://localhost:3000/api/v1';
+const API = `${process.env.HMS_BASE_URL ?? 'http://localhost:3000'}/api/v1`;
 async function signIn(identifier, password) {
   const r = await fetch(`${API}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier, password }) });
   const body = await r.json().catch(() => ({}));

@@ -364,7 +364,7 @@ export async function updateQueue(
     data.servicePoint !== undefined
   ) {
     fields.push(
-      `service_point = ${parameterIndex}`
+      `service_point = $${parameterIndex}`
     );
     values.push(
       data.servicePoint

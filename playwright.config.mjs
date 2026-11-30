@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const baseURL = 'http://localhost:3000';
+const baseURL = process.env.HMS_BASE_URL ?? 'http://localhost:3000';
 
 export default defineConfig({
   testDir: './tests/browser',

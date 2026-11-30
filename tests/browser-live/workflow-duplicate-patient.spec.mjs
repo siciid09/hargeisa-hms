@@ -37,9 +37,21 @@ test('registration warns about a likely duplicate and lets reception view it or 
   await expect(row).toContainText('Similar name');
   await expect(row).toContainText('Phone ends in the same 6 digits');
   await row.getByRole('button', { name: 'View patient' }).click();
-  await page.waitForURL(new RegExp(`/patients/${existing.id}`));
+  // Note 12 (2026-11-30): a side panel opens; the form and what was typed stay.
+  const peek = page.getByRole('dialog', { name: 'Existing patient' });
+  await expect(peek).toContainText(existing.medical_record_number);
+  await expect(peek).toContainText('Phone');
+  await peek.getByRole('button', { name: 'Back to the form' }).click();
+  await popup.getByRole('button', { name: 'Back to the form' }).click();
+  await expect(dialog.getByLabel('First name')).toHaveValue(first);
+  expect(page.url()).toMatch(/\/patients$/);
 
   // 2. Ignore and continue registers the new patient anyway.
+  // Same person: the panel can leave the form and open the record.
+  await dialog.getByRole('button', { name: 'Register patient' }).click();
+  await row.getByRole('button', { name: 'View patient' }).click();
+  await peek.getByRole('button', { name: /open this record/ }).click();
+  await page.waitForURL(new RegExp(`/patients/${existing.id}`));
   await page.goto('/patients'); await settle(page);
   dialog = await fillForm();
   await dialog.getByRole('button', { name: 'Register patient' }).click();
