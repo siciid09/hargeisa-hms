@@ -9,7 +9,7 @@ import type { NextRequest } from 'next/server';
 import { errorResponse, successResponse } from '@/lib/response';
 import { requirePermission } from '@/lib/authorization';
 import type { PermissionCode } from '@/lib/authorization.types';
-import { ValidationError } from '@/lib/errors';
+import { ForbiddenError, ValidationError } from '@/lib/errors';
 import * as billing from './billing.service';
 
 type RouteContext = { params?: Promise<{ path?: string[] }> };
@@ -51,6 +51,7 @@ export async function handleBillingRequest(req: NextRequest, context?: RouteCont
     const path = (await context?.params)?.path ?? [];
     const method = req.method.toUpperCase();
     const [resource, first, second, third] = path;
+    let alternative: string | null = null;
     let permission: string;
     let execute: (auth: Awaited<ReturnType<typeof requirePermission>>) => Promise<unknown>;
 
@@ -64,7 +65,7 @@ export async function handleBillingRequest(req: NextRequest, context?: RouteCont
     } else if (resource === 'cash-up' && !first && method === 'GET') {
       permission = 'billing.cashup.read'; execute = (auth) => cashUp(auth, req.nextUrl.searchParams);
     } else if (resource === 'admissions' && first && second === 'settlement' && !third && method === 'GET') {
-      permission = 'admissions.read'; execute = (auth) => staySettlement(auth.organizationId, first);
+      permission = 'admissions.read'; alternative = 'billing.clearance.discharge'; execute = (auth) => staySettlement(auth.organizationId, first);
     } else if (resource === 'admissions' && first && second === 'stay-invoice' && !third && method === 'POST') {
       permission = perm.invoicesCreate; execute = (auth) => issueStayInvoice(auth, first, req.headers.get('Idempotency-Key'));
     } else if (resource === 'admissions' && first && second === 'approve-discharge' && !third && method === 'POST') {
@@ -158,7 +159,12 @@ export async function handleBillingRequest(req: NextRequest, context?: RouteCont
       throw new ValidationError('Unknown Billing endpoint.');
     }
 
-    const auth = await requirePermission(req, permission as PermissionCode);
+    // The stay totals: those who may approve discharge with a balance read them too (owner decision 3);
+    // billing officers have no access to the Admissions pages.
+    const auth = await requirePermission(req, permission as PermissionCode).catch((error) => {
+      if (!alternative || !(error instanceof ForbiddenError)) throw error;
+      return requirePermission(req, alternative as PermissionCode);
+    });
     const result = await execute(auth);
     return successResponse(result, method === 'POST' ? 201 : 200);
   } catch (error) {

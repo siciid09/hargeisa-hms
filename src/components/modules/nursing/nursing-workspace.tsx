@@ -1,4 +1,5 @@
 'use client';
+import { nowLocalInput } from '@/lib/dates';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField, DateTimeField } from '@/components/ui/date-field';
 
@@ -291,7 +292,7 @@ export function NursingWorkspace({ initialPatientId = '' }: { initialPatientId?:
   const sectionRows=(key:string)=>list(summary,key);
   const hasRead=(permission:string)=>permissions.has(permission);
   const canCreate=(permission:string)=>permissions.has(permission);
-  const nowLocal=new Date().toISOString().slice(0,16);
+  const nowLocal=nowLocalInput();
   const requiredIds=Boolean(patient&&currentAdmission);
 
   return <DsPage area="clinical" className="mx-auto max-w-[1600px] space-y-4 p-3 pb-10 sm:p-5 lg:p-7">

@@ -1,4 +1,5 @@
 'use client';
+import { StayBillPanel } from './stay-bill-panel';
 import { RecordLink } from '@/components/ui/record-link';
 import { LengthHint } from '@/components/ui/length-hint';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
@@ -84,6 +85,9 @@ export function PatientBill({ patientId }: { patientId: string }) {
         <p className="text-sm text-sky-900">Billed at discharge. Deposit expected: {money(bill.stay.depositExpected ?? '0', cur)} · Credit on account: {money(bill.totals.credit, cur)}</p></div>
       {canCollect && Number(bill.stay.depositExpected ?? 0) > Number(bill.totals.credit) && <button type="button" onClick={() => setDepositing(true)} className="min-h-10 rounded-lg px-4 text-sm btn-tone btn-confirm print:hidden">Take deposit</button>}
     </section>}
+
+    {/* The discharge message sends staff to a billing officer, who cannot open the Admission page (walk 2026-11-30). */}
+    {bill.stay && token && permissions.has('billing.clearance.discharge') && <div className="print:hidden"><StayBillPanel admissionId={bill.stay.id} token={token} permissions={permissions} /></div>}
 
     <section aria-label="Charges" className="space-y-3">
       <h2 className="text-lg font-bold text-slate-900">Charges by visit and stay</h2>

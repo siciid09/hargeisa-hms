@@ -1,4 +1,5 @@
 'use client';
+import { nowLocalInput } from '@/lib/dates';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
@@ -173,7 +174,7 @@ function RegisterDialog({ api, onClose, onDone }: { api: Api; onClose: () => voi
 }
 
 function ActionDialog({ api, pregnancy, action, onClose, onDone }: { api: Api; pregnancy: Pregnancy; action: MaternityAction; onClose: () => void; onDone: (message: string) => void }) {
-  const [v, setV] = useState<Record<string, string>>({ onsetType: 'spontaneous', deliveryMode: 'spontaneous_vaginal', placentaComplete: 'yes', bleedingStatus: 'normal', reason: 'miscarriage', deliveryAt: new Date(Date.now() - 60000).toISOString().slice(0, 16) });
+  const [v, setV] = useState<Record<string, string>>({ onsetType: 'spontaneous', deliveryMode: 'spontaneous_vaginal', placentaComplete: 'yes', bleedingStatus: 'normal', reason: 'miscarriage', deliveryAt: nowLocalInput(-60_000) });
   const [babies, setBabies] = useState([{ sexAtBirth: 'female', birthWeightG: '', apgar1: '', apgar5: '', resuscitationRequired: false, vitaminKGiven: true }]);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setV((x) => ({ ...x, [k]: e.target.value }));

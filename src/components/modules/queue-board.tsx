@@ -47,6 +47,8 @@ export function QueueBoard({ queueId }: { queueId: string }) {
 
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState('');
+  // Kept apart: a refresh of the list must not wipe the reason an action was refused (walk 2026-11-30).
+  const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState('');
   const [tick, setTick] = useState(0);
@@ -67,8 +69,8 @@ export function QueueBoard({ queueId }: { queueId: string }) {
     if (!token || !canRead) return;
     const controller = new AbortController();
     api<Board>(`/api/v1/queues/${encodeURIComponent(queueId)}/board`, { signal: controller.signal })
-      .then((data) => { setBoard(data); setError(''); setNow(Date.now()); })
-      .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'The queue could not be loaded.'); });
+      .then((data) => { setBoard(data); setLoadError(''); setNow(Date.now()); })
+      .catch((cause) => { if (!controller.signal.aborted) setLoadError(cause instanceof Error ? cause.message : 'The queue could not be loaded.'); });
     return () => controller.abort();
   }, [api, token, canRead, queueId, tick]);
 
@@ -132,7 +134,7 @@ export function QueueBoard({ queueId }: { queueId: string }) {
     </div>
     {!board.queue.active && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This queue is inactive; patients cannot join or be called.</p>}
     {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900">{notice}</p>}
-    {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
+    {(error || loadError) && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error || loadError}</p>}
     {adding && <AddToQueue api={api} queueId={queueId} onAdded={(entry) => { setAdding(false); setNotice(`${entry.patientName ?? 'Patient'} joined as ${entry.ticketNumber}.`); setTick((value) => value + 1); }} />}
     <section><h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Now serving</h4>
       {serving.length ? <ul className="divide-y divide-slate-100">{serving.map(row)}</ul> : <p className="mt-1 text-sm text-slate-500">Nobody has been called.</p>}</section>

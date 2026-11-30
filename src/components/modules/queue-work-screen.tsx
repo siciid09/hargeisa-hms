@@ -96,6 +96,8 @@ export function QueueWorkScreen() {
   const [onlyMine, setOnlyMine] = useState(() => CLINICIAN_ROLES.has(shell?.context.role.code ?? ''));
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState('');
+  // Kept apart: a refresh of the list must not wipe the reason an action was refused (walk 2026-11-30).
+  const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState('');
   const [tick, setTick] = useState(0);
@@ -141,8 +143,8 @@ export function QueueWorkScreen() {
     if (!token || !queueId) return;
     const controller = new AbortController();
     api<Board>(`/api/v1/queues/${encodeURIComponent(queueId)}/board${mine ? '?mine=1' : ''}`, { signal: controller.signal })
-      .then((data) => { setBoard(data); setError(''); setNow(Date.now()); })
-      .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'The queue could not be loaded.'); });
+      .then((data) => { setBoard(data); setLoadError(''); setNow(Date.now()); })
+      .catch((cause) => { if (!controller.signal.aborted) setLoadError(cause instanceof Error ? cause.message : 'The queue could not be loaded.'); });
     return () => controller.abort();
   }, [api, token, queueId, mine, tick]);
 
@@ -223,7 +225,7 @@ export function QueueWorkScreen() {
       {queue && !queue.servicePoint && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This queue has no type yet, so it cannot receive patients from a consultation. Set &ldquo;What this queue is for&rdquo; on <Link href="/queues" className="font-semibold underline">Queue Management</Link>.</p>}
 
     {notice && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-base font-semibold text-emerald-900">{notice}</p>}
-    {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-base text-rose-800">{error}</p>}
+    {(error || loadError) && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-base text-rose-800">{error || loadError}</p>}
 
     {queue && <section className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:grid-cols-[1fr_auto]">
       <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">

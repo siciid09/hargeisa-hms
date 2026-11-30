@@ -1,4 +1,5 @@
 'use client';
+import { nowLocalInput } from '@/lib/dates';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField, DateTimeField } from '@/components/ui/date-field';
 
@@ -81,7 +82,7 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
   const newVisitRef = useRef<string | null>(null);
   const [facilities, setFacilities] = useState<{ id: string; name: string }[]>([]);
   const [newVisitFacility, setNewVisitFacility] = useState('');
-  const [form, setForm] = useState({ encounterId: '', admissionType: '', admissionSource: '', admissionReason: '', admittedAt: new Date().toISOString().slice(0, 16), expectedDischargeAt: '' });
+  const [form, setForm] = useState({ encounterId: '', admissionType: '', admissionSource: '', admissionReason: '', admittedAt: nowLocalInput(), expectedDischargeAt: '' });
   const canCreate = permissions.has('admissions.create');
   // /admissions?admit=<patientId> (the patient profile's Admit button) opens New admission for that patient.
   const admitFromLink = useRef('');
@@ -191,7 +192,7 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
   function resetCreate() {
     admissionCreateAttemptRef.current = null; newVisitRef.current = null;
     setSelectedPatient(null); setPatientQuery(''); setPatientMatches([]); setEncounters([]); setFormError('');
-    setForm({ encounterId: '', admissionType: '', admissionSource: '', admissionReason: '', admittedAt: new Date().toISOString().slice(0, 16), expectedDischargeAt: '' });
+    setForm({ encounterId: '', admissionType: '', admissionSource: '', admissionReason: '', admittedAt: nowLocalInput(), expectedDischargeAt: '' });
   }
   async function submitCreate(event: React.FormEvent) {
     event.preventDefault();

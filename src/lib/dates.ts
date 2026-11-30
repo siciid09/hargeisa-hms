@@ -33,6 +33,13 @@ export function formatDateTime(value: string | Date | null | undefined, fallback
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: HOSPITAL_TZ }).format(parsed.date);
 }
 
+/** Now as a local date-time box value (yyyy-mm-ddThh:mm). toISOString() gives UTC, which put the time
+ *  3 hours early in the admission, discharge, delivery and nursing forms (found 2026-11-30). */
+export function nowLocalInput(offsetMs = 0): string {
+  const d = new Date(Date.now() + offsetMs);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
 /** dd/mm/yyyy (also d/m/yyyy, dd-mm-yyyy, dd.mm.yyyy) → yyyy-mm-dd, or null when not a real date. */
 export function parseDayMonthYear(text: string): string | null {
   const match = text.trim().match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/);
