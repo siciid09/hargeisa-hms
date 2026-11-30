@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { expect, test } from '@playwright/test';
 
-const baseURL = 'http://localhost:3000';
+const baseURL = process.env.HMS_BASE_URL ?? 'http://localhost:3000';
 const organizationId = 'b0000000-0000-4000-8000-000000000001';
 const admissionId = 'b1000000-0000-4000-8000-000000000001';
 

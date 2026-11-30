@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const baseURL = 'http://localhost:3000';
+const baseURL = process.env.HMS_BASE_URL ?? 'http://localhost:3000';
 const organizationId = 'a0000000-0000-4000-8000-000000000901';
 const facilityId = 'a0000000-0000-4000-8000-000000000902';
 const departmentId = 'a0000000-0000-4000-8000-000000000903';
