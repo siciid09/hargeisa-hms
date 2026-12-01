@@ -45,6 +45,7 @@ export interface Admission {
 }
 
 export interface CreateAdmissionDTO {
+  departmentId?: string | null;
   encounterId: string;
   patientId: string;
   admissionType?: string | null;

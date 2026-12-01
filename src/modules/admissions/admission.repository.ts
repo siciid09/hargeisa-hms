@@ -174,6 +174,18 @@ export async function createAdmission(
       }
     }
 
+    // Note 47: the department is the chosen one, else the visit's, else the admitting person's own.
+    if (data.departmentId) {
+      const department = await client.query('SELECT 1 FROM hms.departments WHERE id = $1 AND facility_id = $2 AND active', [data.departmentId, scope.facility_id]);
+      if (!department.rows[0]) throw new ConflictError('Choose an active department of the facility where the patient is admitted.');
+      await client.query('UPDATE hms.encounters SET department_id = $2, updated_at = now() WHERE id = $1 AND department_id IS DISTINCT FROM $2::uuid', [data.encounterId, data.departmentId]);
+    } else {
+      await client.query(`UPDATE hms.encounters e SET department_id = (SELECT sa.department_id FROM hms.staff_department_assignments sa
+          JOIN hms.departments d ON d.id = sa.department_id AND d.facility_id = e.facility_id AND d.active
+          WHERE sa.staff_id = $2 AND sa.active AND (sa.ends_at IS NULL OR sa.ends_at > now()) ORDER BY sa.is_primary DESC NULLS LAST LIMIT 1)
+        WHERE e.id = $1 AND e.department_id IS NULL`, [data.encounterId, admittedByStaffId]);
+    }
+
     const sequence = await client.query<{ prefix: string | null; next_value: number | string; padding: number }>(`
       INSERT INTO hms.number_sequences (
         organization_id, facility_id, sequence_key, prefix, next_value, padding, reset_period

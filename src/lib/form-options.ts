@@ -27,6 +27,7 @@ export const FREQUENCIES = list([['once_daily', 'Once daily'], ['twice_daily', '
 /** Doses per day implied by a frequency (used to prefill "Doses per day"). */
 export const FREQUENCY_PER_DAY: Record<string, number> = { once_daily: 1, twice_daily: 2, three_times_daily: 3, four_times_daily: 4, every_4_hours: 6, every_6_hours: 4, every_8_hours: 3, every_12_hours: 2, at_night: 1, once: 1 };
 export const ADMISSION_TYPES = list(['emergency', 'elective', ['maternity', 'Maternity / labour'], ['transfer_in', 'Transfer from another hospital'], 'day_case', 'observation']);
+export const ADMISSION_SOURCES = list([['outpatient', 'Outpatient clinic'], ['emergency', 'Emergency department'], ['home', 'Came from home'], ['referral', 'Referred by another clinic'], ['transfer_in', 'Transfer from another hospital'], ['delivery', 'Born here / delivery']]);
 export const TRANSFER_TYPES = list([['internal', 'Within this hospital'], ['external', 'To another hospital'], ['ward_to_icu', 'Ward to ICU'], ['icu_to_ward', 'ICU to ward']]);
 export const REFERRAL_TYPES = list([['internal', 'Internal (another department)'], ['external', 'External (another hospital)'], 'specialist', 'diagnostic', 'emergency']);
 export const HANDOVER_TYPES = list(['shift', 'transfer', 'escalation', 'discharge', 'procedure']);

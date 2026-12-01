@@ -19,6 +19,7 @@ export interface BedAssignmentRow {
   room_number?: string | null;
   location_name?: string | null;
   facility_name?: string | null;
+  assigned_by_name?: string | null;
 }
 
 function mapDateTime(
@@ -80,5 +81,6 @@ export function mapBedAssignmentRowToDomain(
     roomNumber: row.room_number ?? null,
     locationName: row.location_name ?? null,
     facilityName: row.facility_name ?? null,
+    assignedByName: row.assigned_by_name ?? null,
   };
 }

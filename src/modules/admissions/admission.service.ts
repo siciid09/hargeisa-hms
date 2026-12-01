@@ -73,6 +73,7 @@ export async function createAdmissionService(
     admissionReason: data.admissionReason ?? null,
     admittedAt: data.admittedAt,
     expectedDischargeAt: data.expectedDischargeAt ?? null,
+    ...(data.departmentId ? { departmentId: data.departmentId } : {}),
   };
   const requestHash = requestKey
     ? createHash('sha256').update(JSON.stringify(normalizedRequest)).digest('hex')

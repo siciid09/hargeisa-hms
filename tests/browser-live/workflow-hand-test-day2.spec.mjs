@@ -36,6 +36,8 @@ test('admission time is the local time; billing approves discharge with a balanc
   const facility = dialog.getByRole('combobox', { name: /^Facility/ });
   await expect(facility).toBeVisible({ timeout: 40_000 });
   await facility.selectOption(FACILITY);
+  await dialog.getByLabel('Admission source').selectOption('home');
+  await expect(dialog.getByLabel('Department', { exact: true })).not.toHaveValue(''); // filled in from the doctor (note 47)
   await dialog.getByRole('button', { name: 'Create admission' }).click();
   await expect(page.getByText('Admission created successfully.')).toBeVisible({ timeout: 45_000 });
   const list = await doctor('GET', `/admissions?patientId=${patient.id}&page=1&limit=5`);
@@ -44,8 +46,10 @@ test('admission time is the local time; billing approves discharge with a balanc
 
   // A stay with an unpriced bed day: only billing can let it go.
   const beds = await admin('GET', '/beds?status=available&page=1&limit=100').catch(() => []);
-  const bed = (beds.items ?? beds).find((b) => /TEST-/.test(b.wardName ?? b.ward_name ?? ''));
-  if (bed) await admin('POST', `/admissions/${admission.id}/bed-assignments`, { bedId: bed.id });
+  // A bed another test just used may still wait for cleaning: take the first one that is accepted.
+  for (const bed of (beds.items ?? beds).filter((b) => /^TEST-/.test(b.wardName ?? b.ward_name ?? ''))) {
+    if (await admin('POST', `/admissions/${admission.id}/bed-assignments`, { bedId: bed.id }).then(() => true, () => false)) break;
+  }
   const totals = await billing('GET', `/billing/admissions/${admission.id}/settlement`); // readable with the approve permission
   await expect(reception('GET', `/billing/admissions/${admission.id}/settlement`).then(() => 'read', (e) => e.message)).resolves.toMatch(/read|403/);
   await login(page, 'BILLING');

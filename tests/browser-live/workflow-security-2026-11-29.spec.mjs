@@ -94,7 +94,10 @@ test('optional authenticator: set up with backup codes, sign in with a code, los
   await expect(page.getByRole('heading', { name: 'Save your backup codes' })).toBeVisible({ timeout: 30_000 });
   const codes = (await page.getByRole('list', { name: 'Backup codes' }).innerText()).split(/\s+/).filter(Boolean);
   expect(codes).toHaveLength(10);
-  await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  // Note 45: pressing Continue without the tick explains, instead of a grey button; nothing is lost.
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Print or save the codes first' })).toBeVisible();
+  expect(page.url()).toMatch(/\/mfa/);
   await page.getByLabel('I printed or saved my backup codes').check();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.waitForURL(/\/settings/);

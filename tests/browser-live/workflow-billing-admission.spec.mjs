@@ -68,7 +68,7 @@ test('doctor: admits a patient from an open visit', async ({ page }) => {
   await expect(encounter).not.toHaveValue('', { timeout: 30_000 });
   await expect(encounter).not.toHaveValue('__new_visit__');
   await dialog.getByLabel('Admission type').selectOption('elective');
-  await dialog.getByLabel('Admission source').fill('outpatient');
+  await dialog.getByLabel('Admission source').selectOption('outpatient');
   await dialog.getByLabel('Admission reason').fill('TEST- browser walkthrough admission');
   await dialog.getByRole('button', { name: 'Create admission' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Admission created successfully.' })).toBeVisible();

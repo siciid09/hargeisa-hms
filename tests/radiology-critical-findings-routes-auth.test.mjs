@@ -123,6 +123,8 @@ async function query(sql, params = []) {
     return { rows: authContextRows };
   }
 
+  if (sql.includes('FROM hms.staff_department_assignments sa')) return { rows: [] };
+
   if (sql.includes('ur.facility_id IS NULL')
     && sql.includes('ur.department_id IS NULL')
     && sql.includes('ORDER BY p.code')) {

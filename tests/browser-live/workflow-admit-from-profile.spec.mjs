@@ -20,6 +20,8 @@ test('admit a new patient from the profile; simpler visit form', async ({ page }
   const facility = dialog.getByRole('combobox', { name: /^Facility/ });
   await facility.waitFor({ timeout: 15_000 }).catch(() => undefined); // only asked when there is more than one facility
   if (await facility.count()) await facility.selectOption(FACILITY);
+  await dialog.getByLabel('Admission source').selectOption('home');
+  await expect(dialog.getByLabel('Department', { exact: true })).not.toHaveValue(''); // filled in from the doctor (note 47)
   await dialog.getByRole('button', { name: 'Create admission' }).click();
   await expect(page.getByText('Admission created successfully.')).toBeVisible({ timeout: 45_000 });
   const doctor = await apiAs('DOCTOR');

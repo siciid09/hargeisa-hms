@@ -49,6 +49,7 @@ export function MfaScreen() {
   const [backupCode, setBackupCode] = useState('');
   const [codes, setCodes] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
+  const [codesWarning, setCodesWarning] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -189,18 +190,21 @@ export function MfaScreen() {
         <button type="submit" disabled={busy} className={primary}>{busy ? 'Checking…' : 'Confirm code'}</button>
       </form>}
 
-      {view === 'codes' && <div className="space-y-4">
-        <div><h1 id="mfa-title" className="text-xl font-semibold text-slate-950">Save your backup codes</h1>
-          <p className="mt-1 text-sm text-slate-600">If you lose your phone, each code lets you sign in once. They are shown only now. Print them or save the file, and keep them away from your phone.</p></div>
-        <ol aria-label="Backup codes" className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-base text-slate-900">
-          {codes.map((c) => <li key={c} className="list-none text-center">{c}</li>)}
+      {view === 'codes' && <div className="space-y-5">
+        <div className="flex items-start gap-3"><span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-800 text-xl font-bold text-white">✓</span>
+          <div><h1 id="mfa-title" className="text-2xl font-bold text-slate-950">Save your backup codes</h1>
+            <p className="mt-1 text-base text-slate-700">Your authenticator works. If you lose your phone, each code lets you sign in once.</p></div></div>
+        <p className="rounded-xl border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">The codes are shown only now. Print them or save the file, and keep them away from your phone.</p>
+        <ol aria-label="Backup codes" className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+          {codes.map((c, i) => <li key={c} className="flex list-none items-center gap-3 rounded-lg bg-white px-3 py-2 shadow-sm before:w-5 before:text-right before:text-xs before:font-semibold before:text-slate-500 before:content-[attr(data-n)]" data-n={i + 1}><span className="font-mono text-lg font-bold tracking-wider text-slate-950">{c}</span></li>)}
         </ol>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => window.print()} className="min-h-11 flex-1 rounded-lg border border-slate-300 text-sm font-semibold text-slate-800">Print</button>
-          <button type="button" onClick={downloadCodes} className="min-h-11 flex-1 rounded-lg border border-slate-300 text-sm font-semibold text-slate-800">Save as file</button>
+        <div className="grid gap-2 print:hidden sm:grid-cols-2">
+          <button type="button" onClick={() => window.print()} className="min-h-12 rounded-xl border border-slate-300 bg-white text-base font-semibold text-slate-900 hover:bg-slate-50">Print</button>
+          <button type="button" onClick={downloadCodes} className="min-h-12 rounded-xl border border-slate-300 bg-white text-base font-semibold text-slate-900 hover:bg-slate-50">Save as file</button>
         </div>
-        <label className="flex items-start gap-2 text-sm text-slate-800"><input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} className="mt-0.5 h-4 w-4" />I printed or saved my backup codes</label>
-        <button type="button" disabled={!saved} className={primary} onClick={() => router.replace(wantsSetup ? '/settings' : '/dashboard')}>Continue</button>
+        <label className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-3 text-base font-semibold print:hidden ${codesWarning && !saved ? 'border-rose-500 bg-rose-50 text-rose-950' : saved ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : 'border-slate-300 text-slate-900'}`}><input type="checkbox" checked={saved} aria-describedby={codesWarning && !saved ? 'codes-warning' : undefined} onChange={(e) => { setSaved(e.target.checked); setCodesWarning(false); }} className="h-6 w-6 shrink-0" />I printed or saved my backup codes</label>
+        {codesWarning && !saved && <p id="codes-warning" role="alert" className="rounded-xl bg-rose-700 px-4 py-3 text-base font-semibold text-white">Print or save the codes first, then tick the box above. You cannot see them again, and without them a lost phone locks you out.</p>}
+        <button type="button" className={`${primary} min-h-12 text-base print:hidden`} onClick={() => { if (!saved) { setCodesWarning(true); return; } router.replace(wantsSetup ? '/settings' : '/dashboard'); }}>Continue</button>
       </div>}
 
       {view !== 'codes' && view !== 'loading' && <p className="border-t border-slate-100 pt-3 text-center"><button type="button" className={linkButton} onClick={() => void signOut()}>Sign out</button></p>}

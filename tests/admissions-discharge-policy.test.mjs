@@ -99,6 +99,7 @@ mock.module(sourceUrl('src/modules/bed-assignments/bed-assignment.repository.ts'
     findAdmissionScope: async (requestedAdmissionId, requestedOrganizationId) => (
       requestedAdmissionId === admissionId && requestedOrganizationId === organizationId ? state.admission : null
     ),
+    mayChangeBed: async () => true,
     bedBelongsToOrganization: async (requestedBedId, requestedOrganizationId) => (
       requestedBedId === bedId && requestedOrganizationId === organizationId && state.bedInOrganization
     ),

@@ -18,6 +18,7 @@ export const createAdmissionSchema = z.object({
   admissionReason: nullableReason,
   admittedAt: dateTimeSchema,
   expectedDischargeAt: dateTimeSchema.nullable().optional(),
+  departmentId: uuidSchema.nullable().optional(),
 }).refine((data) => datesAreOrdered(data.admittedAt, data.expectedDischargeAt), {
   message: 'Admission time must be before the expected discharge time.',
   path: ['expectedDischargeAt'],

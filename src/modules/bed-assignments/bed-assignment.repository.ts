@@ -249,6 +249,7 @@ export async function searchBedAssignments(
   values.push(options.limit, options.offset);
   const result = await query<BedAssignmentRow & { total_count: string | number }>(`
     SELECT ba.id, ba.admission_id, ba.patient_id, ba.bed_id, ba.assigned_by_staff_id,
+      (SELECT COALESCE(NULLIF(BTRIM(s.display_name), ''), CONCAT_WS(' ', s.first_name, s.last_name)) FROM hms.staff s WHERE s.id = ba.assigned_by_staff_id) AS assigned_by_name,
       ba.starts_at, ba.ends_at, ba.status, ba.reason_for_change, ba.metadata,
       b.bed_number, b.bed_type, w.name AS ward_name, r.room_number,
       l.name AS location_name, bed_facility.name AS facility_name,
@@ -401,4 +402,22 @@ export async function createBedAssignment(
     });
     return assignment;
   });
+}
+
+/** False only for someone whose sole right to assign beds comes from the doctor role, on another doctor's patient. */
+export async function mayChangeBed(organizationId: string, authUserId: string, admissionId: string): Promise<boolean> {
+  const result = await query<{ ok: boolean }>(`
+    SELECT EXISTS (
+      SELECT 1 FROM hms.app_users u JOIN hms.user_roles ur ON ur.user_id = u.id AND ur.active
+        AND (ur.starts_at IS NULL OR ur.starts_at <= now()) AND (ur.ends_at IS NULL OR ur.ends_at > now())
+      JOIN hms.roles r ON r.id = ur.role_id AND r.active AND r.code <> 'doctor'
+      JOIN hms.role_permissions rp ON rp.role_id = r.id JOIN hms.permissions p ON p.id = rp.permission_id AND p.code = 'bed_assignments.create'
+      WHERE u.auth_user_id = $1
+    ) OR EXISTS (
+      SELECT 1 FROM hms.admissions a JOIN hms.encounters e ON e.id = a.encounter_id
+      JOIN hms.staff s ON s.id IN (a.admitted_by_staff_id, e.attending_staff_id) AND s.organization_id = $2
+      JOIN hms.app_users u ON u.id = s.user_id AND u.auth_user_id = $1
+      WHERE a.id = $3
+    ) AS ok`, [authUserId, organizationId, admissionId]);
+  return result.rows[0]?.ok === true;
 }

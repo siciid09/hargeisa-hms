@@ -15,6 +15,7 @@ export interface BedAssignment {
   roomNumber?: string | null;
   locationName?: string | null;
   facilityName?: string | null;
+  assignedByName?: string | null;
 }
 
 export interface CreateBedAssignmentDTO {

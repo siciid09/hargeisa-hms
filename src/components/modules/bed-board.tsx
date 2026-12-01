@@ -4,6 +4,7 @@
 // name opens the patient record; the bed opens the admission (when occupied).
 import { useEffect, useState } from 'react';
 import { RecordLink } from '@/components/ui/record-link';
+import { humanizeLabel } from '@/lib/labels';
 
 type Bed = {
   id: string; bedNumber: string; bedType: string | null; operationalStatus: string; active: boolean; roomNumber: string | null;
@@ -20,17 +21,19 @@ const STYLE = {
   unavailable: 'border-slate-200 bg-slate-100',
 } as const;
 const BADGE = {
-  occupied: 'bg-rose-600 text-white',
-  free: 'bg-emerald-600 text-white',
-  cleaning: 'bg-amber-600 text-white',
-  unavailable: 'bg-slate-500 text-white',
+  occupied: 'bg-rose-700 text-white',
+  free: 'bg-emerald-700 text-white',
+  cleaning: 'bg-amber-200 text-amber-950',
+  unavailable: 'bg-slate-600 text-white',
 } as const;
+const BAR = { occupied: 'bg-rose-700', free: 'bg-emerald-700', cleaning: 'bg-amber-500', unavailable: 'bg-slate-500' } as const;
+const STATE_LABEL = { occupied: 'Occupied', free: 'Free', cleaning: 'Needs cleaning' } as const;
 const since = (iso: string | null) => iso ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(iso)) : '';
 
 export function BedBoard({ token, facilityId }: { token: string; facilityId?: string }) {
   const [wards, setWards] = useState<Ward[] | null>(null);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState<'all' | 'free' | 'occupied'>('all');
+  const [filter, setFilter] = useState<'all' | 'free' | 'occupied' | 'cleaning'>('all');
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -52,8 +55,8 @@ export function BedBoard({ token, facilityId }: { token: string; facilityId?: st
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Show beds" className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1">
-          {(['all', 'free', 'occupied'] as const).map((value) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}
-            className={`min-h-9 rounded-md px-3 text-sm font-semibold ${filter === value ? 'bg-white text-slate-950 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>{value === 'all' ? 'All beds' : value === 'free' ? 'Free' : 'Occupied'}</button>)}
+          {(['all', 'free', 'occupied', 'cleaning'] as const).map((value) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}
+            className={`min-h-9 rounded-md px-3 text-sm font-semibold ${filter === value ? 'bg-white text-slate-950 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>{value === 'all' ? 'All beds' : STATE_LABEL[value]}</button>)}
         </div>
         <button type="button" onClick={() => setReload((n) => n + 1)} className="min-h-9 rounded-md px-3 text-sm btn-tone btn-secondary">Refresh</button>
       </div>
@@ -70,23 +73,24 @@ export function BedBoard({ token, facilityId }: { token: string; facilityId?: st
             <p className="text-xs font-medium text-slate-600"><span className="text-rose-700">{ward.totals.occupied} occupied</span> · <span className="text-emerald-700">{ward.totals.free} free</span>{ward.totals.unavailable ? ` · ${ward.totals.unavailable} out of use` : ''} · {ward.facilityName}</p>
           </div>
           {!ward.beds.length ? <p className="mt-2 text-sm text-slate-500">No beds in this ward yet.</p>
-            : !beds.length ? <p className="mt-2 text-sm text-slate-500">No {filter} beds in this ward.</p>
+            : !beds.length ? <p className="mt-2 text-sm text-slate-500">No {filter === 'cleaning' ? 'beds that need cleaning' : `${filter} beds`} in this ward.</p>
               : <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{beds.map((bed) => {
                 const state = stateOf(bed);
-                return <li key={bed.id} className={`rounded-xl border p-3 ${STYLE[state]}`} data-bed-state={state}>
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-bold text-slate-900">
-                      {bed.occupied && bed.admissionId ? <RecordLink kind="admission" id={bed.admissionId}>Bed {bed.bedNumber}</RecordLink> : <>Bed {bed.bedNumber}</>}
-                      {bed.roomNumber ? <span className="ml-1 text-xs font-medium text-slate-500">· Room {bed.roomNumber}</span> : null}
-                    </p>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${BADGE[state]}`}>{state === 'unavailable' ? (bed.operationalStatus || 'Out of use').replaceAll('_', ' ') : state === 'cleaning' ? 'Needs cleaning' : state}</span>
+                return <li key={bed.id} className={`relative flex min-h-44 flex-col overflow-hidden rounded-2xl border bg-white pl-2 ${STYLE[state]}`} data-bed-state={state}>
+                  <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-2 ${BAR[state]}`} />
+                  <div className="flex items-start justify-between gap-2 p-4 pb-0">
+                    <div className="min-w-0"><p className="text-xs font-semibold text-slate-600">Bed</p>
+                      <p className="text-3xl font-bold leading-none tracking-tight text-slate-950 [overflow-wrap:anywhere]">{bed.occupied && bed.admissionId ? <RecordLink kind="admission" id={bed.admissionId}><span className="sr-only">Bed </span><span className="font-bold">{bed.bedNumber}</span></RecordLink> : bed.bedNumber}</p></div>
+                    <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${BADGE[state]}`}>{state === 'unavailable' ? humanizeLabel(bed.operationalStatus || 'Out of use') : STATE_LABEL[state]}</span>
                   </div>
-                  {bed.occupied
-                    ? <div className="mt-2 text-sm">
-                      <p className="font-semibold text-slate-900">{bed.patientId ? <RecordLink kind="patient" id={bed.patientId}>{bed.patientName}</RecordLink> : bed.patientName}</p>
-                      <p className="text-xs text-slate-600">{[bed.patientMrn, bed.admissionNumber, bed.assignedAt ? `since ${since(bed.assignedAt)}` : ''].filter(Boolean).join(' · ')}</p>
-                    </div>
-                    : <p className="mt-2 text-xs text-slate-600">{state === 'free' ? 'Ready for a patient' : state === 'cleaning' ? 'Waiting for housekeeping' : 'Not available'}{bed.bedType ? ` · ${bed.bedType}` : ''}</p>}
+                  <div className="flex-1 p-4 pt-3">
+                    {bed.occupied
+                      ? <><p className="text-lg font-bold leading-snug text-slate-950 [overflow-wrap:anywhere]">{bed.patientId ? <RecordLink kind="patient" id={bed.patientId}><span className="font-bold">{bed.patientName}</span></RecordLink> : bed.patientName}</p>
+                        <p className="mt-1 text-sm text-slate-700">{[bed.patientMrn, bed.admissionNumber].filter(Boolean).join(' · ')}</p>
+                        {bed.assignedAt && <p className="text-sm text-slate-700">Since {since(bed.assignedAt)}</p>}</>
+                      : <p className="text-base font-semibold text-slate-800">{state === 'free' ? 'Ready for a patient' : state === 'cleaning' ? 'Waiting for housekeeping' : 'Not available'}</p>}
+                  </div>
+                  <p className="border-t border-slate-200 bg-white/70 px-4 py-2 text-sm text-slate-700">{[ward.name, bed.roomNumber && `Room ${bed.roomNumber}`, bed.bedType && humanizeLabel(bed.bedType)].filter(Boolean).join(' · ')}</p>
                 </li>;
               })}</ul>}
         </div>;
