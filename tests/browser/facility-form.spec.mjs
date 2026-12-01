@@ -204,7 +204,7 @@ test('facility dialog fits desktop, tablet, and mobile and keeps keyboard focus 
       const before = await footer.boundingBox();
       await scroll.evaluate((element) => { element.scrollTop = 200; });
       const after = await footer.boundingBox();
-      expect(after?.y).toBe(before?.y);
+      expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThan(0.5); // part-pixel rounding
     }
 
     if (viewport.closeBy === 'cancel') {
