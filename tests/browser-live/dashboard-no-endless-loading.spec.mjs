@@ -15,5 +15,5 @@ test('a dashboard request that never answers ends in a clear message, not endles
   await page.getByRole('button', { name: 'Retry' }).click();
   await settle(page);
   await expect(page.getByText('Loading current data')).toHaveCount(0, { timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: /overview|workspace/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /front desk|overview|workspace/i }).first()).toBeVisible();
 });

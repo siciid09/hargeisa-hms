@@ -1,4 +1,5 @@
 'use client';
+import { hospitalToday } from '@/lib/dates';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
@@ -21,10 +22,10 @@ type Result = {
 type Envelope<T> = { success?: boolean; data?: T; error?: { message?: string } };
 
 const pageSize = 25;
-const today = () => new Date().toISOString().slice(0, 10);
-const thirtyDaysAgo = () => new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
+const today = () => hospitalToday();
+const thirtyDaysAgo = () => hospitalToday(-29);
 const dateDefaults = (category: string | undefined, type: string | undefined) => category === 'inventory' && type === 'expiring'
-  ? { from: today(), to: new Date(Date.now() + 89 * 86_400_000).toISOString().slice(0, 10) }
+  ? { from: today(), to: hospitalToday(89) }
   : { from: thirtyDaysAgo(), to: today() };
 const reportUrl = (category: string, type: string) => `/api/v1/reports/${encodeURIComponent(category)}/${encodeURIComponent(type)}`;
 

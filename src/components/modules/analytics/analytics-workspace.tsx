@@ -1,4 +1,5 @@
 'use client';
+import { hospitalToday } from '@/lib/dates';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
@@ -37,8 +38,8 @@ type RangeChoice = 'today' | 'last7' | 'last30' | 'thisMonth' | 'previousMonth' 
 
 const palette = ['#2563eb', '#0f9d79', '#8b5cf6', '#d97706', '#db4860', '#0891b2', '#64748b'];
 
-function todayText() { return new Date().toISOString().slice(0, 10); }
-function thirtyDaysAgo() { return new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10); }
+function todayText() { return hospitalToday(); }
+function thirtyDaysAgo() { return hospitalToday(-29); }
 function formatCount(value: string) {
   try { return BigInt(value).toLocaleString(); } catch { return value; }
 }

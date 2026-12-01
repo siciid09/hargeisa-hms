@@ -52,7 +52,7 @@ test('unknown patient: doctor registers from the top of Emergency, then links to
   await page.getByRole('combobox', { name: /^Acuity/ }).selectOption('2');
   await page.getByRole('textbox', { name: /^Main complaint/ }).fill('TEST- head injury');
   await page.getByRole('button', { name: 'Save triage' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('status').filter({ hasText: 'Triage saved, but not finished yet. Press Finish triage.' })).toBeVisible({ timeout: 30_000 });
   await expect(card).toContainText('Very urgent');
   await expect(page.getByText(/^by /).first()).not.toHaveText(/unknown|[0-9a-f]{8}-/);
 

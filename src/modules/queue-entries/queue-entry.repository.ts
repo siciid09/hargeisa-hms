@@ -255,7 +255,10 @@ export async function createQueueEntry(
       $2,
       $3,
       $4,
-      $5,
+      -- Every patient in line has a ticket (hand test note 41): the next number of the day when none is given.
+      COALESCE($5, (CASE $6 WHEN 'emergency' THEN 'E' WHEN 'urgent' THEN 'U' ELSE 'R' END) || '-' || lpad((
+        (SELECT count(*) + 1 FROM hms.queue_entries n WHERE n.queue_id = $1
+          AND n.joined_at >= (date_trunc('day', COALESCE($8::timestamptz, now()) AT TIME ZONE 'Africa/Mogadishu') AT TIME ZONE 'Africa/Mogadishu')))::text, 3, '0')),
       $6,
       $7,
       COALESCE($8::timestamptz, now()),

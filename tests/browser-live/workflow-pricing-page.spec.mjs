@@ -18,11 +18,12 @@ test('pricing page fits the screen and uses date pickers', async ({ page }) => {
 
   for (const [width, height] of [[1280, 720], [1366, 768], [1536, 864], [1920, 1080], [390, 844]]) {
     await page.setViewportSize({ width, height });
-    const cut = await form.evaluate((section) => {
+    const cutOff = () => form.evaluate((section) => {
       const edge = section.getBoundingClientRect().right;
       return [...section.querySelectorAll('input:not([type="hidden"]), select, button, p')].filter((e) => e.getBoundingClientRect().right > edge).map((e) => e.id || e.textContent);
     });
-    expect(cut, `cut off at ${width}px`).toEqual([]);
+    // Polled: right after the screen size changes the page is still laying itself out.
+    await expect.poll(cutOff, { message: `cut off at ${width}px` }).toEqual([]);
     const squashed = await page.locator('[data-price-list] tbody button').evaluateAll((all) => all.filter((b) => { const r = document.createRange(); r.selectNodeContents(b); return r.getClientRects().length > 1; }).length);
     expect(squashed, `End price on two lines at ${width}px`).toBe(0);
   }

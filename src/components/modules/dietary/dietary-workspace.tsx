@@ -1,4 +1,5 @@
 'use client';
+import { hospitalToday } from '@/lib/dates';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { DateField, DateTimeField } from '@/components/ui/date-field';
@@ -33,7 +34,7 @@ export function DietaryWorkspace(){
   const shell=useHospitalContext(),token=shell?.token||'';const permissions=useMemo(()=>new Set(shell?.context.permissions||[]),[shell?.context.permissions]);const can=useCallback((code:string)=>permissions.has(code),[permissions]);
   const [scopes,setScopes]=useState<Scope[]>([]),[facilityId,setFacilityId]=useState(''),[departmentId,setDepartmentId]=useState('');
   const [options,setOptions]=useState<Options>({catalog:[],mealWindows:[],eligibleWards:[],availableWards:[],configuration:null});const [mealWindowId,setMealWindowId]=useState('');
-  const [serviceDate,setServiceDate]=useState(new Date().toISOString().slice(0,10)),[tab,setTab]=useState<Tab>('Queue');
+  const [serviceDate,setServiceDate]=useState(hospitalToday()),[tab,setTab]=useState<Tab>('Queue');
   const [queue,setQueue]=useState<Page<Row>>({items:[],total:0,page:1,limit:50}),[admissions,setAdmissions]=useState<Page<Row>>({items:[],total:0,page:1,limit:50}),[orders,setOrders]=useState<Page<Row>>({items:[],total:0,page:1,limit:50}),[services,setServices]=useState<Page<Row>>({items:[],total:0,page:1,limit:50}),[holds,setHolds]=useState<Row[]>([]);
   const [selected,setSelected]=useState<Row|null>(null),[history,setHistory]=useState<Row|null>(null),[searchInput,setSearch]=useState(''),[queueState,setQueueState]=useState(''),[holdsOnly,setHoldsOnly]=useState(false),[clarificationOnly,setClarificationOnly]=useState(false);
   const search = useDebouncedValue(searchInput);

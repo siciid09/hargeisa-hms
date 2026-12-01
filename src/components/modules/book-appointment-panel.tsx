@@ -38,6 +38,8 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked, resche
   const [month, setMonth] = useState(monthStart(today));
   const [days, setDays] = useState<Day[] | null>(null);
   const [suggested, setSuggested] = useState<Slot[] | null>(null);
+  const [suggestFailed, setSuggestFailed] = useState(false);
+  const [suggestTick, setSuggestTick] = useState(0);
   const [selectedDate, setSelectedDate] = useState('');
   const [slot, setSlot] = useState<Slot | null>(null);
   const [reason, setReason] = useState(reschedule?.reason ?? '');
@@ -47,6 +49,7 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked, resche
   const [error, setError] = useState('');
   const [tried, setTried] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const advancedFor = useRef('');
   const [booked, setBooked] = useState<{ id: string; reference: string; slot: Slot; clinic: Clinic; reason: string; type: string } | null>(null);
   const [jumpTo, setJumpTo] = useState('');
 
@@ -79,17 +82,17 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked, resche
     if (!clinicId) return;
     let alive = true;
     const timer = window.setTimeout(() => {
-      setSuggested(null);
+      setSuggested(null); setSuggestFailed(false);
       api<{ timezone: string; days: Day[] }>(`/api/v1/appointments/free-slots?departmentId=${encodeURIComponent(clinicId)}${doctorParam}&from=${today}&days=28`).then((data) => {
         if (!alive) return;
         setTimezone(data.timezone);
         const seen = new Set<string>(); const next: Slot[] = [];
         for (const day of data.days) for (const s of day.slots) { if (next.length < 3 && !seen.has(s.start)) { seen.add(s.start); next.push(s); } }
         setSuggested(next);
-      }).catch(() => { if (alive) setSuggested([]); });
+      }).catch(() => { if (alive) { setSuggested([]); setSuggestFailed(true); } });
     }, 0);
     return () => { alive = false; window.clearTimeout(timer); };
-  }, [api, clinicId, doctorParam, today]);
+  }, [api, clinicId, doctorParam, today, suggestTick]);
 
   // The calendar month.
   useEffect(() => {
@@ -103,6 +106,10 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked, resche
       api<{ timezone: string; days: Day[] }>(`/api/v1/appointments/free-slots?departmentId=${encodeURIComponent(clinicId)}${doctorParam}&from=${start}&days=${Math.max(1, count)}`).then((data) => {
         if (!alive) return;
         setTimezone(data.timezone); setDays(data.days);
+        // Nothing left this month (its last evening, for example): go on to the next month once, instead of
+        // a grey calendar with nothing to press (found 2026-11-30). Pressing Previous month still works.
+        const key = `${clinicId}|${doctorParam}`;
+        if (!jumpTo && month === monthStart(today) && advancedFor.current !== key && !data.days.some((d) => d.slots.length)) { advancedFor.current = key; setMonth(monthStart(addDays(month, 32))); return; }
         if (jumpTo) { const target = data.days.find((d) => d.date >= jumpTo && d.slots.length); setSelectedDate(target?.date ?? jumpTo); setJumpTo(''); }
       }).catch((cause) => { if (alive) { setDays([]); setError(cause instanceof Error ? cause.message : 'Free times could not be loaded.'); } });
     }, 0);
@@ -199,6 +206,7 @@ export function BookAppointmentPanel({ patient, token, onClose, onBooked, resche
                 <span className="block text-sm font-bold text-slate-900">{new Intl.DateTimeFormat('en-GB', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(s.start))}</span>
                 <span className="block text-lg font-bold text-emerald-800">{time(s.start)}</span>
                 <span className="block truncate text-xs text-slate-600">{s.providerName}</span></button>)}</div>
+              : suggestFailed ? <p role="alert" className="mt-2 text-sm text-rose-800">The free times could not be loaded. <button type="button" className="font-semibold underline" onClick={() => setSuggestTick((n) => n + 1)}>Try again</button></p>
               : <p className="mt-2 text-sm text-slate-500">No free times in the next 4 weeks.</p>}
           </section>
 

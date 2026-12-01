@@ -1,3 +1,4 @@
+import { hospitalToday } from '@/lib/dates';
 import { NextRequest } from 'next/server';
 import { requireAnyPermission, requirePermission } from '@/lib/authorization';
 import { NotFoundError, ValidationError } from '@/lib/errors';
@@ -59,7 +60,7 @@ function pageNumber(value: string | null, fallback: number) {
 }
 
 function dateValue(value: string | null, label: string, fallbackToday = false) {
-  const candidate = value ?? (fallbackToday ? new Date().toISOString().slice(0, 10) : null);
+  const candidate = value ?? (fallbackToday ? hospitalToday() : null);
   if (!candidate || !/^\d{4}-\d{2}-\d{2}$/.test(candidate) || Number.isNaN(Date.parse(`${candidate}T00:00:00Z`))) throw new ValidationError(`${label} must use YYYY-MM-DD.`);
   return candidate;
 }

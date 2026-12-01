@@ -1,5 +1,6 @@
 'use client';
 
+import { hospitalToday } from '@/lib/dates';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { ClinicalFormDialog } from '@/components/modules/clinical-form-dialog';
@@ -158,7 +159,7 @@ export function ExpensesWorkspace() {
         <DsField label="Category"><select className="ds-select" name="category" defaultValue={editMode==='create'?'':text(selected||undefined,'category','')} required><option value="" disabled>Choose…</option>{categories.map(item=><option key={item}>{item}</option>)}</select></DsField>
         <DsField label="Amount"><input className="ds-input" name="amount" required inputMode="decimal" placeholder="0.00" defaultValue={editMode==='create'?'':text(selected||undefined,'amount','')}/></DsField>
         <DsField label="Currency"><input className="ds-input" name="currency" required defaultValue={editMode==='create'?'USD':text(selected||undefined,'currency','USD')}/></DsField>
-        <DsField label="Date"><DateField name="expenseDate" required defaultValue={editMode==='create'?new Date().toISOString().slice(0,10):text(selected||undefined,'expense_date','').slice(0,10)}/></DsField>
+        <DsField label="Date"><DateField name="expenseDate" required defaultValue={editMode==='create'?hospitalToday():text(selected||undefined,'expense_date','').slice(0,10)}/></DsField>
         <DsField label="Facility"><select className="ds-select" name="facilityId" value={facilityForForm} onChange={e=>{setFacilityForForm(e.target.value);setDepartmentForForm('');}}><option value="">No facility</option>{lookups.facilities.map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select></DsField>
         <DsField label="Department"><select className="ds-select" name="departmentId" value={departmentForForm} onChange={e=>setDepartmentForForm(e.target.value)}><option value="">No department</option>{lookups.departments.filter(item=>!facilityForForm||text(item,'facility_id')===facilityForForm).map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select></DsField>
         <DsField label="Supplier"><select className="ds-select" name="supplierId" defaultValue={editMode==='create'?'':text(selected||undefined,'supplier_id','')}><option value="">No supplier</option>{lookups.suppliers.map(item=><option key={text(item,'id')} value={text(item,'id')}>{text(item,'name')}</option>)}</select></DsField>

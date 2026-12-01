@@ -1,3 +1,4 @@
+import { hospitalToday } from '@/lib/dates';
 import type { PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
@@ -298,7 +299,7 @@ export async function createPrice(auth: AuthContext, input: Input) {
     await audit(client,auth,{action:'billing.price.created',entityType:'price_list_item',entityId:item.rows[0].id,newValues:{serviceId,currency:curr,price,effectiveFrom:starts,effectiveTo:ends}});
     // Owner decision 5: waiting "needs price" charges for this service take the price now in effect.
     let priced = 0;
-    if (cents(price) > BigInt(0) && starts <= new Date().toISOString().slice(0, 10) && (!ends || ends >= new Date().toISOString().slice(0, 10))) {
+    if (cents(price) > BigInt(0) && starts <= hospitalToday() && (!ends || ends >= hospitalToday())) {
       await setWorkflow(client, 'price_charge');
       const updated = await client.query(`UPDATE hms.encounter_charges SET unit_price=$3::numeric,total_amount=round(quantity*$3::numeric,2),needs_price=false WHERE organization_id=$1 AND charge_id=$2 AND needs_price AND status='unbilled' AND currency=$4 RETURNING id`, [auth.organizationId,serviceId,price,curr]);
       priced = updated.rowCount ?? 0;

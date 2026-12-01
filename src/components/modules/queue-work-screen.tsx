@@ -324,14 +324,14 @@ function EntryCard({ entry, now, closed, children }: { entry: Entry; now: number
   const waited = waitMinutes(entry.joinedAt, entry.calledAt ? new Date(entry.calledAt) : now);
   return <li className="rounded-xl border border-slate-200 p-3">
     <div className="flex items-start gap-3">
-      <span className="min-w-16 rounded-lg bg-slate-900 px-2 py-1 text-center font-mono text-lg font-bold text-white">{entry.ticketNumber ?? '—'}</span>
+      <span className="min-w-16 rounded-lg bg-slate-900 px-2 py-1 text-center font-mono text-lg font-bold text-white">{entry.ticketNumber ?? <span className="text-xs">No ticket</span>}</span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-base font-semibold text-slate-900"><RecordLink kind="patient" id={entry.patientId}>{entry.patientName || 'Patient'}</RecordLink></p>
+        <p className="text-base font-semibold text-slate-900 [overflow-wrap:anywhere]"><RecordLink kind="patient" id={entry.patientId}>{entry.patientName?.trim() || `Patient ${entry.patientMrn ?? ''}`}</RecordLink></p>
         <p className="text-xs text-slate-500">MRN {entry.patientMrn || '—'}{entry.assignedStaffName ? ` · ${entry.assignedStaffName}` : ''}</p>
         <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
           <span className={`rounded px-1.5 py-0.5 text-xs font-bold uppercase ${PRIORITY_STYLE[entry.priority]}`}>{entry.priority}</span>
           {closed
-            ? <span className="text-slate-600">{STATUS_LABEL[entry.status] ?? entry.status} {time(entry.completedAt)}</span>
+            ? <span className="text-slate-600">{STATUS_LABEL[entry.status] ?? entry.status} {time(entry.completedAt) || (entry.joinedAt ? `· arrived ${time(entry.joinedAt)}` : '')}</span>
             : <span className={waitTone(waited)}>{entry.status === 'waiting' ? `Waiting ${formatWait(waited)}` : `Waited ${formatWait(waited)} · called ${time(entry.calledAt)}`}</span>}
         </p>
         {entry.payStatus && !closed && <PayTag status={entry.payStatus} />}

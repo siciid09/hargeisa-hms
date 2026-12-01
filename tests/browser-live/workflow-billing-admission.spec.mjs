@@ -42,9 +42,14 @@ test('billing officer: finds the patient, charges the visit, invoices it and iss
   await settle(page);
   await page.getByRole('button', { name: /^Add .+ · / }).first().click();
   await settle(page);
+  // Issuing asks to confirm (the invoice cannot be changed afterwards). The server must say it is issued:
+  // an earlier version only looked for the word anywhere on the page.
+  page.once('dialog', (dialog) => dialog.accept());
+  const issue = page.waitForResponse((r) => /\/billing\/invoices\/[0-9a-f-]+\/actions\/issue$/.test(r.url()));
   await page.getByRole('button', { name: 'Issue invoice' }).click();
-  await settle(page);
-  await expect(page.getByText(/issued/i).first()).toBeVisible();
+  expect((await issue).ok()).toBe(true);
+  await expect(page.getByText('Billing workflow action completed.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Issue invoice' })).toHaveCount(0);
   await noProblems(page, problems);
 });
 

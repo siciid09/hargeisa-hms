@@ -57,6 +57,7 @@ test('OPD queue: check in, call next, finish with outcomes, pharmacy receives th
   await consult.getByRole('button', { name: 'Finish consult…' }).click();
   const dialog = doctorPage.getByRole('dialog', { name: 'Finish consultation' });
   await dialog.getByLabel('Prescription → pharmacy').check();
+  await dialog.getByLabel('Send without a prescription').check(); // asked since hand test note 16
   await dialog.getByLabel('Lab tests → laboratory').check();
   await dialog.getByLabel(/Note for the next station/).fill('TEST- come back with results');
   await doctorPage.screenshot({ path: testInfo.outputPath('finish-dialog.png') });
@@ -75,6 +76,7 @@ test('OPD queue: check in, call next, finish with outcomes, pharmacy receives th
   await waitingCard.getByRole('button', { name: 'Call' }).click();
   const serving = pharmacyPage.getByRole('region', { name: 'Being served' }).locator('li').filter({ hasText: name });
   await serving.getByRole('button', { name: 'Done' }).click();
+  await pharmacyPage.getByRole('alertdialog', { name: 'Nothing dispensed' }).getByRole('button', { name: 'Done without medicine' }).click();
   await expect(pharmacyPage.getByRole('region', { name: 'Done today' }).getByText(name)).toBeVisible();
   await pharmacyPage.screenshot({ path: testInfo.outputPath('pharmacy-queue.png'), fullPage: true });
 

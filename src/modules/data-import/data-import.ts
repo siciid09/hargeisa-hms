@@ -5,6 +5,7 @@
 // Rows whose code already exists are skipped (re-importing the same file is safe). Every row
 // goes through the same service (validation, audit) as the screens. Each sheet needs the
 // permission the screen needs; a sheet without permission is reported, not imported.
+import { hospitalToday } from '@/lib/dates';
 import { randomInt } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import type { AuthContext } from '@/lib/auth';
@@ -136,7 +137,7 @@ const handlers: Record<string, Handler> = {
   async Prices(r, ctx) {
     const code = req(r, 'Service code').toUpperCase(); once(ctx, 'Prices', code);
     const name = req(r, 'Service name'); const category = req(r, 'Category'); const price = num(r, 'Price (USD)', { required: true })!;
-    const from = date(r, 'Effective from') ?? new Date().toISOString().slice(0, 10);
+    const from = date(r, 'Effective from') ?? hospitalToday();
     const service = await one<{ id: string }>('SELECT id FROM hms.charge_catalog WHERE organization_id = $1 AND code = $2', [ctx.org, code]);
     if (service) {
       const same = await one<{ id: string }>(`SELECT pli.id FROM hms.price_list_items pli JOIN hms.price_lists pl ON pl.id = pli.price_list_id
@@ -157,7 +158,7 @@ const handlers: Record<string, Handler> = {
     const quantity = num(r, 'Quantity'); const unitCost = num(r, 'Unit cost (USD)'); const expiry = date(r, 'Expiry date');
     if (quantity && quantity > 0 && !batch) throw new ValidationError('Stock needs a Batch number.');
     if (quantity && quantity > 0 && !expiry) throw new ValidationError('Stock needs an Expiry date.');
-    if (expiry && expiry < new Date().toISOString().slice(0, 10)) throw new ValidationError(`Batch ${batch} has already expired (${expiry}).`);
+    if (expiry && expiry < hospitalToday()) throw new ValidationError(`Batch ${batch} has already expired (${expiry}).`);
     let med = await one<{ id: string }>('SELECT id FROM hms.medications WHERE organization_id = $1 AND lower(code) = lower($2)', [ctx.org, code]);
     let item = med ? await one<{ id: string }>('SELECT id FROM hms.inventory_items WHERE organization_id = $1 AND medication_id = $2 ORDER BY id LIMIT 1', [ctx.org, med.id]) : null;
     let loc = await one<{ id: string }>('SELECT l.id FROM hms.inventory_locations l JOIN hms.facilities f ON f.id = l.facility_id WHERE f.organization_id = $1 AND lower(l.code) = lower($2)', [ctx.org, locCode]);
@@ -186,7 +187,7 @@ const handlers: Record<string, Handler> = {
       const billingCode = `LAB-${code}`.slice(0, 40);
       const service = await one<{ id: string }>('SELECT id FROM hms.charge_catalog WHERE organization_id = $1 AND code = $2', [ctx.org, billingCode]);
       const serviceId = service?.id ?? (await createService(ctx.auth, { code: billingCode, name: `Lab · ${name}`, category: 'laboratory' }) as { id: string }).id;
-      await createPrice(ctx.auth, { serviceId, price: price.toFixed(2), currency: 'USD', effectiveFrom: new Date().toISOString().slice(0, 10) });
+      await createPrice(ctx.auth, { serviceId, price: price.toFixed(2), currency: 'USD', effectiveFrom: hospitalToday() });
     }
     return { status: 'created', message: `${existing ? 'Lab test' : 'Lab test created:'} ${code} — ${name}${price !== null ? `; price US$ ${price.toFixed(2)}` : ''}.` };
   },

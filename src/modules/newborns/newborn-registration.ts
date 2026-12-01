@@ -5,7 +5,8 @@ import type { NextRequest } from 'next/server';
 import { requirePermission } from '@/lib/authorization';
 import { PERMISSIONS } from '@/lib/permission-codes';
 import { query, transaction } from '@/lib/database';
-import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
+import type { PermissionCode } from '@/lib/authorization.types';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@/lib/errors';
 import { errorResponse, successResponse } from '@/lib/response';
 import { writeAuditEvent } from '@/modules/audit/audit.writer';
 import { patientService } from '@/modules/patients/patient.service';
@@ -48,7 +49,12 @@ export async function registerNewbornAsPatient(organizationId: string, authUserI
 /** POST /api/v1/newborns/{newbornId}/register-patient */
 export async function registerNewbornAsPatientHandler(req: NextRequest, newbornId: string) {
   try {
-    const auth = await requirePermission(req, PERMISSIONS.PATIENTS.CREATE);
+    // Owner decision 2026-11-30: midwives and obstetricians (those who record deliveries) may do this too.
+    // Only for a baby: they still cannot register other patients.
+    const auth = await requirePermission(req, PERMISSIONS.PATIENTS.CREATE).catch((error) => {
+      if (!(error instanceof ForbiddenError)) throw error;
+      return requirePermission(req, 'deliveries.create' as PermissionCode);
+    });
     if (!/^[0-9a-f-]{36}$/i.test(newbornId)) throw new ValidationError('Newborn id must be a valid identifier.');
     return successResponse(await registerNewbornAsPatient(auth.organizationId, auth.userId, newbornId), 201);
   } catch (error) { return errorResponse(error); }

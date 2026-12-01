@@ -6,6 +6,7 @@ import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { RevealMarker } from '@/components/ui/use-reveal';
 import { BedBoard } from './bed-board';
+import { TheatresPanel } from './theatres-panel';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
@@ -239,6 +240,8 @@ export function HospitalLocationsManagement({ token }: { token: string }) {
             : <p className="mt-2 text-sm text-slate-500">No active facility is available in your organization.</p>}
         <p className="mt-2 text-xs text-slate-500">The API derives organization scope from your authenticated account; another organization cannot be selected here.</p>
       </section>
+
+      {selectedFacility && permissions.has('locations.read') && <TheatresPanel key={selectedFacility.id} facilityId={selectedFacility.id} facilityName={selectedFacility.name} fetcher={apiFetch} canCreate={permissions.has('locations.create')} canUpdate={permissions.has('locations.update')} />}
 
       {selectedFacility && <section className={sectionClass} aria-labelledby="ward-section-title"><RevealMarker openKey={selectedFacilityId}/>
         <div className="flex flex-wrap items-center justify-between gap-3">

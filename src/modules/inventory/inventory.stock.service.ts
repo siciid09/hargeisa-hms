@@ -1,3 +1,4 @@
+import { hospitalToday } from '@/lib/dates';
 import type { PoolClient } from 'pg';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@/lib/errors';
 import { query, transaction } from '@/lib/database';
@@ -93,7 +94,7 @@ export async function validateFefoBatchSelection(
     id: String(row.id),
     expiryDate: row.expiry_date ? dateOnly(row.expiry_date) : null,
     available: number(row.available_quantity),
-  })), asOf.rows[0]?.as_of ?? new Date().toISOString().slice(0, 10));
+  })), asOf.rows[0]?.as_of ?? hospitalToday());
   if (preferred && String(batch.id) === preferred.id) return null;
   const canOverride = await hasPermissionForActor(
     client,

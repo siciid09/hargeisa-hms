@@ -1,4 +1,5 @@
 'use client';
+import { hospitalToday } from '@/lib/dates';
 import { DateField } from '@/components/ui/date-field';
 
 // Patient registration / edit form (B7, owner decisions 2026-11-18):
@@ -76,7 +77,7 @@ export function PatientRegistrationFields({ mode, form, setField, extras, setExt
         <ChoiceSelect required options={form.sex_at_birth === 'unknown' ? SEX_AT_BIRTH_EMERGENCY : SEX_AT_BIRTH} value={form.sex_at_birth} onChange={(value) => setField('sex_at_birth', value)} aria-label="Sex" />
       </Field>
       <Field label="Date of birth" error={errors.date_of_birth} hint={form.date_of_birth_estimated ? 'Estimated' : undefined}>
-        <DateField max={new Date().toISOString().slice(0, 10)} value={form.date_of_birth} onChange={(nextDate) => { setField('date_of_birth', nextDate); setField('date_of_birth_estimated', false); setAge(''); }} />
+        <DateField max={hospitalToday()} value={form.date_of_birth} onChange={(nextDate) => { setField('date_of_birth', nextDate); setField('date_of_birth_estimated', false); setAge(''); }} />
       </Field>
       <Field label="…or age in years" hint="If the date is not known">
         <input type="number" inputMode="numeric" min={0} max={120} value={age} onChange={(event) => {
