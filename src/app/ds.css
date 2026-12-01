@@ -395,3 +395,7 @@
 .hms-page-container:has(.lab-dialog-overlay) { position: relative; z-index: 200; }
 .hms-page-container .ds.lab-workspace .lab-dialog-overlay { z-index: 300; }
 .hms-page-container .ds.lab-workspace .lab-dialog { max-height: calc(100dvh - 36px); }
+/* Audit 2026-12-01: tab text too pale on the page background; grid columns grew past the page at 1024px. */
+.hms-page-container .ds.lab-workspace nav.lab-tabs > button:not([aria-current="page"]) { color: var(--ds-ink-2) !important; }
+.hms-page-container .ds.lab-workspace, .hms-page-container .ds.lab-workspace :is(.lab-section, .lab-overview) { grid-template-columns: minmax(0, 1fr); }
+.hms-page-container .ds .ds-tabs > button[role="tab"]:not([aria-selected="true"]) { color: var(--ds-ink-2); }
