@@ -55,7 +55,7 @@ test('admission time is the local time; billing approves discharge with a balanc
   await login(page, 'BILLING');
   await page.goto(`/billing/patients/${patient.id}`); await settle(page);
   const panel = page.getByRole('region', { name: 'Stay bill' });
-  await expect(panel).toContainText(totals.settled ? 'Bill settled' : 'Balance owed', { timeout: 30_000 });
+  await expect(panel).toContainText(totals.settled ? 'Bill settled' : /Balance owed|The bill is not final yet/, { timeout: 30_000 }); // note 49: a charge without a price says so
   if (!totals.settled) {
     await panel.getByRole('button', { name: 'Approve discharge with balance' }).click();
     await panel.getByLabel('Reason').fill('TEST- automatic test');
@@ -74,7 +74,7 @@ test('blood bank: a doctor requests blood by choosing the patient and the produc
   await login(page, 'DOCTOR');
   await page.goto('/blood-bank'); await settle(page);
   await page.locator(`select:has(option[value="${FACILITY}"])`).first().selectOption(FACILITY, { timeout: 60_000 });
-  await page.getByRole('navigation', { name: 'Blood Bank sections' }).getByRole('button', { name: 'Requests', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Blood Bank sections' }).getByRole('button', { name: 'Requests & crossmatch' }).click(); // grouped menu (note 70)
   await page.getByRole('button', { name: 'New request' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create blood request' });
   await expect(dialog.getByText(/\bID\b/)).toHaveCount(0);
@@ -82,7 +82,7 @@ test('blood bank: a doctor requests blood by choosing the patient and the produc
   await dialog.getByRole('option', { name: new RegExp(name) }).click();
   await dialog.getByLabel('Blood product').selectOption({ label: 'Red-cell product' });
   await dialog.getByLabel('Quantity').fill('1');
-  await dialog.getByLabel('Priority').selectOption({ label: 'Urgent' });
+  await dialog.getByText('Urgent', { exact: true }).click(); // priority is a row of coloured buttons (note 72)
   await dialog.getByLabel(/Clinical indication/).fill('TEST- low haemoglobin');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden({ timeout: 30_000 });

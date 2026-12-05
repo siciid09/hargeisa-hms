@@ -9,7 +9,7 @@ test('plain-language policy status, policy approval, donor consent, appeal outbo
   const admin = await apiAs('ADMIN');
   const t = tag();
   const wf = (path) => `/blood-workflow/${path}?facilityId=${FACILITY}`;
-  const donor = await admin('POST', wf('donors'), { donorNumber: `TEST-D-${t}`, fullName: `TEST-Donor ${t}`, sexAtBirth: 'female', phone: '+252 63 400 2222', donorType: 'voluntary' });
+  const donor = await admin('POST', wf('donors'), { donorNumber: `TEST-D-${t}`, fullName: `TEST-Donor ${t}`, sexAtBirth: 'female', dateOfBirth: '1992-05-10', phone: '+252 63 400 2222', donorType: 'voluntary' });
   await admin('POST', wf(`donors/${donor.id}/eligibility`), { eligibilityStatus: 'eligible', reason: 'TEST- walkthrough', expectedVersion: 1 });
   await admin('POST', wf('grouping-results'), { donorId: donor.id, sourceReference: `TEST-${t}`, aboGroup: 'O', rhD: false, verificationState: 'verified' });
 
@@ -31,13 +31,21 @@ test('plain-language policy status, policy approval, donor consent, appeal outbo
   if (!existing) await admin('POST', wf('policies'), { policyKey: 'expiry', configuration: { warningWindowHours: 72 } });
   else if (existing.validationStatus === 'LOCALLY_APPROVED') await admin('POST', wf('policies'), { policyKey: 'expiry', configuration: { warningWindowHours: 72 }, expectedVersion: existing.version });
   await page.getByRole('button', { name: 'Refresh' }).click(); await settle(page);
-  await page.getByRole('row').filter({ hasText: 'expiry' }).getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByRole('row').filter({ hasText: 'expiry' })).toContainText('Approved for this hospital');
+  // One Actions menu per row (note 69).
+  await page.getByRole('row').filter({ hasText: 'expiry' }).getByRole('button', { name: /^Actions for/ }).click();
+  await page.getByRole('menuitem', { name: 'Approve' }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'expiry' })).toContainText('Approved');
 
   // Donor gives SMS consent.
   await page.getByRole('navigation', { name: 'Blood Bank sections' }).getByRole('button', { name: 'Donors', exact: true }).click(); await settle(page);
-  await page.getByRole('row').filter({ hasText: `TEST-D-${t}` }).getByRole('button', { name: 'Record SMS consent' }).click();
-  await expect(page.getByRole('row').filter({ hasText: `TEST-D-${t}` }).getByRole('button', { name: 'Withdraw SMS consent' })).toBeVisible();
+  // The donor number is automatic now (note 67): find the row by name.
+  const donorRow = page.getByRole('row').filter({ hasText: `TEST-Donor ${t}` });
+  await donorRow.getByRole('button', { name: /^Actions for/ }).click();
+  await page.getByRole('menuitem', { name: 'Record SMS consent' }).click();
+  await expect(donorRow).toContainText('SMS: yes');
+  await donorRow.getByRole('button', { name: /^Actions for/ }).click();
+  await expect(page.getByRole('menuitem', { name: 'Withdraw SMS consent' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // Appeal for O− goes to the outbox; cancel it.
   await page.getByRole('navigation', { name: 'Blood Bank sections' }).getByRole('button', { name: 'Donor messages' }).click(); await settle(page);

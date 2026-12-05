@@ -42,8 +42,9 @@ export function StayBillPanel({ admissionId, token, permissions }: { admissionId
   return <section aria-label="Stay bill" className={`mt-4 rounded-xl border p-4 ${!s ? 'border-slate-200' : s.settled ? 'border-emerald-300 bg-emerald-50' : s.approval ? 'border-sky-300 bg-sky-50' : 'border-amber-300 bg-amber-50'}`}>
     {!s && !error && <p className="text-sm text-slate-600">Checking the stay bill…</p>}
     {s && <>
-      <p className="text-base font-bold text-slate-900">{s.settled ? 'Bill settled' : s.approval ? `Balance ${usd(s.balance)} · discharge approved` : `Balance owed: ${usd(s.balance)}`}</p>
-      <p className="text-sm text-slate-700">Stay charges {usd(s.charged)} · deposit / credit {usd(s.credit)}{s.needsPrice ? ` · ${s.needsPrice} charge(s) need a price` : ''}</p>
+      <p className="text-base font-bold text-slate-900">{s.settled ? 'Bill settled' : s.approval ? `Balance ${usd(s.balance)} · discharge approved` : s.needsPrice ? 'The bill is not final yet' : `Balance owed: ${usd(s.balance)}`}</p>
+      {Boolean(s.needsPrice) && !s.settled && <p className="text-sm font-semibold text-amber-950">{s.needsPrice === 1 ? '1 charge has no price yet' : `${s.needsPrice} charges have no price yet`}, so the bill is not final. Billing must set the price or approve discharge.{s.balance ? ` Owed so far: ${usd(s.balance)}.` : ''}</p>}
+      <p className="text-sm text-slate-700">Stay charges {usd(s.charged)} · deposit / credit {usd(s.credit)}</p>
       {s.approval && <p className="mt-1 text-sm text-sky-900">Approved by {s.approval.approvedBy ?? 'Billing'}: {s.approval.reason}. The balance stays on the patient account.</p>}
       {!s.settled && !s.approval && <p className="mt-1 text-sm text-amber-900">The patient can be discharged after the bill is settled at the cashier, or when a billing officer or the finance manager approves discharge with a balance.</p>}
       <div className="mt-3 flex flex-wrap gap-2">

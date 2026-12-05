@@ -33,7 +33,7 @@ export function NewIcuStay({ token, unit, beds, onClose, onCreated }: { token: s
   }
 
   useEffect(() => {
-    if (!patient) { setAdmissions(null); setAdmissionId(''); return; }
+    if (!patient) return;
     let alive = true;
     void call<Admission[] | { items: Admission[] }>(`/api/v1/admissions?patientId=${encodeURIComponent(patient.id)}&status=admitted&page=1&limit=10`)
       .then((data) => { if (!alive) return; const list = Array.isArray(data) ? data : data.items ?? []; setAdmissions(list); setAdmissionId(list[0]?.id ?? ''); })
@@ -48,6 +48,7 @@ export function NewIcuStay({ token, unit, beds, onClose, onCreated }: { token: s
     const admission = admissions?.find((a) => a.id === admissionId);
     if (!patient) { setError('Find and choose the patient.'); return; }
     if (!admission) { setError('The patient must be admitted to the hospital first (Admissions & Discharge > New admission).'); return; }
+    if (!acuity) { setError('Choose the acuity: how ill is the patient?'); return; }
     if (reason.trim().length < 3) { setError('Write the reason for ICU (at least 3 characters).'); return; }
     setBusy(true); setError('');
     try {
@@ -66,15 +67,15 @@ export function NewIcuStay({ token, unit, beds, onClose, onCreated }: { token: s
   return <div className="fixed inset-0 z-[120] grid place-items-center overflow-y-auto bg-slate-950/45 p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
     <form role="dialog" aria-modal="true" aria-label="New ICU stay" onSubmit={(e) => void submit(e)} noValidate className="my-6 grid w-full max-w-xl gap-4 rounded-2xl bg-white p-5 shadow-2xl">
       <h2 className="text-xl font-bold text-slate-900">New ICU stay · {unit.name}</h2>
-      <PatientSearchField token={token} name="" value={patient} onChange={setPatient} />
+      <PatientSearchField token={token} name="" value={patient} onChange={(next) => { setPatient(next); setAdmissions(null); setAdmissionId(''); }} />
       {patient && admissions && admissions.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This patient is not admitted to the hospital. Admit them first (Admissions &amp; Discharge &gt; New admission), then come back.</p>}
       {admissions && admissions.length > 1 && <label className="grid gap-1 text-sm font-semibold text-slate-700">Hospital admission<select className={field} value={admissionId} onChange={(e) => setAdmissionId(e.target.value)}>{admissions.map((a) => <option key={a.id} value={a.id}>{a.admissionNumber || 'Admission'}{a.wardName ? ` · ${a.wardName}` : ''}</option>)}</select></label>}
       {admissions && admissions.length === 1 && <p className="text-sm text-slate-600">Hospital admission: <strong>{admissions[0].admissionNumber || 'current admission'}</strong></p>}
-      <label className="grid gap-1 text-sm font-semibold text-slate-700">ICU bed<select className={field} value={bedId} onChange={(e) => setBedId(e.target.value)}><option value="">Choose later</option>{freeBeds.map((bed) => <option key={bed.id} value={bed.id}>{bed.bedNumber}</option>)}</select>{freeBeds.length === 0 && <span className="text-xs font-medium text-amber-800">No free ICU bed in this unit.</span>}</label>
+      <label className="grid gap-1 text-sm font-semibold text-slate-700">ICU bed<select className={field} value={bedId} onChange={(e) => setBedId(e.target.value)}><option value="">Choose later (needed before Admit to ICU)</option>{freeBeds.map((bed) => <option key={bed.id} value={bed.id}>{bed.bedNumber}</option>)}</select>{freeBeds.length === 0 && <span className="text-xs font-medium text-amber-800">No free ICU bed in this unit.</span>}</label>
       <label className="grid gap-1 text-sm font-semibold text-slate-700">Reason for ICU<textarea className={`${field} py-2`} rows={2} maxLength={5000} value={reason} onChange={(e) => { setReason(e.target.value); setError(''); }} placeholder="e.g. Respiratory failure, needs ventilation" /></label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-sm font-semibold text-slate-700">Main diagnosis<input className={field} maxLength={500} value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} /></label>
-        <label className="grid gap-1 text-sm font-semibold text-slate-700">Acuity<select className={field} value={acuity} onChange={(e) => setAcuity(e.target.value)}><option value="">Not set</option><option value="critical">Critical</option><option value="high">High</option><option value="moderate">Moderate</option></select></label>
+        <label className="grid gap-1 text-sm font-semibold text-slate-700">Acuity<select className={field} value={acuity} onChange={(e) => setAcuity(e.target.value)}><option value="">Choose…</option><option value="critical">Critical</option><option value="high">High</option><option value="moderate">Moderate</option></select></label>
       </div>
       {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
       <div className="flex justify-end gap-2"><button type="button" onClick={onClose} disabled={busy} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700">Cancel</button><button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-blue-700 px-5 text-sm font-bold text-white disabled:opacity-50 btn-tone btn-confirm">{busy ? 'Creating…' : 'Create ICU stay'}</button></div>

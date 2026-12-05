@@ -213,6 +213,7 @@ export const createLaborSchema = z
   })
   .superRefine(
     (data, ctx) => {
+      if (data.maternalBpSystolic != null && data.maternalBpDiastolic != null && data.maternalBpSystolic <= data.maternalBpDiastolic) ctx.addIssue({ code: 'custom', path: ['maternalBpSystolic'], message: 'Systolic blood pressure must be higher than diastolic.' });
       if (
         data.maternalBpSystolic !==
           undefined &&

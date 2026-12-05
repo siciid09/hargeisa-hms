@@ -1,0 +1,93 @@
+'use client';
+
+// Blood Bank lists in plain words (hand test notes 69-71): formatted dates, labels instead of codes,
+// coloured status badges, short numbers, no record IDs, one Actions menu per row; and the menu in groups.
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { formatDate, formatDateTime } from '@/lib/dates';
+import { humanizeLabel } from '@/lib/labels';
+
+type Row = Record<string, unknown>;
+
+/** Older numbers carry the facility ID (BR-8A5BDA3B-…-000005); show them as BR-000005. */
+export function shortBloodNumber(value: unknown): string {
+  const text = String(value ?? '');
+  const m = text.match(/^([A-Z]+)-[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}-(\d+)$/i);
+  return m ? `${m[1]}-${m[2]}` : text;
+}
+
+const NUMBER_COLUMNS = new Set(['requestNumber', 'donationNumber', 'donorNumber', 'unitNumber', 'medicalRecordNumber']);
+const CODE_COLUMNS = new Set(['sexAtBirth', 'donorType', 'donationType', 'componentType', 'priority', 'movementType', 'fromStatus', 'toStatus', 'decision', 'checkCode', 'observationType', 'classification', 'severity', 'condition', 'compatibilityInterpretation', 'verificationState', 'policyKey', 'screeningState', 'interpretation', 'receivingArea']);
+const STATUS_COLUMNS = new Set(['status', 'eligibilityStatus', 'qualificationState', 'investigationState', 'validationStatus']);
+const GOOD = /^(eligible|available|released|approved|fulfilled|completed|qualified|compatible|finalized|received|locally_approved|closed|issued)$/i;
+const WAIT = /^(pending|requested|quarantined|processing|deferred|draft|reserved|in_progress|investigating|open|ready|partially_issued|active|research_baseline.*)$/i;
+const BAD = /^(ineligible|rejected|discarded|expired|incompatible|aborted|cancelled|returned)$/i;
+
+/** Columns a person can read: no record IDs, no version numbers. */
+export const readableColumns = (columns: string[]) => columns.filter((c) => c !== 'version' && !/Id$/.test(c) && c !== 'supersedesId');
+
+export function StatusBadge({ value }: { value: unknown }) {
+  const text = String(value ?? '');
+  if (!text) return <span className="text-slate-500">—</span>;
+  const tone = GOOD.test(text) ? 'bg-emerald-700 text-white' : BAD.test(text) ? 'bg-rose-100 text-rose-950' : WAIT.test(text) ? 'bg-amber-200 text-amber-950' : 'bg-slate-200 text-slate-900';
+  const label = /^locally_approved$/i.test(text) ? 'Approved' : /^research_baseline/i.test(text) ? 'Not approved yet' : humanizeLabel(text, '');
+  return <span className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-sm font-bold ${tone}`}>{label}</span>;
+}
+
+export function BloodCell({ column, value }: { column: string; value: unknown }): ReactNode {
+  if (value === null || value === undefined || value === '') return <span className="text-slate-500">—</span>;
+  if (STATUS_COLUMNS.has(column)) return <StatusBadge value={value} />;
+  if (NUMBER_COLUMNS.has(column)) { const short = shortBloodNumber(value); return <span className="whitespace-nowrap font-semibold text-slate-950" title={short !== String(value) ? String(value) : undefined}>{short}</span>; }
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (column === 'rhD') return value === true ? 'Positive' : value === false ? 'Negative' : String(value);
+  if (column === 'configuration') return <code className="block max-w-72 truncate text-xs" title={JSON.stringify(value)}>{JSON.stringify(value)}</code>;
+  if (typeof value === 'object') return JSON.stringify(value);
+  const text = String(value);
+  if (/^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$/.test(text) && /date|Of|Birth/i.test(column) && !/At$/.test(column)) return <span className="whitespace-nowrap">{formatDate(text.slice(0, 10))}</span>;
+  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) return <span className="whitespace-nowrap">{formatDateTime(text)}</span>;
+  if (CODE_COLUMNS.has(column)) return humanizeLabel(text, '');
+  return text;
+}
+
+/** One menu instead of a row of buttons. */
+type MenuItem = { key: string; label: string; onSelect: () => void; danger?: boolean };
+/** The items are built when the menu opens. */
+export function ActionsMenu({ label, getItems }: { label: string; getItems: () => MenuItem[] }) {
+  const [items, setItems] = useState<MenuItem[] | null>(null);
+  const open = items !== null;
+  // The menu floats above the page (fixed), so a scrolling table or the top bar never hides it.
+  const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number }>({ right: 0 });
+  const setOpen = (next: boolean | ((v: boolean) => boolean)) => {
+    const want = typeof next === 'function' ? next(open) : next;
+    const rect = box.current?.getBoundingClientRect();
+    if (want && rect) setPlace(window.innerHeight - rect.bottom > 260 ? { top: rect.bottom + 4, right: window.innerWidth - rect.right } : { bottom: window.innerHeight - rect.top + 4, right: window.innerWidth - rect.right });
+    setItems(want ? getItems() : null);
+  };
+  const box = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setItems(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setItems(null); };
+    const moved = () => setItems(null); // a floating menu would stay behind when the page scrolls
+    document.addEventListener('mousedown', away); document.addEventListener('keydown', esc); window.addEventListener('scroll', moved, true); window.addEventListener('resize', moved);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); window.removeEventListener('scroll', moved, true); window.removeEventListener('resize', moved); };
+  }, [open]);
+  return <div ref={box} className="relative inline-block">
+    <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={id} aria-label={`Actions for ${label}`} onClick={() => setOpen((v) => !v)} className="min-h-10 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 hover:bg-slate-50">Actions ▾</button>
+    {open && <ul id={id} role="menu" style={place} className="fixed z-[60] min-w-52 rounded-xl border border-slate-200 bg-white py-1 shadow-lg">{items.length === 0 && <li role="none" className="px-4 py-2.5 text-sm text-slate-600">Nothing to do for this record now.</li>}{items.map((item) =>
+      <li key={item.key} role="none"><button type="button" role="menuitem" onClick={() => { setOpen(false); item.onSelect(); }} className={`block w-full px-4 py-2.5 text-left text-sm font-semibold hover:bg-slate-50 ${item.danger ? 'text-rose-800' : 'text-slate-900'}`}>{item.label}</button></li>)}</ul>}
+  </div>;
+}
+
+/** Note 70: 23 tabs become 7 groups; history and evidence tabs sit inside their group. */
+export const BLOOD_GROUPS: { id: string; label: string; sections: string[] }[] = [
+  { id: 'overview', label: 'Overview', sections: ['overview'] },
+  { id: 'donors', label: 'Donors', sections: ['donors', 'messages', 'donorHistory'] },
+  { id: 'donations', label: 'Donations & testing', sections: ['donations', 'screening', 'qualificationHistory', 'groupings'] },
+  { id: 'stock', label: 'Stock', sections: ['units', 'movements', 'unitReviewHistory', 'components'] },
+  { id: 'requests', label: 'Requests & crossmatch', sections: ['requests', 'crossmatches', 'reservations', 'requestDecisions'] },
+  { id: 'transfusion', label: 'Transfusion', sections: ['issues', 'transfusions', 'verifications', 'observations', 'reactions', 'receipts'] },
+  { id: 'records', label: 'Records', sections: ['traceability', 'settings'] },
+];
+
+export type BloodRow = Row;

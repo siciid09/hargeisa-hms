@@ -33,6 +33,10 @@ import {
   type MaternityAction,
 } from './maternity.workflow';
 import { patientSearchSql } from '@/lib/search-sql';
+import { bloodPressureProblem } from '@/lib/vitals';
+
+/** Weeks from which a birth counts in para (WHO stillbirth limit). */
+const PARA_MIN_WEEKS = 28;
 
 type Auth = { userId: string; organizationId: string };
 type Pregnancy = Record<string, unknown> & { id: string; patient_id: string; encounter_id: string | null; status: string; metadata: Record<string, unknown> | null };
@@ -73,6 +77,7 @@ function mapPregnancy(row: Record<string, unknown>, today: Date) {
     lastBp: row.blood_pressure_systolic ? `${row.blood_pressure_systolic}/${row.blood_pressure_diastolic}` : null, nextVisitAt: iso(row.next_visit_at),
     labourId: row.labour_id ?? null, labourAdmittedAt: iso(row.labour_admitted_at), dilationCm: num(row.cervical_dilation_cm),
     deliveryId: row.delivery_id ?? null, deliveredAt: iso(row.delivered_at), deliveryMode: row.delivery_mode ?? null, newbornCount: num(row.newborn_count) ?? 0,
+    stageAt: iso(row.stage_at),
     alerts: alertsOf(row as Pregnancy), visits: Array.isArray((row.metadata as Record<string, unknown> | null)?.visits) ? (row.metadata as Record<string, unknown>).visits : [],
     labourProgress: Array.isArray((row.labour_metadata as Record<string, unknown> | null)?.progress) ? (row.labour_metadata as Record<string, unknown>).progress : [],
     closeReason: (row.metadata as Record<string, unknown> | null)?.closeReason ?? null,
@@ -80,8 +85,10 @@ function mapPregnancy(row: Record<string, unknown>, today: Date) {
   };
 }
 
+/** When the pregnancy reached the stage it is in now. */
+const STAGE_DATE = `CASE ar.status WHEN 'in_labour' THEN lr.admitted_at WHEN 'postnatal' THEN dr.delivery_at WHEN 'closed' THEN COALESCE(ar.completed_at, ar.updated_at) ELSE ar.created_at END`;
 const PREGNANCY_SELECT = `
-  SELECT ar.*, p.medical_record_number AS patient_mrn, NULLIF(concat_ws(' ', p.first_name, p.last_name), '') AS patient_name,
+  SELECT ar.*, ${STAGE_DATE} AS stage_at, p.medical_record_number AS patient_mrn, NULLIF(concat_ws(' ', p.first_name, p.last_name), '') AS patient_name,
     lr.id AS labour_id, lr.admitted_at AS labour_admitted_at, lr.cervical_dilation_cm, lr.metadata AS labour_metadata,
     dr.id AS delivery_id, dr.delivery_at AS delivered_at, dr.delivery_mode,
     (SELECT count(*) FROM hms.newborn_records nb WHERE nb.delivery_id = dr.id) AS newborn_count
@@ -184,11 +191,11 @@ export async function actOnPregnancy(auth: Auth, pregnancyId: string, action: Ma
     const addAlert = (message: string) => alerts.push({ at: now.toISOString(), message });
     const metadata: Record<string, unknown> = { ...(pregnancy.metadata ?? {}) };
     const extra: Record<string, unknown> = {};
+    const pressure = body && typeof body === 'object' ? bloodPressureProblem((body as Record<string, unknown>).systolic, (body as Record<string, unknown>).diastolic) : null;
+    if (pressure) throw new ValidationError(pressure); // note 55: every maternity form
 
     if (action === 'antenatal_visit') {
       const v = parse(visitSchema, body, 'antenatal visit');
-      if ((v.systolic == null) !== (v.diastolic == null)) throw new ValidationError('Record both systolic and diastolic blood pressure.');
-      if (v.systolic != null && v.diastolic != null && v.systolic <= v.diastolic) throw new ValidationError('Systolic must be higher than diastolic.');
       const ga = gestationalAge(dateOnly(pregnancy.lmp_date), dateOnly(pregnancy.edd_date), now);
       const flags: string[] = [];
       if (isHypertensive(v.systolic, v.diastolic)) flags.push(`Blood pressure ${v.systolic}/${v.diastolic} — hypertension in pregnancy`);
@@ -264,6 +271,12 @@ export async function actOnPregnancy(auth: Auth, pregnancyId: string, action: Ma
         newbornIds.push(nb.rows[0].id);
       }
       await client.query(`UPDATE hms.labor_records SET status = 'delivered', delivered_at = $2, actual_delivery_mode = $3 WHERE id = $1`, [labour.rows[0].id, d.deliveryAt, d.deliveryMode]);
+      // Owner decision 2026-12-01: a birth at 28 weeks or more adds 1 to para (twins count once).
+      const bornAt = gestationalAge(dateOnly(pregnancy.lmp_date), dateOnly(pregnancy.edd_date), new Date(d.deliveryAt));
+      const counts = bornAt !== null && bornAt.weeks >= PARA_MIN_WEEKS;
+      if (counts) await client.query('UPDATE hms.antenatal_records SET para = COALESCE(para, 0) + 1 WHERE id = $1', [pregnancyId]);
+      else addAlert(bornAt ? `Born at ${bornAt.weeks}+${bornAt.days} weeks: para was not changed. Midwife, please check it` : 'Weeks at birth not known: para was not changed. Midwife, please check it');
+      extra.paraAdded = counts;
       extra.deliveryId = delivery.rows[0].id; extra.deliveryNumber = deliveryNumber; extra.newbornIds = newbornIds; extra.postpartumHaemorrhage = pph;
     } else if (action === 'postnatal_check') {
       const c = parse(postnatalSchema, body, 'postnatal check');
@@ -317,7 +330,7 @@ export async function getMaternityBoard(organizationId: string, raw: unknown, no
   const result = await query<Record<string, unknown>>(`${PREGNANCY_SELECT}
     WHERE p.organization_id = $1 AND ${where}
       AND ($2::text IS NULL OR ar.antenatal_number ILIKE $2 OR ${patientSearchSql('p', '$2')})
-    ORDER BY CASE ar.status WHEN 'in_labour' THEN 0 WHEN 'postnatal' THEN 1 WHEN 'antenatal' THEN 2 ELSE 3 END, ar.high_risk DESC, ar.edd_date NULLS LAST
+    ORDER BY ${STAGE_DATE} DESC NULLS LAST, ar.antenatal_number DESC
     LIMIT 200`, values);
   return result.rows.map((row) => mapPregnancy(row, now));
 }

@@ -14,6 +14,7 @@ import {
 } from '@/modules/surgery/surgery.workflow';
 import { humanizeLabel } from '@/lib/labels';
 import { RecordLink, useOpenFromUrl } from '@/components/ui/record-link';
+import { SearchSelect, type SearchOption } from '@/components/ui/search-select';
 
 type SurgeryRequest = { id: string; requestNumber: string; procedureName: string; urgency: string | null; requestedAt: string | null; reason: string | null;
   patientId: string; patientName: string | null; patientMrn: string | null; facilityId: string; requestedByName: string | null; hasEncounter: boolean };
@@ -21,10 +22,11 @@ type Session = { id: string; requestId?: string | null; sessionNumber: string; s
   actualStartAt: string | null; actualEndAt: string | null; cancellationReason: string | null; patientId: string; patientName: string | null; patientMrn: string | null;
   theatreName: string | null; surgeonName: string | null; anaesthetistName: string | null; scrubNurseName: string | null; circulatingNurseName: string | null;
   hasSurgicalConsent: boolean; checklist: { signIn: string | null; timeOut: string | null; signOut: string | null }; availableActions: SessionAction[] };
-type Board = { theatres: Theatre[]; requests: SurgeryRequest[]; sessions: Session[] };
+type Member = { id: string; name: string | null; title: string | null };
+type Team = { surgeons: Member[]; anaesthetists: Member[]; nurses: Member[] };
+type Board = { team?: Team; theatres: Theatre[]; requests: SurgeryRequest[]; sessions: Session[] };
 type Patient = { id: string; medical_record_number: string; first_name: string; middle_name: string | null; last_name: string | null; preferred_name: string | null };
 type Encounter = { id: string; encounterNumber?: string; encounterType?: string; status?: string; facilityId?: string };
-type Staff = { id: string; displayName?: string | null; firstName?: string | null; lastName?: string | null; professionalTitle?: string | null };
 type Theatre = { id: string; name: string; facilityId: string };
 type Facility = { id: string; name: string };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string; details?: unknown } };
@@ -42,7 +44,6 @@ function when(value: string | null | undefined, timeOnly = false) {
   return Number.isNaN(d.valueOf()) ? '—' : new Intl.DateTimeFormat('en-GB', timeOnly ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }).format(d);
 }
 function patientLabel(p: Patient) { return p.preferred_name?.trim() || [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(' '); }
-function staffLabel(s: Staff) { return s.displayName?.trim() || [s.firstName, s.lastName].filter(Boolean).join(' ') || 'Staff member'; }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block min-w-0 text-sm"><span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</span>{children}</label>;
 }
@@ -148,7 +149,7 @@ export function SurgeryWorkspace() {
       </section>}
     </>}
     {requesting && <RequestDialog api={api} onClose={() => setRequesting(false)} onDone={(n) => done(`Surgery requested (${n}).`)} />}
-    {scheduling && <ScheduleDialog api={api} request={scheduling} theatres={(board?.theatres ?? []).filter((t) => t.facilityId === scheduling.facilityId)} onClose={() => setScheduling(null)} onDone={(n) => done(`Scheduled ${n}.`)} />}
+    {scheduling && <ScheduleDialog api={api} team={board?.team ?? { surgeons: [], anaesthetists: [], nurses: [] }} request={scheduling} theatres={(board?.theatres ?? []).filter((t) => t.facilityId === scheduling.facilityId)} onClose={() => setScheduling(null)} onDone={(n) => done(`Scheduled ${n}.`)} />}
     {acting && <ActionDialog api={api} session={acting.session} action={acting.action} onClose={() => setActing(null)} onDone={(label) => done(`${acting.session.sessionNumber}: ${label}.`)} />}
   </DsPage>;
 }
@@ -211,42 +212,51 @@ function RequestDialog({ api, onClose, onDone }: { api: Api; onClose: () => void
   </form></Modal>;
 }
 
-function ScheduleDialog({ api, request, theatres, onClose, onDone }: { api: Api; request: SurgeryRequest; theatres: Theatre[]; onClose: () => void; onDone: (number: string) => void }) {
-  const [staff, setStaff] = useState<Staff[]>([]);
-  const [form, setForm] = useState({ theatreLocationId: '', start: '', durationMinutes: '60', leadSurgeonStaffId: '', anesthetistStaffId: '', scrubNurseStaffId: '', circulatingNurseStaffId: '' });
-  const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    api<Staff[]>('/api/v1/staff?page=1&limit=100&employmentStatus=active').then(setStaff).catch(() => setStaff([]));
-  }, [api]);
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const staffSelect = (key: 'leadSurgeonStaffId' | 'anesthetistStaffId' | 'scrubNurseStaffId' | 'circulatingNurseStaffId', optional: boolean) =>
-    <select className={inputClass} value={form[key]} onChange={set(key)}><option value="">{optional ? 'Not assigned' : 'Choose'}</option>{staff.map((s) => <option key={s.id} value={s.id}>{staffLabel(s)}{s.professionalTitle ? ` · ${s.professionalTitle}` : ''}</option>)}</select>;
+function ScheduleDialog({ api, team, request, theatres, onClose, onDone }: { api: Api; team: Team; request: SurgeryRequest; theatres: Theatre[]; onClose: () => void; onDone: (number: string) => void }) {
+  const [form, setForm] = useState({ theatreLocationId: theatres.length === 1 ? theatres[0].id : '', start: '', durationMinutes: '60', leadSurgeonStaffId: '', anesthetistStaffId: '', scrubNurseStaffId: '', circulatingNurseStaffId: '' });
+  const [errors, setErrors] = useState<Partial<Record<keyof typeof form | 'form', string>>>({});
+  const [busy, setBusy] = useState(false);
+  const put = (k: keyof typeof form, value: string) => { setForm((f) => ({ ...f, [k]: value })); setErrors((c) => ({ ...c, [k]: '', form: '' })); };
+  const people = (list: Member[]): SearchOption[] => list.map((m) => ({ value: m.id, label: m.name || 'Staff member', hint: m.title ?? '' }));
+  // Each problem is shown under its own box (note 64).
+  const spot = (k: keyof typeof form, node: React.ReactNode) => <div className={`min-w-0 rounded-xl ${errors[k] ? 'bg-rose-50 p-2 ring-2 ring-rose-600' : ''}`}>{node}{errors[k] && <p role="alert" className="mt-1 text-sm font-semibold text-rose-800">{errors[k]}</p>}</div>;
   async function submit(e: React.FormEvent) {
-    e.preventDefault(); if (!form.start) { setError('Choose the start time.'); return; }
+    e.preventDefault();
+    const found: typeof errors = {};
+    if (!form.theatreLocationId) found.theatreLocationId = 'Choose the theatre.';
+    if (!form.start) found.start = 'Choose the start time.';
+    if (!form.leadSurgeonStaffId) found.leadSurgeonStaffId = 'Choose the lead surgeon.';
+    if (!form.anesthetistStaffId) found.anesthetistStaffId = 'Choose the anaesthetist.';
+    if (form.scrubNurseStaffId && form.scrubNurseStaffId === form.circulatingNurseStaffId) found.circulatingNurseStaffId = 'Choose a different nurse from the scrub nurse.';
+    setErrors(found);
+    if (Object.keys(found).length) return;
     const start = new Date(form.start); const end = new Date(start.valueOf() + Number(form.durationMinutes) * 60000);
-    setBusy(true); setError('');
+    setBusy(true);
     try {
       const r = await api<{ sessionNumber: string }>(`/api/v1/surgery/requests/${encodeURIComponent(request.id)}/schedule`, { method: 'POST', body: JSON.stringify({
         theatreLocationId: form.theatreLocationId, scheduledStartAt: start.toISOString(), scheduledEndAt: end.toISOString(), leadSurgeonStaffId: form.leadSurgeonStaffId,
         anesthetistStaffId: form.anesthetistStaffId, scrubNurseStaffId: form.scrubNurseStaffId || null, circulatingNurseStaffId: form.circulatingNurseStaffId || null }) }, 'The operation could not be scheduled.');
       onDone(r.sessionNumber);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The operation could not be scheduled.'); setBusy(false); }
+    } catch (cause) { const text = cause instanceof Error ? cause.message : 'The operation could not be scheduled.'; setErrors(/theatre/i.test(text) && /book|choose/i.test(text) ? { theatreLocationId: text } : { form: text }); setBusy(false); }
   }
-  return <Modal title={`Schedule: ${request.procedureName}`} onClose={onClose} busy={busy}><form onSubmit={submit} className="space-y-3">
-    <p className="text-sm text-slate-600"><RecordLink kind="patient" id={request.patientId}>{request.patientName}</RecordLink> · MRN <RecordLink kind="patient" id={request.patientId}>{request.patientMrn}</RecordLink> · {request.requestNumber}</p>
+  const pick = (k: 'leadSurgeonStaffId' | 'anesthetistStaffId' | 'scrubNurseStaffId' | 'circulatingNurseStaffId', label: string, list: Member[], optional: boolean, none: string) => spot(k, <><SearchSelect label={label} options={people(list)} value={form[k]} onChange={(v) => put(k, v)} emptyLabel={optional ? 'Not assigned' : 'Choose'} />{list.length === 0 && <p className="mt-1 text-sm text-amber-900">{none}</p>}</>);
+  return <Modal title={`Schedule: ${request.procedureName}`} onClose={onClose} busy={busy}><form onSubmit={submit} noValidate className="space-y-4">
+    <p className="rounded-xl bg-emerald-50 px-4 py-3 text-base font-semibold text-emerald-950">Choose the theatre, time and team. The surgery then appears on the theatre board.</p>
+    <p className="text-sm text-slate-700"><RecordLink kind="patient" id={request.patientId}>{request.patientName}</RecordLink> · MRN <RecordLink kind="patient" id={request.patientId}>{request.patientMrn}</RecordLink> · {request.requestNumber}</p>
     {!request.hasEncounter && <p className="text-sm text-rose-800">This request has no visit and cannot be scheduled.</p>}
-    {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Field label="Theatre"><select className={inputClass} value={form.theatreLocationId} onChange={set('theatreLocationId')}><option value="">Choose theatre</option>{theatres.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
-      <Field label="Start"><DateTimeField value={form.start} onChange={(nextDate) => setForm((current) => ({ ...current, start: nextDate }))} /></Field>
-      <Field label="Expected duration"><select className={inputClass} value={form.durationMinutes} onChange={set('durationMinutes')}>{[30, 60, 90, 120, 180, 240, 360].map((m) => <option key={m} value={m}>{m} min</option>)}</select></Field>
-      <Field label="Lead surgeon">{staffSelect('leadSurgeonStaffId', false)}</Field>
-      <Field label="Anaesthetist">{staffSelect('anesthetistStaffId', false)}</Field>
-      <Field label="Scrub nurse">{staffSelect('scrubNurseStaffId', true)}</Field>
-      <Field label="Circulating nurse">{staffSelect('circulatingNurseStaffId', true)}</Field>
+    {errors.form && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-900">{errors.form}</p>}
+    <div className="grid gap-4 sm:grid-cols-2">
+      {spot('theatreLocationId', <Field label="Theatre"><select className={inputClass} aria-invalid={Boolean(errors.theatreLocationId)} value={form.theatreLocationId} onChange={(e) => put('theatreLocationId', e.target.value)}><option value="">Choose theatre</option>{theatres.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>)}
+      {spot('start', <Field label="Start"><DateTimeField value={form.start} onChange={(v) => put('start', v)} /></Field>)}
+      <Field label="Expected duration"><select className={inputClass} value={form.durationMinutes} onChange={(e) => put('durationMinutes', e.target.value)}>{[30, 60, 90, 120, 180, 240, 360].map((m) => <option key={m} value={m}>{m} min</option>)}</select></Field>
+      <span className="hidden sm:block" />
+      {pick('leadSurgeonStaffId', 'Lead surgeon', team.surgeons, false, 'Nobody has the Surgeon or Obstetrician role.')}
+      {pick('anesthetistStaffId', 'Anaesthetist', team.anaesthetists, false, 'Nobody has the Anaesthetist role.')}
+      {pick('scrubNurseStaffId', 'Scrub nurse', team.nurses, true, 'Nobody has the Theatre Nurse or Nurse role.')}
+      {pick('circulatingNurseStaffId', 'Circulating nurse', team.nurses, true, 'Nobody has the Theatre Nurse or Nurse role.')}
     </div>
-    {theatres.length === 0 && <p className="text-xs text-slate-500">No operating theatres are set up for this facility (Hospital locations of type “theatre”).</p>}
-    <button type="submit" disabled={busy || !request.hasEncounter} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>{busy ? 'Scheduling…' : 'Book theatre'}</button>
+    {theatres.length === 0 && <p className="text-sm text-amber-900">No operating theatre is set up for this facility. Add one in Wards, Rooms &amp; Beds.</p>}
+    <button type="submit" disabled={busy || !request.hasEncounter} className={`${buttonClass} min-h-12 bg-emerald-800 px-6 text-base text-white`}>{busy ? 'Booking…' : 'Book theatre'}</button>
   </form></Modal>;
 }
 

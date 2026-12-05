@@ -28,6 +28,7 @@ const client = {
     if (/INSERT INTO hms\.antenatal_records/.test(text)) return { rows: [{ id: PREG }] };
     if (/FOR UPDATE OF ar/.test(text)) return { rows: state.preg && values[1] === ORG ? [{ ...state.preg }] : [] };
     if (/UPDATE hms\.antenatal_records SET status/.test(text)) return { rowCount: state.preg && state.preg.status === values[1] ? 1 : 0 };
+    if (/UPDATE hms\.antenatal_records SET para/.test(text)) { state.paraAdded = true; return { rowCount: 1 }; }
     if (/UPDATE hms\.antenatal_records SET blood_pressure/.test(text)) return { rowCount: 1 };
     if (/INSERT INTO hms\.labor_records/.test(text)) return { rows: [{ id: 'lab-1' }] };
     if (/FROM hms\.labor_records WHERE antenatal_id = \$1 AND status = 'active'/.test(text)) return { rows: state.labour ? [{ id: 'lab-1', metadata: { progress: [] }, cervical_dilation_cm: state.dilation, encounter_id: 'e1' }] : [] };
@@ -119,11 +120,21 @@ test('delivery creates the delivery and each newborn, flags PPH and low Apgar, m
     placentaComplete: true, maternalCondition: 'stable', newborns: [{ sexAtBirth: 'female', birthWeightG: 3100, apgar1: 8, apgar5: 9 }, { sexAtBirth: 'male', birthWeightG: 2300, apgar1: 5, apgar5: 6 }] }, NOW);
   assert.equal(r.stage, 'postnatal');
   assert.equal(r.postpartumHaemorrhage, true);
+  assert.equal(r.paraAdded, true); // 28 weeks or more; twins count once
+  assert.equal(state.paraAdded, true);
   assert.deepEqual(r.newbornIds, ['nb-1', 'nb-2']);
   assert.ok(r.newAlerts.some((a) => /Newborn 2: Apgar/.test(a)) && r.newAlerts.some((a) => /haemorrhage/.test(a)));
   reset('in_labour');
   await assert.rejects(maternity.actOnPregnancy(auth, PREG, 'record_delivery', { deliveryAt: '2026-11-17T09:00:00.000Z', deliveryMode: 'spontaneous_vaginal', estimatedBloodLossMl: 200, placentaComplete: true, maternalCondition: 'ok', newborns: [] }, NOW), (e) => e.statusCode === 400);
   await assert.rejects(maternity.actOnPregnancy(auth, PREG, 'record_delivery', { deliveryAt: '2026-11-18T09:00:00.000Z', deliveryMode: 'spontaneous_vaginal', estimatedBloodLossMl: 200, placentaComplete: true, maternalCondition: 'ok', newborns: [{ sexAtBirth: 'female', birthWeightG: 3000, apgar1: 9, apgar5: 10 }] }, NOW), (e) => e.statusCode === 400 && /future/.test(e.message));
+});
+
+test('every maternity form refuses a blood pressure with systolic not above diastolic', async () => {
+  for (const [stage, action] of [['antenatal', 'admit_labour'], ['antenatal', 'antenatal_visit'], ['in_labour', 'labour_progress'], ['postnatal', 'postnatal_check']]) {
+    reset(stage);
+    await assert.rejects(maternity.actOnPregnancy(auth, PREG, action, { systolic: 50, diastolic: 146 }, NOW), (e) => e.statusCode === 400 && /50\/146 is not possible/.test(e.message));
+    await assert.rejects(maternity.actOnPregnancy(auth, PREG, action, { diastolic: 80 }, NOW), (e) => e.statusCode === 400 && /both blood pressure/.test(e.message));
+  }
 });
 
 test('postnatal check and discharge rules', async () => {

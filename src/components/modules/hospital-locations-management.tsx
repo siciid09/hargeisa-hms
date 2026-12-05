@@ -34,12 +34,6 @@ function errorText(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
-function Status({ active, status }: { active: boolean; status?: string }) {
-  const label = status ? status.replaceAll('_', ' ') : active ? 'Active' : 'Inactive';
-  const positive = active && (!status || status === 'available');
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${positive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{label}{status ? ` · ${active ? 'active' : 'inactive'}` : ''}</span>;
-}
-
 const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
 const sectionClass = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
 
@@ -222,7 +216,7 @@ export function HospitalLocationsManagement({ token }: { token: string }) {
   const selectedRoom = rooms.find((room) => room.id === selectedRoomId);
 
   return <DsPage area="organization" className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6 lg:p-8">
-    <DsPageHeader title="Wards, rooms & beds" description=<>Manage the inpatient location hierarchy within {context?.organizationName || 'your organization'}. New rooms require a ward; new beds require a room.</> icon="door" />
+    <DsPageHeader title="Wards, rooms & beds" description="Set up wards, then rooms, then beds. The bed board shows who is in each bed." icon="door" />
 
     {notice && <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</p>}
     {pageError && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">{pageError}</p>}
@@ -238,14 +232,14 @@ export function HospitalLocationsManagement({ token }: { token: string }) {
             {facilities.map((facility) => <option key={facility.id} value={facility.id}>{facility.name} · {facility.code}</option>)}
           </select>
             : <p className="mt-2 text-sm text-slate-500">No active facility is available in your organization.</p>}
-        <p className="mt-2 text-xs text-slate-500">The API derives organization scope from your authenticated account; another organization cannot be selected here.</p>
+        <p className="mt-2 text-sm text-slate-700">Choose a ward, then a room, then add or check its beds.</p>
       </section>
 
       {selectedFacility && permissions.has('locations.read') && <TheatresPanel key={selectedFacility.id} facilityId={selectedFacility.id} facilityName={selectedFacility.name} fetcher={apiFetch} canCreate={permissions.has('locations.create')} canUpdate={permissions.has('locations.update')} />}
 
       {selectedFacility && <section className={sectionClass} aria-labelledby="ward-section-title"><RevealMarker openKey={selectedFacilityId}/>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 id="ward-section-title" className="text-lg font-semibold text-slate-950">1. Wards</h2><p className="mt-1 text-sm text-slate-500">{selectedFacility.name}</p></div>
+          <div><h2 id="ward-section-title" className="text-lg font-semibold text-slate-950"><span className="mr-2 inline-grid h-8 w-8 place-items-center rounded-full bg-emerald-800 text-base text-white">1</span>Wards</h2><p className="mt-1 text-sm text-slate-500">{selectedFacility.name}</p></div>
           {canCreateWards && canReadWards && <button type="button" onClick={() => { setWardFormOpen((open) => !open); setWardError(''); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">{wardFormOpen ? 'Cancel' : 'Add ward'}</button>}
         </div>
         {!canReadWards ? <p className="mt-4 text-sm text-amber-900">Ward read access is required to continue through the hierarchy.</p> : <>
@@ -255,13 +249,13 @@ export function HospitalLocationsManagement({ token }: { token: string }) {
             <label className="text-xs font-semibold text-slate-700">Ward name<input required maxLength={255} className={`${inputClass} mt-1`} value={wardName} onChange={(event) => setWardName(event.target.value)} /></label>
             <button disabled={saving !== null} className="mt-auto min-h-10 rounded-lg border border-blue-700 px-4 text-sm font-semibold text-blue-800 disabled:opacity-50 btn-tone btn-confirm">{saving === 'ward' ? 'Saving…' : 'Create active ward'}</button>
           </form>}
-          {loadingWards ? <p className="mt-4 text-sm text-slate-500" role="status">Loading wards…</p> : wards.length ? <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{wards.map((ward) => <button key={ward.id} type="button" onClick={() => { if (selectedWardId === ward.id) return; setSelectedWardId(ward.id); setSelectedRoomId(''); setRooms([]); setBeds([]); setLoadingRooms(Boolean(canReadRooms)); setRoomError(''); setLoadingBeds(false); setBedError(''); setNotice(''); }} aria-pressed={selectedWardId === ward.id} className={`rounded-xl border p-3 text-left ${selectedWardId === ward.id ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:border-slate-300'}`}><span className="block font-semibold text-slate-900">{ward.name}</span><span className="mt-1 block text-xs text-slate-500">{ward.code}</span><span className="mt-2 block"><Status active={ward.active} /></span></button>)}</div> : <p className="mt-4 text-sm text-slate-500">No wards are recorded for this facility.</p>}
+          {loadingWards ? <p className="mt-4 text-sm text-slate-500" role="status">Loading wards…</p> : wards.length ? <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{wards.map((ward) => <button key={ward.id} type="button" onClick={() => { if (selectedWardId === ward.id) return; setSelectedWardId(ward.id); setSelectedRoomId(''); setRooms([]); setBeds([]); setLoadingRooms(Boolean(canReadRooms)); setRoomError(''); setLoadingBeds(false); setBedError(''); setNotice(''); }} aria-pressed={selectedWardId === ward.id} className={`relative min-h-24 rounded-2xl border p-4 pl-6 text-left ${selectedWardId === ward.id ? 'border-emerald-700 bg-emerald-50 ring-2 ring-emerald-700' : 'border-slate-200 bg-white hover:border-slate-400'}`}><span aria-hidden="true" className={`absolute inset-y-0 left-0 w-2 rounded-l-2xl ${ward.active ? 'bg-emerald-700' : 'bg-slate-400'}`} /><span className="block text-xl font-bold leading-tight text-slate-950">{ward.name}</span><span className="mt-1 block text-sm text-slate-700">{ward.code}{ward.active ? '' : ' · not in use'}</span></button>)}</div> : <p className="mt-4 text-sm text-slate-500">No wards are recorded for this facility.</p>}
         </>}
       </section>}
 
       {selectedWard && <section className={sectionClass} aria-labelledby="room-section-title"><RevealMarker openKey={selectedWardId}/>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 id="room-section-title" className="text-lg font-semibold text-slate-950">2. Rooms</h2><p className="mt-1 text-sm text-slate-500">Ward: {selectedWard.name}</p></div>
+          <div><h2 id="room-section-title" className="text-lg font-semibold text-slate-950"><span className="mr-2 inline-grid h-8 w-8 place-items-center rounded-full bg-emerald-800 text-base text-white">2</span>Rooms</h2><p className="mt-1 text-sm text-slate-500">Ward: {selectedWard.name}</p></div>
           {canCreateRooms && canReadRooms && <button type="button" onClick={() => { setRoomFormOpen((open) => !open); setRoomError(''); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">{roomFormOpen ? 'Cancel' : 'Add room'}</button>}
         </div>
         {!canReadRooms ? <p className="mt-4 text-sm text-amber-900">Room read access is required to continue through the hierarchy.</p> : <>
@@ -271,13 +265,13 @@ export function HospitalLocationsManagement({ token }: { token: string }) {
             <label className="flex-1 text-xs font-semibold text-slate-700">Room number<input required maxLength={100} className={`${inputClass} mt-1`} value={roomNumber} onChange={(event) => setRoomNumber(event.target.value)} /></label>
             <button disabled={saving !== null} className="min-h-10 rounded-lg border border-blue-700 px-4 text-sm font-semibold text-blue-800 disabled:opacity-50 btn-tone btn-confirm">{saving === 'room' ? 'Saving…' : 'Create active room'}</button>
           </form>}
-          {loadingRooms ? <p className="mt-4 text-sm text-slate-500" role="status">Loading rooms…</p> : rooms.length ? <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{rooms.map((room) => <button key={room.id} type="button" onClick={() => { if (selectedRoomId === room.id) return; setSelectedRoomId(room.id); setBeds([]); setLoadingBeds(Boolean(canReadBeds)); setBedError(''); setNotice(''); }} aria-pressed={selectedRoomId === room.id} className={`rounded-xl border p-3 text-left ${selectedRoomId === room.id ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:border-slate-300'}`}><span className="block font-semibold text-slate-900">Room {room.roomNumber}</span><span className="mt-2 block"><Status active={room.active} /></span></button>)}</div> : <p className="mt-4 text-sm text-slate-500">No rooms are recorded for this ward.</p>}
+          {loadingRooms ? <p className="mt-4 text-sm text-slate-500" role="status">Loading rooms…</p> : rooms.length ? <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{rooms.map((room) => <button key={room.id} type="button" onClick={() => { if (selectedRoomId === room.id) return; setSelectedRoomId(room.id); setBeds([]); setLoadingBeds(Boolean(canReadBeds)); setBedError(''); setNotice(''); }} aria-pressed={selectedRoomId === room.id} className={`relative min-h-20 rounded-2xl border p-4 pl-6 text-left ${selectedRoomId === room.id ? 'border-emerald-700 bg-emerald-50 ring-2 ring-emerald-700' : 'border-slate-200 bg-white hover:border-slate-400'}`}><span aria-hidden="true" className={`absolute inset-y-0 left-0 w-2 rounded-l-2xl ${room.active ? 'bg-emerald-700' : 'bg-slate-400'}`} /><span className="block text-sm text-slate-600">Room</span><span className="block text-2xl font-bold leading-tight text-slate-950">{room.roomNumber}</span>{!room.active && <span className="text-sm text-slate-700">Not in use</span>}</button>)}</div> : <p className="mt-4 text-sm text-slate-500">No rooms are recorded for this ward.</p>}
         </>}
       </section>}
 
       {selectedRoom && selectedWard && <section className={sectionClass} aria-labelledby="bed-section-title">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 id="bed-section-title" className="text-lg font-semibold text-slate-950">3. Beds</h2><p className="mt-1 text-sm text-slate-500">{selectedWard.name} · Room {selectedRoom.roomNumber}</p></div>
+          <div><h2 id="bed-section-title" className="text-lg font-semibold text-slate-950"><span className="mr-2 inline-grid h-8 w-8 place-items-center rounded-full bg-emerald-800 text-base text-white">3</span>Beds</h2><p className="mt-1 text-sm text-slate-500">{selectedWard.name} · Room {selectedRoom.roomNumber}</p></div>
           {canCreateBeds && canReadBeds && <button type="button" onClick={() => { setBedFormOpen((open) => !open); setBedError(''); }} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">{bedFormOpen ? 'Cancel' : 'Add bed'}</button>}
         </div>
         {!canReadBeds ? <p className="mt-4 text-sm text-amber-900">Bed read access is required to view this room.</p> : <>
@@ -287,7 +281,7 @@ export function HospitalLocationsManagement({ token }: { token: string }) {
             <p className="text-xs text-slate-600">New beds are created active and available.</p>
             <button disabled={saving !== null} className="min-h-10 rounded-lg border border-blue-700 px-4 text-sm font-semibold text-blue-800 disabled:opacity-50 btn-tone btn-confirm">{saving === 'bed' ? 'Saving…' : 'Create available bed'}</button>
           </form>}
-          {loadingBeds ? <p className="mt-4 text-sm text-slate-500" role="status">Loading beds…</p> : beds.length ? <div className="mt-4 divide-y divide-slate-100">{beds.map((bed) => <div key={bed.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-semibold text-slate-900">Bed {bed.bedNumber}{bed.bedType ? ` · ${bed.bedType}` : ''}</p><p className="mt-1 text-xs text-slate-500">{bed.id}</p></div><Status active={bed.active} status={bed.operationalStatus} /></div>)}</div> : <p className="mt-4 text-sm text-slate-500">No beds are recorded for this room.</p>}
+          {loadingBeds ? <p className="mt-4 text-sm text-slate-500" role="status">Loading beds…</p> : beds.length ? <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{beds.map((bed) => { const ready = bed.active && (!bed.operationalStatus || bed.operationalStatus === 'available'); return <li key={bed.id} className="relative rounded-2xl border border-slate-200 bg-white p-4 pl-6"><span aria-hidden="true" className={`absolute inset-y-0 left-0 w-2 rounded-l-2xl ${ready ? 'bg-emerald-700' : bed.operationalStatus === 'cleaning' ? 'bg-amber-500' : 'bg-slate-400'}`} /><span className="block text-sm text-slate-600">Bed</span><span className="block text-3xl font-bold leading-none text-slate-950">{bed.bedNumber}</span><span className="mt-2 block text-sm text-slate-700">{[bed.bedType, bed.active ? (bed.operationalStatus ?? 'available').replaceAll('_', ' ') : 'not in use'].filter(Boolean).join(' · ')}</span></li>; })}</ul> : <p className="mt-4 text-sm text-slate-500">No beds are recorded for this room.</p>}
         </>}
       </section>}
     </>}

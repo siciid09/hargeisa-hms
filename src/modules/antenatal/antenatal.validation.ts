@@ -140,6 +140,7 @@ export const createAntenatalSchema = z
     metadata: metadataSchema.optional(),
   })
   .superRefine((data, ctx) => {
+      if (data.bloodPressureSystolic != null && data.bloodPressureDiastolic != null && data.bloodPressureSystolic <= data.bloodPressureDiastolic) ctx.addIssue({ code: 'custom', path: ['bloodPressureSystolic'], message: 'Systolic blood pressure must be higher than diastolic.' });
     if (
       data.eddDate &&
       data.lmpDate &&

@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
     }])).values());
     const permissions = Array.from(new Set(rows.flatMap((row) => row.permission_code ? [row.permission_code] : [])));
     const organizationWidePermissions = await findUnscopedUserPermissionCodes(auth.userId, auth.organizationId);
-    const departments = await query<{ department_id: string }>(`SELECT sa.department_id FROM hms.staff_department_assignments sa JOIN hms.staff s ON s.id = sa.staff_id AND s.organization_id = $2
+    const departments = await query<{ department_id: string; facility_id: string }>(`SELECT sa.department_id, d.facility_id FROM hms.staff_department_assignments sa JOIN hms.departments d ON d.id = sa.department_id JOIN hms.staff s ON s.id = sa.staff_id AND s.organization_id = $2
       JOIN hms.app_users u ON u.id = s.user_id WHERE u.auth_user_id = $1 AND sa.active AND (sa.ends_at IS NULL OR sa.ends_at > now())`, [auth.userId, auth.organizationId]);
     const metadata = first.metadata && typeof first.metadata === 'object' ? first.metadata : {};
     const metadataDisplayName = typeof metadata.displayName === 'string' ? metadata.displayName.trim() : '';
@@ -87,6 +87,7 @@ export async function GET(req: NextRequest) {
       permissions,
       organizationWidePermissions,
       departmentIds: (departments.rows ?? []).map((d) => d.department_id),
+      facilityIds: [...new Set((departments.rows ?? []).map((d) => d.facility_id))],
     });
   } catch (error: unknown) {
     return errorResponse(error);

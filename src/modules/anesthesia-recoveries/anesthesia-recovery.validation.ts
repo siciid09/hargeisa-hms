@@ -215,6 +215,7 @@ export const createAnesthesiaRecoverySchema =
     })
     .superRefine(
       (data, ctx) => {
+      if (data.systolicBloodPressure != null && data.diastolicBloodPressure != null && data.systolicBloodPressure <= data.diastolicBloodPressure) ctx.addIssue({ code: 'custom', path: ['systolicBloodPressure'], message: 'Systolic blood pressure must be higher than diastolic.' });
         if (
           data.recoveryStart &&
           data.recoveryEnd
@@ -467,6 +468,7 @@ export const updateAnesthesiaRecoverySchema =
     )
     .superRefine(
       (data, ctx) => {
+      if (data.systolicBloodPressure != null && data.diastolicBloodPressure != null && data.systolicBloodPressure <= data.diastolicBloodPressure) ctx.addIssue({ code: 'custom', path: ['systolicBloodPressure'], message: 'Systolic blood pressure must be higher than diastolic.' });
         if (
           data.recoveryStart &&
           data.recoveryEnd

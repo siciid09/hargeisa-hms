@@ -34,6 +34,8 @@ const client = {
     if (/FROM hms\.service_requests sr JOIN hms\.facilities f/.test(text) && /FOR UPDATE OF sr/.test(text)) return { rows: state.request ? [{ ...state.request }] : [] };
     if (/FROM hms\.locations WHERE id/.test(text)) return { rowCount: 1, rows: [{}] };
     if (/FROM hms\.staff WHERE id/.test(text)) return { rowCount: 1, rows: [{}] };
+    if (/FROM hms\.staff s JOIN hms\.user_roles ur/.test(text) && /s\.id = \$2/.test(text)) { state.roleChecks.push(values[2]); return { rowCount: state.wrongRole ? 0 : 1, rows: state.wrongRole ? [] : [{}] }; }
+    if (/FROM hms\.staff s JOIN hms\.user_roles ur/.test(text)) return { rows: [] };
     if (/tstzrange/.test(text)) return { rows: state.clash ? [{ session_number: 'OT-2026-00001' }] : [] };
     if (/INSERT INTO hms\.operating_theatre_sessions/.test(text)) return { rows: [{ id: SESSION, session_number: values[5] }] };
     throw new Error(`unexpected SQL: ${text.slice(0, 80)}`);
@@ -48,7 +50,7 @@ mock.module(sourceUrl('src/lib/authorization.ts'), {
 });
 const wf = await import('../src/modules/surgery/surgery.workflow.ts');
 const surgery = await import('../src/modules/surgery/surgery.ts');
-const reset = (status = 'scheduled') => Object.assign(state, {
+const reset = (status = 'scheduled') => Object.assign(state, { roleChecks: [], wrongRole: false,
   session: { id: SESSION, facility_id: 'f1', patient_id: 'p1', encounter_id: 'e1', surgery_request_id: REQUEST, status, procedure_name: 'TEST- appendicectomy', metadata: { whoChecklist: {}, history: [] } },
   request: { id: REQUEST, facility_id: 'f1', patient_id: 'p1', encounter_id: 'e1', status: 'requested', service_name: 'TEST- appendicectomy', priority: 'urgent', performer_department_id: null },
   consent: true, clash: false, sql: [], audits: [], permissions: [] });
@@ -138,6 +140,12 @@ test('scheduling: requested only, no theatre double-booking, end after start', a
   await assert.rejects(surgery.scheduleSurgery(auth, REQUEST, { ...body, scheduledEndAt: body.scheduledStartAt }, NOW), (e) => e.statusCode === 400);
   reset(); state.request.encounter_id = null;
   await assert.rejects(surgery.scheduleSurgery(auth, REQUEST, body, NOW), (e) => e.statusCode === 400 && /encounter/.test(e.message));
+  // Note 63 (owner decision 2026-12-01): surgeon or obstetrician, anaesthetist; anyone else is refused.
+  reset();
+  await surgery.scheduleSurgery(auth, REQUEST, body, NOW);
+  assert.deepEqual(state.roleChecks, [['surgeon', 'obstetrician'], ['anaesthetist']]);
+  reset(); state.wrongRole = true;
+  await assert.rejects(surgery.scheduleSurgery(auth, REQUEST, body, NOW), (e) => e.statusCode === 400 && /role surgeon or obstetrician/.test(e.message));
 });
 
 test('handlers require the step permission', async () => {

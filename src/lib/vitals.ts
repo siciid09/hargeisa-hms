@@ -72,3 +72,32 @@ export function vitalFlag(codeOrName: unknown, rawValue: unknown): VitalFlag | n
   if (r.high !== undefined && value > r.high) { const critical = r.criticalHigh !== undefined && value > r.criticalHigh; return { level: 'high', critical, label: critical ? 'Very high' : 'High', range }; }
   return null;
 }
+
+/** Both numbers, and the first one higher (hand test notes 53 and 55). */
+export function bloodPressureProblem(systolic: unknown, diastolic: unknown): string | null {
+  const given = (v: unknown) => v !== undefined && v !== null && v !== '';
+  if (!given(systolic) && !given(diastolic)) return null;
+  if (!given(systolic) || !given(diastolic)) return 'Enter both blood pressure numbers (systolic and diastolic).';
+  return Number(systolic) <= Number(diastolic) ? `Blood pressure ${systolic}/${diastolic} is not possible: the first number (systolic) must be higher than the second (diastolic).` : null;
+}
+
+/** ICU monitoring boxes that are standard vital signs: same limits and colours as everywhere else. */
+export const ICU_VITAL_KEYS: Record<string, string> = { heartRate: 'pulse', respiratoryRate: 'respiratory', systolicBp: 'systolic', diastolicBp: 'diastolic', oxygenSaturation: 'spo2', temperature: 'temperature', glucose: 'glucose', painScore: 'pain' };
+const ICU_EXTRA: Record<string, { name: string; unit: string; min: number; max: number }> = {
+  meanArterialPressure: { name: 'Mean arterial pressure', unit: 'mmHg', min: 20, max: 200 },
+  oxygenFlow: { name: 'Oxygen flow', unit: 'L/min', min: 0, max: 100 },
+};
+export function icuLimits(field: string): { name: string; unit: string; min: number; max: number } | null {
+  const vital = VITALS.find((v) => v.key === ICU_VITAL_KEYS[field]);
+  if (vital) return { ...vital, name: field === 'heartRate' ? 'Heart rate' : vital.name };
+  return ICU_EXTRA[field] ?? null;
+}
+export function icuValueProblem(field: string, value: unknown): string | null {
+  const limit = icuLimits(field);
+  if (!limit || value === undefined || value === null || value === '') return null;
+  const n = Number(value);
+  return !Number.isFinite(n) || n < limit.min || n > limit.max ? `${limit.name} must be between ${limit.min} and ${limit.max} ${limit.unit}. Check the value.` : null;
+}
+export function icuFlag(field: string, value: unknown): VitalFlag | null {
+  return ICU_VITAL_KEYS[field] ? vitalFlag(ICU_VITAL_KEYS[field], value) : null;
+}

@@ -2,13 +2,14 @@
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { IcuSetup } from './icu-setup';
 import { NewIcuStay } from './new-icu-stay';
+import { MonitoringSection } from './icu-monitoring';
 
 import { DateField, DateTimeField } from '@/components/ui/date-field';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { StaffPickerField } from '@/components/ui/record-pickers';
 import { Icon } from '@/components/ui/icon';
-import { acknowledgeIcuHandover, createIcuAssessment, createIcuClinicalEvent, createIcuDischargeSummary, createIcuFluidRecord, createIcuHandover, createIcuMonitoringRecord, createIcuRound, createIcuVentilatorEvent, createIcuVentilatorSetting, finalizeIcuAssessment, getIcuBeds, getIcuStay, getIcuStayAssessments, getIcuStayClinicalEvents, getIcuStayDischargeSummaries, getIcuStayFluidRecords, getIcuStayHandovers, getIcuStayMonitoringRecords, getIcuStayRounds, getIcuStayVentilatorAssignments, getIcuStays, getIcuUnits, getIcuVentilatorEvents, getIcuVentilatorSettings, getIcuVentilators, IcuApiError, updateIcuAssessmentDraft, updateIcuStay, type IcuAssessment, type IcuBed, type IcuClinicalEvent, type IcuDischargeSummary, type IcuFluidRecord, type IcuHandover, type IcuMonitoringRecord, type IcuRoundRecord, type IcuStay, type IcuStayAction, type IcuStayDetail, type IcuUnit, type IcuVentilator, type IcuVentilatorAssignment, type IcuVentilatorEvent, type IcuVentilatorSetting } from './icu-api';
+import { acknowledgeIcuHandover, createIcuAssessment, createIcuClinicalEvent, createIcuDischargeSummary, createIcuFluidRecord, createIcuHandover, createIcuRound, createIcuVentilatorEvent, createIcuVentilatorSetting, finalizeIcuAssessment, getIcuBeds, getIcuStay, getIcuStayAssessments, getIcuStayClinicalEvents, getIcuStayDischargeSummaries, getIcuStayFluidRecords, getIcuStayHandovers, getIcuStayRounds, getIcuStayVentilatorAssignments, getIcuStays, getIcuUnits, getIcuVentilatorEvents, getIcuVentilatorSettings, getIcuVentilators, IcuApiError, updateIcuAssessmentDraft, updateIcuStay, type IcuAssessment, type IcuBed, type IcuClinicalEvent, type IcuDischargeSummary, type IcuFluidRecord, type IcuHandover, type IcuRoundRecord, type IcuStay, type IcuStayAction, type IcuStayDetail, type IcuUnit, type IcuVentilator, type IcuVentilatorAssignment, type IcuVentilatorEvent, type IcuVentilatorSetting } from './icu-api';
 import { humanizeLabel } from '@/lib/labels';
 import { RevealMarker } from '@/components/ui/use-reveal';
 import { RecordLink } from '@/components/ui/record-link';
@@ -41,7 +42,7 @@ function lifecycleOptions(stay: IcuStayDetail): LifecycleOption[] {
       { action: 'cancel', label: 'Cancel planned stay' },
     ];
     case 'awaiting_admission': return [
-      ...(stay.admissionId ? [{ action: 'admit' as const, label: 'Admit to ICU' }] : []),
+      ...(stay.admissionId && stay.icuBedId ? [{ action: 'admit' as const, label: 'Admit to ICU' }] : []),
       { action: 'cancel', label: 'Cancel stay' },
     ];
     case 'admitted': return [{ action: 'activate', label: 'Activate ICU care' }, { action: 'cancel', label: 'Cancel stay' }];
@@ -107,16 +108,33 @@ function dateTime(value: string | null): string {
     : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
-function bedStatusTone(status: string | null): string {
-  switch (status?.toLowerCase()) {
-    case 'available': return 'border-emerald-200 bg-emerald-50 text-emerald-800';
-    case 'occupied': return 'border-blue-200 bg-blue-50 text-blue-800';
-    case 'reserved': return 'border-amber-200 bg-amber-50 text-amber-800';
-    case 'cleaning': return 'border-violet-200 bg-violet-50 text-violet-800';
-    case 'maintenance': return 'border-orange-200 bg-orange-50 text-orange-800';
-    case 'blocked': return 'border-rose-200 bg-rose-50 text-rose-800';
-    case 'inactive': return 'border-slate-300 bg-slate-100 text-slate-700';
-    default: return 'border-slate-200 bg-slate-50 text-slate-700';
+type BedTone = 'free' | 'occupied' | 'cleaning' | 'reserved' | 'off';
+const BED_CARD: Record<BedTone, { card: string; bar: string; badge: string; label: string }> = {
+  free: { card: 'border-emerald-200', bar: 'bg-emerald-700', badge: 'bg-emerald-700 text-white', label: 'Free' },
+  occupied: { card: 'border-rose-200', bar: 'bg-rose-700', badge: 'bg-rose-700 text-white', label: 'Occupied' },
+  cleaning: { card: 'border-amber-300', bar: 'bg-amber-500', badge: 'bg-amber-200 text-amber-950', label: 'Needs cleaning' },
+  reserved: { card: 'border-sky-200', bar: 'bg-sky-700', badge: 'bg-sky-100 text-sky-950', label: 'Reserved' },
+  off: { card: 'border-slate-300', bar: 'bg-slate-500', badge: 'bg-slate-600 text-white', label: 'Out of use' },
+};
+function bedTone(bed: IcuBed): BedTone {
+  const status = bed.status?.toLowerCase();
+  if (status === 'occupied') return 'occupied';
+  if (status === 'cleaning' || bed.operationalStatus?.toLowerCase() === 'cleaning') return 'cleaning';
+  if (bed.isActive === false || bed.physicalActive === false) return 'off';
+  if (status === 'reserved') return 'reserved';
+  return status === 'available' && (bed.operationalStatus ?? 'available').toLowerCase() === 'available' ? 'free' : 'off';
+}
+const STAY_BADGE: Record<string, string> = { planned: 'bg-slate-200 text-slate-900', awaiting_admission: 'bg-amber-200 text-amber-950', admitted: 'bg-sky-100 text-sky-950', active: 'bg-emerald-700 text-white', discharge_pending: 'bg-violet-100 text-violet-950' };
+const stayBadge = (status: string | null | undefined) => `rounded-full px-3 py-1 text-sm font-bold ${STAY_BADGE[status ?? ''] ?? 'bg-slate-200 text-slate-900'}`;
+/** What the ward does next with this stay (note 52). */
+function nextStep(stay: IcuStayDetail): string {
+  switch (stay.status) {
+    case 'planned': return 'Next: move the stay to "awaiting admission".';
+    case 'awaiting_admission': return !stay.admissionId ? 'Next: the patient needs a hospital admission first.' : stay.icuBedId ? 'Next: press Admit to ICU when the patient arrives.' : 'Next: choose an ICU bed below. Then Admit to ICU appears.';
+    case 'admitted': return 'Next: press Activate ICU care when care starts.';
+    case 'active': return 'The patient is in ICU care. Record monitoring, rounds and fluids in the tabs.';
+    case 'discharge_pending': return 'Next: complete the discharge in the Transfer / Discharge tab.';
+    default: return '';
   }
 }
 
@@ -157,29 +175,6 @@ function Metric({ label, value, hint }: { label: string; value: number | null; h
     </div>
   );
 }
-
-const monitoringNumberFields = [
-  { name: 'heartRate', label: 'Heart rate' },
-  { name: 'respiratoryRate', label: 'Respiratory rate' },
-  { name: 'systolicBp', label: 'Systolic blood pressure' },
-  { name: 'diastolicBp', label: 'Diastolic blood pressure' },
-  { name: 'meanArterialPressure', label: 'Mean arterial pressure' },
-  { name: 'oxygenSaturation', label: 'Oxygen saturation' },
-  { name: 'temperature', label: 'Temperature' },
-  { name: 'glucose', label: 'Glucose' },
-  { name: 'painScore', label: 'Pain score' },
-  { name: 'oxygenFlow', label: 'Oxygen flow' },
-] as const;
-
-const monitoringTextFields = [
-  { name: 'consciousnessLevel', label: 'Consciousness level', rows: 1, maxLength: 50 },
-  { name: 'oxygenSupport', label: 'Oxygen support', rows: 1, maxLength: 100 },
-  { name: 'oxygenUnit', label: 'Oxygen flow unit', rows: 1, maxLength: 30 },
-  { name: 'neurologicalStatus', label: 'Neurological status', rows: 2, maxLength: 5000 },
-  { name: 'respiratoryStatus', label: 'Respiratory status', rows: 2, maxLength: 5000 },
-  { name: 'cardiovascularStatus', label: 'Cardiovascular status', rows: 2, maxLength: 5000 },
-  { name: 'otherFindings', label: 'Other findings', rows: 2, maxLength: 5000 },
-] as const;
 
 const assessmentFields = [
   { name: 'assessmentType', label: 'Assessment type', rows: 1, maxLength: 50 },
@@ -233,122 +228,6 @@ function ClinicalTextInput({ label, name, maxLength, defaultValue, type = 'text'
 
 function ClinicalTextArea({ label, name, maxLength, rows, defaultValue, required = false }: { label: string; name: string; maxLength: number; rows: number; defaultValue?: string | null; required?: boolean }) {
   return <label className="grid min-w-0 gap-1 text-xs font-medium text-slate-700"><span>{label}{required && <span className="text-rose-700"> *</span>}</span><textarea name={name} required={required} maxLength={maxLength} rows={rows} defaultValue={defaultValue ?? ''} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" /></label>;
-}
-
-function MonitoringSection({ token, stayId, canRead, canCreate, onConflict }: { token: string; stayId: string; canRead: boolean; canCreate: boolean; onConflict: (stayId: string) => Promise<unknown> }) {
-  const [resource, setResource] = useState<Resource<IcuMonitoringRecord>>(initialResource);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [formOpen, setFormOpen] = useState(false);
-  const [correctionSource, setCorrectionSource] = useState<IcuMonitoringRecord | null>(null);
-  const [formVersion, setFormVersion] = useState(0);
-  const [pending, setPending] = useState(false);
-  const pendingRef = useRef(false);
-  const [feedback, setFeedback] = useState<MutationFeedback | null>(null);
-
-  useEffect(() => {
-    if (!canRead) return;
-    const controller = new AbortController();
-    void getIcuStayMonitoringRecords(token, stayId, controller.signal)
-      .then((data) => { if (!controller.signal.aborted) setResource({ data, state: 'ready', error: '' }); })
-      .catch((error) => {
-        if (!controller.signal.aborted) setResource((previous) => ({ ...previous, state: 'error', error: error instanceof Error ? error.message : 'Monitoring records could not be loaded.' }));
-      });
-    return () => controller.abort();
-  }, [canRead, reloadKey, stayId, token]);
-
-  async function submitMonitoring(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!canCreate || pendingRef.current) return;
-    pendingRef.current = true;
-    setPending(true);
-    setFeedback(null);
-    const data = new FormData(event.currentTarget);
-    const body: Record<string, unknown> = { source: String(data.get('source') || 'manual') };
-    const recordedAt = formDateTime(data, 'recordedAt');
-    if (recordedAt) body.recordedAt = recordedAt;
-    for (const field of monitoringNumberFields) {
-      const raw = formText(data, field.name);
-      if (raw !== undefined) body[field.name] = Number(raw);
-    }
-    for (const field of monitoringTextFields) {
-      const value = formText(data, field.name);
-      if (value !== undefined) body[field.name] = value;
-    }
-    if (correctionSource) {
-      body.supersedesId = correctionSource.id;
-      body.correctionReason = formText(data, 'correctionReason') ?? '';
-    }
-    try {
-      await createIcuMonitoringRecord(token, stayId, body);
-      setFeedback({ tone: 'success', message: correctionSource ? 'Monitoring correction added.' : 'Monitoring record added.' });
-      setFormOpen(false);
-      setCorrectionSource(null);
-      setFormVersion((value) => value + 1);
-      setReloadKey((value) => value + 1);
-    } catch (error) {
-      if (error instanceof IcuApiError && error.status === 409) {
-        setFeedback({ tone: 'conflict', message: 'The monitoring record could not be added because the current record state changed. The latest records are being refreshed; review them before submitting again.' });
-        setReloadKey((value) => value + 1);
-        await onConflict(stayId);
-      } else {
-        setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'The monitoring record could not be added.' });
-      }
-    } finally {
-      pendingRef.current = false;
-      setPending(false);
-    }
-  }
-
-  const latest = resource.data[0];
-  return <div className="space-y-4">
-    <section className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h3 className="text-sm font-semibold text-slate-900">Recent monitoring</h3><p className="mt-1 text-xs text-slate-600">{canRead ? latest ? `Most recently recorded ${dateTime(latest.recordedAt)}${latest.source ? ` · ${humanize(latest.source)} source` : ''}.` : 'No recent monitoring record is available.' : 'Monitoring history is restricted for this role.'}</p></div>
-        <div className="flex flex-wrap gap-2">
-          {canRead && <button type="button" disabled={resource.state === 'loading'} onClick={() => setReloadKey((value) => value + 1)} className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 disabled:opacity-50 btn-tone btn-secondary">{resource.state === 'loading' ? 'Refreshing…' : 'Refresh'}</button>}
-          {canCreate && <button type="button" onClick={() => { setFormOpen((open) => !open); setCorrectionSource(null); setFeedback(null); }} className="min-h-9 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">{formOpen && !correctionSource ? 'Close form' : 'Add monitoring record'}</button>}
-        </div>
-      </div>
-    </section>
-
-    {feedback && <p className={`rounded-lg border px-4 py-3 text-sm ${clinicalFeedbackClass(feedback.tone)}`} role={feedback.tone === 'error' || feedback.tone === 'conflict' ? 'alert' : 'status'}>{feedback.message}</p>}
-
-    {formOpen && canCreate && <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-sm font-semibold text-slate-900">{correctionSource ? 'Append monitoring correction' : 'New monitoring record'}</h3><p className="mt-1 text-xs text-slate-500">Values are saved as entered. No additional unit conversion or clinical classification is applied.</p></div>{correctionSource && <button type="button" disabled={pending} onClick={() => { setCorrectionSource(null); setFormVersion((value) => value + 1); }} className="text-xs font-semibold text-slate-600 underline">Cancel correction</button>}</div>
-      {correctionSource && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">This adds a linked correction to record {correctionSource.id}; the original record remains unchanged.</p>}
-      <form key={`${correctionSource?.id ?? 'new'}-${formVersion}`} onSubmit={(event) => void submitMonitoring(event)} className="grid gap-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <ClinicalTextInput label="Recorded timestamp" name="recordedAt" type="datetime-local" maxLength={40} />
-          {monitoringNumberFields.map((field) => <label key={field.name} className="grid min-w-0 gap-1 text-xs font-medium text-slate-700"><span>{field.label}</span><input name={field.name} type="number" step="any" min={field.name === 'oxygenSaturation' ? 0 : undefined} max={field.name === 'oxygenSaturation' ? 100 : undefined} inputMode="decimal" className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" /></label>)}
-          {monitoringTextFields.map((field) => field.rows === 1
-            ? <ClinicalTextInput key={field.name} label={field.label} name={field.name} maxLength={field.maxLength} />
-            : <ClinicalTextArea key={field.name} label={field.label} name={field.name} maxLength={field.maxLength} rows={field.rows} />)}
-          <label className="grid min-w-0 gap-1 text-xs font-medium text-slate-700"><span>Source</span><select name="source" defaultValue="manual" className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"><option value="manual">Manual</option><option value="device">Device</option><option value="import">Import</option></select></label>
-          {correctionSource && <ClinicalTextArea label="Correction reason" name="correctionReason" maxLength={2000} rows={2} required />}
-        </div>
-        <div className="flex flex-wrap gap-2"><button type="submit" disabled={pending} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60 btn-tone btn-confirm">{pending ? 'Saving…' : correctionSource ? 'Add correction' : 'Save monitoring record'}</button><button type="button" disabled={pending} onClick={() => { setFormOpen(false); setCorrectionSource(null); }} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 disabled:opacity-60 btn-tone btn-danger">Cancel</button></div>
-      </form>
-    </section>}
-
-    {!canRead && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">You cannot see the record history.</p>}
-    {canRead && resource.state === 'loading' && <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600" role="status">Loading monitoring records…</p>}
-    {canRead && resource.state === 'error' && <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert"><p>{resource.error}</p><button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-2 font-semibold underline">Retry</button></div>}
-    {canRead && resource.state === 'ready' && resource.data.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">No monitoring records have been recorded for this ICU stay.</p>}
-    {canRead && resource.data.length > 0 && <ol className="space-y-3" aria-label="Monitoring records, newest first">{resource.data.map((record) => {
-      const values: Array<[string, unknown]> = [
-        ...monitoringNumberFields.map((field) => [field.label, record[field.name]] as [string, unknown]),
-        ...monitoringTextFields.map((field) => [field.label, record[field.name]] as [string, unknown]),
-      ];
-      const present = values.filter(([, value]) => displayClinicalValue(value) !== '');
-      return <li key={record.id} className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-2"><div><h4 className="text-sm font-semibold text-slate-900">Monitoring record</h4><p className="mt-1 text-xs text-slate-500">Recorded {dateTime(record.recordedAt)}{record.source ? ` · ${humanize(record.source)} source` : ''}</p></div>{record.supersedesId && <span className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-800">Correction</span>}</div>
-        {present.length > 0 ? <dl className="mt-4 grid gap-x-5 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">{present.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs font-medium text-slate-500">{label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-800">{displayClinicalValue(value)}</dd></div>)}</dl> : <p className="mt-3 text-sm text-slate-500">No clinical values were returned for this record.</p>}
-        {record.supersedesId && <p className="mt-3 text-xs text-slate-600">Corrects record {record.supersedesId}{record.correctionReason ? ` · ${record.correctionReason}` : ''}</p>}
-        {canCreate && <button type="button" disabled={pending} onClick={() => { setCorrectionSource(record); setFormOpen(true); setFeedback(null); }} className="mt-3 min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Append correction</button>}
-      </li>;
-    })}</ol>}
-    {canCreate && !canRead && <p className="text-xs text-slate-500">You may add a monitoring record, but this role cannot read the saved record history.</p>}
-  </div>;
 }
 
 function AssessmentsSection({ token, stayId, canRead, canCreate, canUpdate, onConflict }: { token: string; stayId: string; canRead: boolean; canCreate: boolean; canUpdate: boolean; onConflict: (stayId: string) => Promise<unknown> }) {
@@ -1774,7 +1653,7 @@ export function IcuWorkspace() {
       {canReadUnitsAndBeds && <section aria-label="ICU census" className={`grid grid-cols-2 gap-3 ${canReadStays ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
         <Metric label="ICU beds" value={bedCensusReady ? unitBeds.length : null} hint={bedCensusReady ? selectedUnit?.name ?? 'Selected unit' : 'Waiting for bed data'}/>
         <Metric label="Occupied beds" value={bedCensusReady ? occupiedCount : null}/>
-        <Metric label="Available beds" value={bedCensusReady ? availableCount : null} hint={bedCensusReady ? 'Active overlay and physical bed' : 'Waiting for bed data'}/>
+        <Metric label="Available beds" value={bedCensusReady ? availableCount : null} hint={bedCensusReady ? 'Free and ready' : 'Waiting for bed data'}/>
         {canReadStays && <Metric label="Patients in ICU" value={stayMetricsReady ? currentStays.length : null}/>}
       </section>}
 
@@ -1802,32 +1681,17 @@ export function IcuWorkspace() {
                 bed.hasOxygen === true ? 'Oxygen' : null,
                 bed.hasSuction === true ? 'Suction' : null,
               ].filter((item): item is string => item !== null);
-              return <article key={bed.id} className="min-w-0 rounded-lg border border-slate-200 bg-white p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-base font-semibold text-slate-950">Bed {bed.bedNumber ?? bed.id}</h3>
-                    <p className="mt-0.5 text-xs text-slate-500">{[bed.bedType, bed.monitoringLevel].filter(Boolean).map(humanize).join(' · ') || 'Bed type not recorded'}</p>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
-                    <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${bedStatusTone(bed.status)}`}>{humanize(bed.status)}</span>
-                    {bed.isActive === false && <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">Inactive</span>}
-                  </div>
-                </div>
-                <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-100 pt-3 text-xs">
-                  {bed.operationalStatus && <div><dt className="text-slate-500">Operational state</dt><dd className="mt-0.5 font-medium text-slate-800">{humanize(bed.operationalStatus)}</dd></div>}
-                  {bed.physicalActive !== null && <div><dt className="text-slate-500">Physical bed</dt><dd className="mt-0.5 font-medium text-slate-800">{bed.physicalActive ? 'Active' : 'Inactive'}</dd></div>}
-                  
-                  {bed.roomId && <div><dt className="text-slate-500">Room</dt><dd className="mt-0.5 truncate font-medium text-slate-800">{bed.roomId}</dd></div>}
-                  {bed.locationId && <div><dt className="text-slate-500">Location</dt><dd className="mt-0.5 truncate font-medium text-slate-800">{bed.locationId}</dd></div>}
-                </dl>
-                {equipment.length > 0 && <p className="mt-3 text-xs text-slate-600"><span className="font-medium text-slate-700">Equipment:</span> {equipment.join(' · ')}</p>}
-                {assignedStay && <div className="mt-3 rounded-md border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-900"><span className="font-semibold">Current stay:</span> {assignedStay.stayNumber ?? assignedStay.id}<span className="block mt-0.5 break-all text-blue-800">{assignedStay.patientName || assignedStay.medicalRecordNumber || 'Patient'}</span></div>}
+              const tone = bedTone(bed);
+              return <article key={bed.id} data-icu-bed={tone} className={`relative flex min-h-48 min-w-0 flex-col overflow-hidden rounded-2xl border bg-white pl-2 ${BED_CARD[tone].card}`}>
+                <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-2 ${BED_CARD[tone].bar}`} />
+                <div className="flex items-start justify-between gap-2 p-4 pb-0"><div className="min-w-0"><p className="text-xs font-semibold text-slate-600">Bed</p><h3 className="text-3xl font-bold leading-none tracking-tight text-slate-950 [overflow-wrap:anywhere]">{bed.bedNumber ?? 'No number'}</h3></div>
+                  <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${BED_CARD[tone].badge}`}>{tone === 'off' ? 'Out of use' : BED_CARD[tone].label}</span></div>
+                <div className="flex-1 p-4 pt-3">{assignedStay
+                  ? <button type="button" disabled={mutationPending} onClick={() => selectStay(assignedStay.id)} className="text-left"><span className="block text-lg font-bold leading-snug text-emerald-900 underline-offset-2 hover:underline [overflow-wrap:anywhere]">{assignedStay.patientName || 'Patient'}</span><span className="mt-1 block text-sm text-slate-700">{[assignedStay.medicalRecordNumber, humanize(assignedStay.status), assignedStay.acuityLevel && humanize(assignedStay.acuityLevel)].filter(Boolean).join(' · ')}</span></button>
+                  : <p className="text-base font-semibold text-slate-800">{tone === 'free' ? 'Ready for a patient' : tone === 'occupied' ? 'Occupied' : tone === 'cleaning' ? 'Waiting for housekeeping' : tone === 'reserved' ? 'Kept for a patient' : 'Not available'}</p>}</div>
+                <p className="border-t border-slate-200 bg-white/70 px-4 py-2 text-sm text-slate-700">{[selectedUnit?.name, ...equipment].filter(Boolean).join(' · ')}</p>
               </article>;
             })}
-          </div>}
-          {beds.state === 'ready' && unitBeds.length > 0 && <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
-            {['available', 'occupied', 'reserved', 'cleaning', 'maintenance', 'blocked'].filter((status) => unitBeds.some((bed) => bed.status?.toLowerCase() === status)).map((status) => <span key={status} className="inline-flex items-center gap-1.5"><i className={`h-2.5 w-2.5 rounded-full ${status === 'available' ? 'bg-emerald-500' : status === 'occupied' ? 'bg-blue-500' : status === 'reserved' ? 'bg-amber-500' : status === 'cleaning' ? 'bg-violet-500' : status === 'maintenance' ? 'bg-orange-500' : 'bg-rose-500'}`} aria-hidden="true"/>{humanize(status)}</span>)}
-            {unitBeds.some((bed) => bed.isActive === false || bed.status?.toLowerCase() === 'inactive') && <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-slate-500" aria-hidden="true"/>Inactive</span>}
           </div>}
         </>}
       </Panel>}
@@ -1839,17 +1703,17 @@ export function IcuWorkspace() {
         {listedStays.length > 0 && <>
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[700px] border-collapse text-left text-sm">
-              <thead><tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500"><th className="pb-3 pr-4 font-semibold">Stay</th><th className="pb-3 pr-4 font-semibold">Patient</th><th className="pb-3 pr-4 font-semibold">Bed</th><th className="pb-3 pr-4 font-semibold">Acuity</th><th className="pb-3 pr-4 font-semibold">Admitted</th><th className="pb-3 font-semibold">Status</th></tr></thead>
+              <thead><tr className="border-b border-slate-200 text-sm text-slate-700"><th className="pb-3 pr-4 font-semibold">Stay</th><th className="pb-3 pr-4 font-semibold">Patient</th><th className="pb-3 pr-4 font-semibold">Bed</th><th className="pb-3 pr-4 font-semibold">Acuity</th><th className="pb-3 pr-4 font-semibold">Admitted</th><th className="pb-3 font-semibold">Status</th></tr></thead>
               <tbody>{listedStays.map((stay) => {
                 const matchedBed = stay.icuBedId ? bedById.get(stay.icuBedId) : undefined;
                 const selected = selectedStayId === stay.id;
                 return <tr className={`border-b border-slate-100 last:border-0 ${selected ? 'bg-blue-50/70' : ''}`} key={stay.id} aria-selected={selected}>
                   <td className="py-3 pr-4 font-semibold text-slate-900"><button type="button" className={`rounded px-1 py-0.5 text-left hover:text-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-600 ${selected ? 'bg-blue-50 text-blue-900' : ''}`} aria-pressed={selected} disabled={mutationPending} onClick={() => selectStay(stay.id)}>{stay.stayNumber ?? stay.id}{selected && <span className="ml-2 text-xs font-medium text-blue-700">Selected</span>}</button></td>
                   <td className="max-w-48 py-3 pr-4 text-slate-700"><strong className="block text-slate-900">{stay.patientName || 'Patient'}</strong><span className="text-xs text-slate-500">{stay.medicalRecordNumber || 'No MRN'}</span></td>
-                  <td className="py-3 pr-4 text-slate-700">{stay.bedNumber ?? matchedBed?.bedNumber ?? (stay.icuBedId ? 'Assigned' : 'Not assigned')}</td>
+                  <td className="py-3 pr-4 text-slate-700">{stay.bedNumber ?? matchedBed?.bedNumber ?? (stay.icuBedId ? 'Assigned' : <span className="font-semibold text-amber-900">No bed yet</span>)}</td>
                   <td className="py-3 pr-4 text-slate-700">{stay.acuityLevel ? humanize(stay.acuityLevel) : 'Not recorded'}</td>
                   <td className="py-3 pr-4 text-slate-700">{dateTime(stay.admissionDatetime)}</td>
-                  <td className="py-3"><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">{humanize(stay.status)}</span></td>
+                  <td className="py-3"><span className={stayBadge(stay.status)}>{humanize(stay.status)}</span></td>
                 </tr>;
               })}</tbody>
             </table>
@@ -1859,7 +1723,7 @@ export function IcuWorkspace() {
             const selected = selectedStayId === stay.id;
             return <li className="rounded-lg border border-slate-200 p-4" key={stay.id}>
               <button type="button" className={`w-full rounded text-left focus:outline-none focus:ring-2 focus:ring-blue-600 ${selected ? 'ring-2 ring-blue-600 ring-offset-2' : ''}`} aria-pressed={selected} disabled={mutationPending} onClick={() => selectStay(stay.id)}>
-                <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="break-all text-sm font-semibold text-slate-900">{stay.stayNumber ?? stay.id}{selected && <span className="ml-2 text-xs font-medium text-blue-700">Selected</span>}</h3><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">{humanize(stay.status)}</span></div>
+                <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="break-all text-sm font-semibold text-slate-900">{stay.stayNumber ?? stay.id}{selected && <span className="ml-2 text-xs font-medium text-blue-700">Selected</span>}</h3><span className={stayBadge(stay.status)}>{humanize(stay.status)}</span></div>
                 <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs"><div><dt className="text-slate-500">Patient</dt><dd className="mt-0.5 font-medium text-slate-800">{stay.patientName || stay.medicalRecordNumber || 'Not returned'}</dd></div><div><dt className="text-slate-500">Bed</dt><dd className="mt-0.5 font-medium text-slate-800">{stay.bedNumber ?? matchedBed?.bedNumber ?? (stay.icuBedId ? 'Assigned' : 'Not assigned')}</dd></div><div><dt className="text-slate-500">Acuity</dt><dd className="mt-0.5 font-medium text-slate-800">{stay.acuityLevel ? humanize(stay.acuityLevel) : 'Not recorded'}</dd></div><div><dt className="text-slate-500">Admitted</dt><dd className="mt-0.5 font-medium text-slate-800">{dateTime(stay.admissionDatetime)}</dd></div></dl>
               </button>
             </li>;
@@ -1867,75 +1731,49 @@ export function IcuWorkspace() {
         </>}
       </Panel>}
 
-      {canReadStays && <Panel title="Selected ICU stay" description="Patient identity, hospital admission, ICU stay, and current placement" right={selectedStay && <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">{humanize(selectedStay.status)}</span>}>
+      {canReadStays && <Panel title="Selected ICU stay" description="The patient, the bed and the next step" right={selectedStay && <span className={stayBadge(selectedStay.status)}>{humanize(selectedStay.status)}</span>}>
         <RevealMarker openKey={selectedStayId}/>{!selectedStayId && <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-7 text-center text-sm text-slate-600">Select a current ICU stay from the list to review its patient and placement details.</div>}
         {selectedStayId && selectedStayLoading && <div className="rounded-lg border border-slate-100 bg-slate-50 px-4 py-6 text-sm text-slate-500" role="status">Loading the selected ICU stay…</div>}
         {selectedStayId && selectedStayError && <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert"><p>{selectedStayError}</p><button className="mt-2 font-semibold underline underline-offset-2" type="button" onClick={() => setDetailRetryKey((value) => value + 1)}>Reload stay details</button></div>}
         {selectedStay && <>
-          <nav className="mb-4 flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-1" aria-label="Selected ICU stay sections">
+          <nav className="mb-4 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1" aria-label="Selected ICU stay sections">
             {stayTabs.map((tab) => <button key={tab.id} type="button" onClick={() => setSelectedStayTab(tab.id)} aria-current={activeStayTab === tab.id ? 'page' : undefined} className={`min-h-9 shrink-0 rounded-lg px-3 text-xs font-semibold ${activeStayTab === tab.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-white'}`}>{tab.id}</button>)}
           </nav>
           {activeStayTab === 'Overview' && <>
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Patient</p>
-              <p className="mt-1 text-lg font-semibold text-slate-950">{selectedStay.patientName || listedStays.find((item) => item.id === selectedStay.id)?.patientName || 'Patient'}</p>
-              <p className="mt-1 break-all text-sm text-slate-600">{selectedStay.patientName || selectedStay.medicalRecordNumber || 'Patient'}</p>
-              <p className="mt-0.5 text-xs text-slate-500">MRN not returned by the ICU stay API</p>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0"><p className="text-2xl font-bold leading-tight text-slate-950 [overflow-wrap:anywhere]"><RecordLink kind="patient" id={selectedStay.patientId ?? ''}>{selectedStay.patientName || listedStays.find((item) => item.id === selectedStay.id)?.patientName || 'Patient'}</RecordLink></p>
+                <p className="mt-1 text-sm text-slate-700">{[selectedStay.medicalRecordNumber || listedStays.find((item) => item.id === selectedStay.id)?.medicalRecordNumber, selectedStay.stayNumber].filter(Boolean).join(' · ')}</p></div>
+              <span className={stayBadge(selectedStay.status)}>{humanize(selectedStay.status)}</span>
             </div>
-            <span className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${selectedStay.status === 'active' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>{humanize(selectedStay.status)}</span>
+            {nextStep(selectedStay) && <p className="mt-3 rounded-xl bg-emerald-900 px-4 py-3 text-base font-semibold text-white">{nextStep(selectedStay)}</p>}
+            <dl className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {([['Bed', selectedStay.icuBedId ? selectedStay.bedNumber ?? 'Assigned' : 'No bed yet'], ['Unit', selectedStay.unitName ?? unitById.get(selectedStay.icuUnitId ?? '')?.name ?? 'Not recorded'], ['Acuity', selectedStay.acuityLevel ? humanize(selectedStay.acuityLevel) : 'Not recorded'], ['In ICU since', dateTime(selectedStay.admissionDatetime)]] as const).map(([label, value]) => <div key={label} className="rounded-xl border border-slate-200 bg-white px-4 py-3"><dt className="text-sm text-slate-600">{label}</dt><dd className="mt-0.5 text-lg font-bold text-slate-950">{value}</dd></div>)}
+            </dl>
+            <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+              {selectedStay.admissionReason && <div><dt className="text-slate-600">Reason for ICU</dt><dd className="whitespace-pre-wrap text-base text-slate-950">{selectedStay.admissionReason}</dd></div>}
+              {selectedStay.primaryDiagnosis && <div><dt className="text-slate-600">Main diagnosis</dt><dd className="whitespace-pre-wrap text-base text-slate-950">{selectedStay.primaryDiagnosis}</dd></div>}
+              <div><dt className="text-slate-600">Hospital admission</dt><dd className="text-base text-slate-950">{selectedStay.admissionId ? <RecordLink kind="admission" id={selectedStay.admissionId}>{selectedStay.admissionNumber ?? 'Open admission'}</RecordLink> : 'Not linked'}</dd></div>
+            </dl>
           </div>
-
-          <section className="py-4">
-            <h3 className="text-sm font-semibold text-slate-900">Patient and stay</h3>
-            <dl className="mt-3 grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
-              <div><dt className="text-xs font-medium text-slate-500">ICU stay</dt><dd className="mt-1 break-all text-sm font-medium text-slate-900">{selectedStay.stayNumber ?? selectedStay.id}</dd></div>
-              <div><dt className="text-xs font-medium text-slate-500">Shared hospital admission</dt><dd className="mt-1 break-all text-sm font-medium text-slate-900">{selectedStay.admissionId ? <RecordLink kind="admission" id={selectedStay.admissionId}>{selectedStay.admissionNumber ?? 'Open admission'}</RecordLink> : 'Not linked'}</dd><p className="mt-0.5 text-xs text-slate-500">Separate from this ICU stay</p></div>
-              <div><dt className="text-xs font-medium text-slate-500">ICU unit</dt><dd className="mt-1 text-sm font-medium text-slate-900">{selectedStay.unitName ?? unitById.get(selectedStay.icuUnitId ?? '')?.name ?? selectedStay.icuUnitId ?? 'Not returned'}</dd></div>
-              <div><dt className="text-xs font-medium text-slate-500">Current ICU bed</dt><dd className="mt-1 text-sm font-medium text-slate-900">{selectedStay.icuBedId ? selectedStay.bedNumber ? `Bed ${selectedStay.bedNumber}` : `Bed ID ${selectedStay.icuBedId}` : 'Not assigned'}</dd></div>
-              <div><dt className="text-xs font-medium text-slate-500">ICU admission time</dt><dd className="mt-1 text-sm font-medium text-slate-900">{dateTime(selectedStay.admissionDatetime)}</dd></div>
-              <div><dt className="text-xs font-medium text-slate-500">Admission source</dt><dd className="mt-1 text-sm font-medium text-slate-900">{selectedStay.admissionSource ? humanize(selectedStay.admissionSource) : 'Not returned'}</dd></div>
-              <div className="sm:col-span-2 xl:col-span-3"><dt className="text-xs font-medium text-slate-500">Admission reason</dt><dd className="mt-1 whitespace-pre-wrap text-sm text-slate-800">{selectedStay.admissionReason ?? 'Not returned'}</dd></div>
-              <div className="sm:col-span-2 xl:col-span-3"><dt className="text-xs font-medium text-slate-500">Primary diagnosis</dt><dd className="mt-1 whitespace-pre-wrap text-sm text-slate-800">{selectedStay.primaryDiagnosis ?? 'Not returned'}</dd></div>
-              <div><dt className="text-xs font-medium text-slate-500">Acuity</dt><dd className="mt-1 text-sm font-medium text-slate-900">{selectedStay.acuityLevel ? humanize(selectedStay.acuityLevel) : 'Not returned'}</dd></div>
-              <div><dt className="text-xs font-medium text-slate-500">Attending staff ID</dt><dd className="mt-1 break-all text-sm font-medium text-slate-900">{selectedStay.attendingStaffId ?? 'Not returned'}</dd></div>
-              <div><dt className="text-xs font-medium text-slate-500">Admitting staff ID</dt><dd className="mt-1 break-all text-sm font-medium text-slate-900">{selectedStay.admittingStaffId ?? 'Not returned'}</dd></div>
-              {selectedStay.createdAt && <div><dt className="text-xs font-medium text-slate-500">Stay record created</dt><dd className="mt-1 text-sm font-medium text-slate-900">{dateTime(selectedStay.createdAt)}</dd></div>}
-              {selectedStay.updatedAt && <div><dt className="text-xs font-medium text-slate-500">Stay record updated</dt><dd className="mt-1 text-sm font-medium text-slate-900">{dateTime(selectedStay.updatedAt)}</dd></div>}
-            </dl>
-          </section>
-
-          <section className="border-t border-slate-100 py-4">
-            <h3 className="text-sm font-semibold text-slate-900">Current placement</h3>
-            <dl className="mt-3 grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
-              <div><dt className="text-xs font-medium text-slate-500">ICU unit</dt><dd className="mt-1 text-sm font-medium text-slate-900">{selectedStay.unitName ?? unitById.get(selectedStay.icuUnitId ?? '')?.name ?? selectedStay.icuUnitId ?? 'Not returned'}</dd></div>
-              <div><dt className="text-xs font-medium text-slate-500">Current ICU bed</dt><dd className="mt-1 text-sm font-medium text-slate-900">{selectedStay.icuBedId ? selectedStay.bedNumber ?? selectedStay.icuBedId : 'No ICU bed assigned'}</dd></div>
-              {selectedStay.icuBedId && beds.data.find((bed) => bed.id === selectedStay.icuBedId) && <>
-                <div><dt className="text-xs font-medium text-slate-500">Bed status</dt><dd className="mt-1 text-sm font-medium text-slate-900">{humanize(beds.data.find((bed) => bed.id === selectedStay.icuBedId)?.status)}</dd></div>
-                <div><dt className="text-xs font-medium text-slate-500">ICU bed active</dt><dd className="mt-1 text-sm font-medium text-slate-900">{beds.data.find((bed) => bed.id === selectedStay.icuBedId)?.isActive === true ? 'Yes' : 'No'}</dd></div>
-                <div><dt className="text-xs font-medium text-slate-500">Physical bed</dt><dd className="mt-1 text-sm font-medium text-slate-900">{beds.data.find((bed) => bed.id === selectedStay.icuBedId)?.physicalActive === true ? 'Active' : 'Inactive'}</dd></div>
-              </>}
-            </dl>
-          </section>
 
           {mutationFeedback && <div className={`mb-4 rounded-lg border px-4 py-3 text-sm ${mutationFeedback.tone === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : mutationFeedback.tone === 'conflict' ? 'border-amber-300 bg-amber-50 text-amber-950' : mutationFeedback.tone === 'warning' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-rose-200 bg-rose-50 text-rose-900'}`} role={mutationFeedback.tone === 'error' || mutationFeedback.tone === 'conflict' ? 'alert' : 'status'}>{mutationFeedback.message}</div>}
 
-          <section className="border-t border-slate-100 pt-4">
-            <h3 className="text-sm font-semibold text-slate-900">Lifecycle actions</h3>
+          <section className="pt-5">
+            <h3 className="text-lg font-bold text-slate-950">Actions</h3>
             {!canUpdateStay && <p className="mt-2 text-sm text-slate-600">Your role can view this ICU stay but cannot update it.</p>}
-            {canUpdateStay && selectedStayGeneralActions.length === 0 && <p className="mt-2 text-sm text-slate-600">No general lifecycle action is available here. Discharge and linked transfer actions are on the Transfer / Discharge tab.</p>}
-            {canUpdateStay && selectedStay.status === 'awaiting_admission' && !selectedStay.admissionId && <p className="mt-2 text-sm text-amber-800">A shared hospital admission link is required before this stay can be admitted.</p>}
-            {canUpdateStay && <div className="mt-3 flex flex-wrap gap-2">{selectedStayGeneralActions.map((option) => <button key={option.action} type="button" disabled={mutationPending || selectedStay.version === null} onClick={() => { setActiveLifecycleAction(option.action); setLifecycleFields({ reason: '', destination: '', transferId: '' }); setMutationFeedback(null); }} className={`min-h-10 rounded-lg border px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${activeLifecycleAction === option.action ? 'border-blue-700 bg-blue-50 text-blue-800' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>{option.label}</button>)}</div>}
+            {canUpdateStay && selectedStayGeneralActions.length === 0 && <p className="mt-2 text-sm text-slate-600">Discharge and transfer are in the Transfer / Discharge tab.</p>}
+            {canUpdateStay && selectedStay.status === 'awaiting_admission' && !selectedStay.admissionId && <p className="mt-2 text-sm text-amber-800">The patient needs a hospital admission first.</p>}
+            {canUpdateStay && <div className="mt-3 flex flex-wrap gap-2">{selectedStayGeneralActions.map((option) => <button key={option.action} type="button" disabled={mutationPending || selectedStay.version === null} onClick={() => { setActiveLifecycleAction(option.action); setLifecycleFields({ reason: '', destination: '', transferId: '' }); setMutationFeedback(null); }} className={`min-h-10 rounded-lg border px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${activeLifecycleAction === option.action ? 'border-emerald-900 bg-emerald-50 text-emerald-950' : option.action === 'cancel' ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50' : 'border-emerald-800 bg-emerald-800 text-white hover:bg-emerald-900'}`}>{option.label}</button>)}</div>}
             {canUpdateStay && activeLifecycleAction && selectedStayGeneralActions.some((option) => option.action === activeLifecycleAction) && <form className="mt-4 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:max-w-2xl" onSubmit={(event) => void submitLifecycleAction(event)}>
               {activeLifecycleAction === 'cancel' && <label className="grid gap-1 text-xs font-medium text-slate-700"><span>Reason <span className="text-rose-700">*</span></span><textarea required maxLength={2000} rows={2} value={lifecycleFields.reason} onChange={(event) => setLifecycleFields((previous) => ({ ...previous, reason: event.target.value }))} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"/></label>}
-              <p className="text-xs text-slate-500">Submitting with ICU stay version {selectedStay.version ?? 'unavailable'}. The server checks the lifecycle transition and version.</p>
               <div className="flex flex-wrap gap-2"><button type="submit" disabled={mutationPending || selectedStay.version === null} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60">{mutationPending ? 'Saving…' : `Confirm ${selectedStayLifecycleActions.find((option) => option.action === activeLifecycleAction)?.label ?? 'action'}`}</button><button type="button" disabled={mutationPending} onClick={() => setActiveLifecycleAction(null)} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 disabled:opacity-60 btn-tone btn-danger">Cancel</button></div>
             </form>}
           </section>
 
           <section className="mt-4 border-t border-slate-100 pt-4">
-            <h3 className="text-sm font-semibold text-slate-900">ICU bed assignment</h3>
-            {selectedStay.icuBedId ? <p className="mt-2 text-sm text-slate-700">Current assignment: <span className="font-semibold">{selectedStay.bedNumber ?? selectedStay.icuBedId}</span></p> : <p className="mt-2 text-sm text-slate-600">This ICU stay has no current bed assignment.</p>}
+            <h3 className="text-lg font-bold text-slate-950">ICU bed</h3>
+            {selectedStay.icuBedId ? <p className="mt-2 text-sm text-slate-700">Current assignment: <span className="font-semibold">{selectedStay.bedNumber ?? selectedStay.icuBedId}</span></p> : <p className="mt-2 text-sm text-slate-600">No bed yet. Choose one below.</p>}
             {!canReadUnitsAndBeds && <p className="mt-2 text-sm text-amber-800">You cannot see ICU beds.</p>}
             {canReadUnitsAndBeds && !canUpdateStay && <p className="mt-2 text-sm text-slate-600">Only ICU staff can assign beds.</p>}
             {canUpdateStay && selectedStay.version === null && <p className="mt-2 text-sm text-amber-800">A stay version was not returned, so bed actions are unavailable. Reload the stay details.</p>}
@@ -1947,19 +1785,19 @@ export function IcuWorkspace() {
               <form className="grid content-start gap-3 rounded-lg border border-slate-200 p-4" onSubmit={(event) => void submitBedAssignment(event)}>
                 <label className="grid gap-1 text-xs font-medium text-slate-700"><span>{selectedStay.icuBedId ? 'Transfer to available ICU bed' : 'Assign available ICU bed'}</span><select required value={selectedBedId} onChange={(event) => setSelectedBedId(event.target.value)} disabled={mutationPending || availableBedsForStay.length === 0} className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"><option value="">{availableBedsForStay.length ? 'Choose a bed' : 'No available beds in this facility'}</option>{availableBedsForStay.map((bed) => <option key={bed.id} value={bed.id}>{[unitById.get(bed.icuUnitId ?? '')?.name, bed.bedNumber ? `Bed ${bed.bedNumber}` : bed.id, bed.bedType ? humanize(bed.bedType) : null].filter(Boolean).join(' · ')}</option>)}</select></label>
                 <label className="grid gap-1 text-xs font-medium text-slate-700"><span>Reason (optional)</span><input maxLength={2000} value={bedAssignmentReason} onChange={(event) => setBedAssignmentReason(event.target.value)} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-normal outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"/></label>
-                <p className="text-xs text-slate-500">Choices require ICU status available, active overlay, active physical bed, and operational status available.</p>
+                <p className="text-sm text-slate-600">Only free ICU beds are listed.</p>
                 <button type="submit" disabled={mutationPending || !selectedBedId || selectedStay.version === null} className="min-h-10 w-fit rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60 btn-tone btn-confirm">{mutationPending ? 'Saving…' : selectedStay.icuBedId ? 'Transfer bed assignment' : 'Assign bed'}</button>
               </form>
               </>}
-              {selectedStay.icuBedId && <form className="grid content-start gap-3 rounded-lg border border-slate-200 p-4" onSubmit={(event) => void submitBedRelease(event)}><label className="grid gap-1 text-xs font-medium text-slate-700"><span>Release reason <span className="text-rose-700">*</span></span><textarea required maxLength={2000} rows={2} value={bedReleaseReason} onChange={(event) => setBedReleaseReason(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"/></label><p className="text-xs text-slate-500">The current assignment will be released and the ICU bed marked available by the server.</p><button type="submit" disabled={mutationPending || selectedStay.version === null} className="min-h-10 w-fit rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60 btn-tone btn-confirm">{mutationPending ? 'Saving…' : 'Release bed'}</button></form>}
+              {selectedStay.icuBedId && <form className="grid content-start gap-3 rounded-lg border border-slate-200 p-4" onSubmit={(event) => void submitBedRelease(event)}><label className="grid gap-1 text-xs font-medium text-slate-700"><span>Release reason <span className="text-rose-700">*</span></span><textarea required maxLength={2000} rows={2} value={bedReleaseReason} onChange={(event) => setBedReleaseReason(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"/></label><p className="text-xs text-slate-500">The bed becomes free for another patient.</p><button type="submit" disabled={mutationPending || selectedStay.version === null} className="min-h-10 w-fit rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60 btn-tone btn-confirm">{mutationPending ? 'Saving…' : 'Release bed'}</button></form>}
             </div>}
-            {canReadUnitsAndBeds && beds.state === 'ready' && bedActionsAllowed && availableBedsForStay.length === 0 && !selectedStay.icuBedId && <p className="mt-3 text-sm text-slate-600">No available ICU beds meet the required unit, overlay, physical, and operational conditions.</p>}
+            {canReadUnitsAndBeds && beds.state === 'ready' && bedActionsAllowed && availableBedsForStay.length === 0 && !selectedStay.icuBedId && <p className="mt-3 text-sm text-slate-600">No ICU bed is free now.</p>}
           </section>
           </>}
           {activeStayTab === 'Transfer / Discharge' && <div className="space-y-4">
             <section className="rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
               <h3 className="text-sm font-semibold text-slate-900">ICU transfer and discharge</h3>
-              <dl className="mt-3 grid gap-3 sm:grid-cols-2"><div><dt className="text-xs font-medium text-slate-500">Current ICU stay state</dt><dd className="mt-1 text-sm font-semibold text-slate-900">{selectedStay.status ? humanize(selectedStay.status) : 'Not returned'} · version {selectedStay.version ?? 'unavailable'}</dd></div><div><dt className="text-xs font-medium text-slate-500">Shared hospital admission</dt><dd className="mt-1 break-all text-sm font-medium text-slate-900">{selectedStay.admissionId ? <RecordLink kind="admission" id={selectedStay.admissionId}>{selectedStay.admissionNumber ?? 'Open admission'}</RecordLink> : 'Not linked'}</dd><p className="mt-0.5 text-xs text-slate-500">ICU discharge does not discharge or otherwise change the shared hospital admission.</p></div></dl>
+              <dl className="mt-3 grid gap-3 sm:grid-cols-2"><div><dt className="text-xs font-medium text-slate-500">Current ICU stay state</dt><dd className="mt-1 text-sm font-semibold text-slate-900">{selectedStay.status ? humanize(selectedStay.status) : 'Not recorded'}</dd></div><div><dt className="text-xs font-medium text-slate-500">Shared hospital admission</dt><dd className="mt-1 break-all text-sm font-medium text-slate-900">{selectedStay.admissionId ? <RecordLink kind="admission" id={selectedStay.admissionId}>{selectedStay.admissionNumber ?? 'Open admission'}</RecordLink> : 'Not linked'}</dd><p className="mt-0.5 text-xs text-slate-500">ICU discharge does not discharge or otherwise change the shared hospital admission.</p></div></dl>
               {!canUpdateStay && <p className="mt-3 text-sm text-slate-600">Your role can review this stay but cannot request discharge, complete discharge, or close ICU placement after a shared transfer.</p>}
               {canUpdateStay && selectedStay.version === null && <p className="mt-3 text-sm text-amber-800">The current stay version is unavailable. Refresh before attempting a disposition action.</p>}
               {canUpdateStay && selectedStayDispositionActions.length === 0 && <p className="mt-3 text-sm text-slate-600">No discharge or linked transfer action is available for this ICU stay state.</p>}
@@ -1968,7 +1806,6 @@ export function IcuWorkspace() {
                 {(activeLifecycleAction === 'transfer-out' || activeLifecycleAction === 'discharge') && <label className="grid gap-1 text-xs font-medium text-slate-700"><span>Reason <span className="text-rose-700">*</span></span><textarea required maxLength={2000} value={lifecycleFields.reason} onChange={(event) => setLifecycleFields((previous) => ({ ...previous, reason: event.target.value }))} rows={2} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"/></label>}
                 {(activeLifecycleAction === 'transfer-out' || activeLifecycleAction === 'discharge') && <label className="grid gap-1 text-xs font-medium text-slate-700"><span>{activeLifecycleAction === 'transfer-out' ? 'Destination from linked shared transfer' : 'ICU discharge destination'} <span className="text-rose-700">*</span></span><input required maxLength={100} value={lifecycleFields.destination} onChange={(event) => setLifecycleFields((previous) => ({ ...previous, destination: event.target.value }))} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"/>{activeLifecycleAction === 'transfer-out' && <span className="font-normal text-slate-500">Enter the exact facility, department, location, bed ID, or external destination name recorded on the completed transfer.</span>}</label>}
                 {activeLifecycleAction === 'transfer-out' && <label className="grid gap-1 text-xs font-medium text-slate-700"><span>Completed shared patient transfer ID <span className="text-rose-700">*</span></span><input required value={lifecycleFields.transferId} onChange={(event) => setLifecycleFields((previous) => ({ ...previous, transferId: event.target.value }))} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"/><span className="font-normal text-slate-500">The shared transfer must already be completed. This ICU action runs separately; if it fails, ICU placement remains open until the ICU action succeeds.</span></label>}
-                <p className="text-xs text-slate-500">Submitting with ICU stay version {selectedStay.version ?? 'unavailable'}. The server checks the lifecycle transition and version.</p>
                 <div className="flex flex-wrap gap-2"><button type="submit" disabled={mutationPending || selectedStay.version === null} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60">{mutationPending ? 'Saving…' : `Confirm ${selectedStayDispositionActions.find((option) => option.action === activeLifecycleAction)?.label ?? 'action'}`}</button><button type="button" disabled={mutationPending} onClick={() => setActiveLifecycleAction(null)} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 disabled:opacity-60 btn-tone btn-danger">Cancel</button></div>
               </form>}
               {mutationFeedback && <p className={`mt-4 rounded-lg border px-4 py-3 text-sm ${mutationFeedback.tone === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : mutationFeedback.tone === 'conflict' ? 'border-amber-300 bg-amber-50 text-amber-950' : mutationFeedback.tone === 'warning' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-rose-200 bg-rose-50 text-rose-900'}`} role={mutationFeedback.tone === 'error' || mutationFeedback.tone === 'conflict' ? 'alert' : 'status'}>{mutationFeedback.message}</p>}

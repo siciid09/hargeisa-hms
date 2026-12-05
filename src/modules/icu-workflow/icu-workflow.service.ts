@@ -1037,6 +1037,7 @@ export async function actOnIcuStay(scope: IcuScope, stayId: string, input: unkno
     }
     assertIcuStayTransition(stay.status, target);
     const admissionId = stay.admission_id;
+    if (target === 'admitted' && !stay.icu_bed_id) throw new ValidationError('Give the patient an ICU bed first, then admit them to ICU.'); // note 52
     if (target === 'admitted' && !admissionId) throw new ValidationError('A shared admissionId is required before admitting an ICU stay.');
     if (['discharged','deceased','transferred'].includes(target)) {
       const final = action as Extract<StayActionInput, { action: 'discharge' | 'death' | 'transfer-out' }>;
@@ -1211,7 +1212,7 @@ export async function createIcuStayRecord(scope: IcuScope, stayId: string, type:
   if (!(type in recordSchemas)) throw new ValidationError('Unsupported ICU stay record type.');
   const recordType = type as StayRecordType;
   const parsed = recordSchemas[recordType].safeParse(input);
-  if (!parsed.success) throw new ValidationError('Invalid ICU clinical record.', parsed.error.flatten());
+  if (!parsed.success) throw new ValidationError(parsed.error.issues[0]?.message || 'Invalid ICU clinical record.', parsed.error.flatten());
   const data = parsed.data as Record<string, unknown>;
   return mutate(scope, key, `icu.record.${recordType}.create`, { stayId, type: recordType, data }, recordColumns[recordType].table, async (client) => {
     const stay = await getStayInTransaction(client, scope, stayId, true);

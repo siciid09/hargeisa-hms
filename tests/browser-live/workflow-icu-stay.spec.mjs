@@ -24,7 +24,9 @@ test('ICU: new ICU stay for an admitted patient, then Admit to ICU', async ({ pa
   await expect(form).toContainText('Hospital admission');
   const bed = form.getByLabel('ICU bed');
   const free = (await bed.locator('option').allTextContents()).filter((t) => t.startsWith('TEST-ICU'));
-  if (free.length) await bed.selectOption({ label: free[0] });
+  test.skip(!free.length, 'no free TEST-ICU bed'); // a bed is needed before Admit to ICU (note 52)
+  await bed.selectOption({ label: free[0] });
+  await form.getByLabel('Acuity').selectOption('high');
   await form.getByLabel('Reason for ICU').fill('TEST- respiratory failure');
   await form.getByRole('button', { name: 'Create ICU stay' }).click();
   await expect(page.getByRole('status').filter({ hasText: /ICU stay ICU-\d{8}-\w{4} created/ })).toBeVisible({ timeout: 30_000 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { donorAgeProblem, donorPhoneProblem } from '@/lib/blood-donor';
 
 const requiredText = (max: number) =>
   z
@@ -66,6 +67,9 @@ export const createBloodDonorSchema =
 
     metadata:
       metadataSchema.optional(),
+  }).superRefine((value, ctx) => {
+    const age = donorAgeProblem(value.dateOfBirth); if (age) ctx.addIssue({ code: 'custom', path: ['dateOfBirth'], message: age });
+    const phone = donorPhoneProblem(value.phone); if (phone) ctx.addIssue({ code: 'custom', path: ['phone'], message: phone });
   });
 
 export const updateBloodDonorSchema =
@@ -103,6 +107,10 @@ export const updateBloodDonorSchema =
 
       metadata:
         metadataSchema.optional(),
+    })
+    .superRefine((value, ctx) => {
+      const age = value.dateOfBirth ? donorAgeProblem(value.dateOfBirth) : null; if (age) ctx.addIssue({ code: 'custom', path: ['dateOfBirth'], message: age });
+      const phone = donorPhoneProblem(value.phone); if (phone) ctx.addIssue({ code: 'custom', path: ['phone'], message: phone });
     })
     .refine(
       (value) =>

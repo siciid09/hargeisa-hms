@@ -54,10 +54,15 @@ async function nextNumber(client: PoolClient, lockKey: string, sql: string, valu
   await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [lockKey]);
   return Number((await client.query<{ n: string }>(sql, values)).rows[0].n);
 }
-async function requireActiveStaff(client: PoolClient, organizationId: string, staffId: string | null | undefined, role: string) {
+/** Owner decision 2026-12-01 (note 63): who may be booked for each place in the team. */
+const TEAM_ROLES = { surgeon: ['surgeon', 'obstetrician'], anaesthetist: ['anaesthetist'], nurse: ['theatre-nurse', 'nurse'] } as const;
+const TEAM_SQL = `FROM hms.staff s JOIN hms.user_roles ur ON ur.user_id = s.user_id AND ur.active AND (ur.starts_at IS NULL OR ur.starts_at <= now()) AND (ur.ends_at IS NULL OR ur.ends_at > now())
+  JOIN hms.roles r ON r.id = ur.role_id AND r.active AND r.organization_id = s.organization_id
+  WHERE s.organization_id = $1 AND lower(btrim(s.employment_status)) = 'active'`;
+async function requireTeamMember(client: PoolClient, organizationId: string, staffId: string | null | undefined, place: keyof typeof TEAM_ROLES, field: string, label: string) {
   if (!staffId) return;
-  const result = await client.query(`SELECT 1 FROM hms.staff WHERE id = $1 AND organization_id = $2 AND lower(btrim(employment_status)) = 'active'`, [staffId, organizationId]);
-  if (!result.rowCount) throw new ValidationError(`The ${role} must be an active staff member of this organization.`);
+  const result = await client.query(`SELECT 1 ${TEAM_SQL} AND s.id = $2 AND r.code = ANY($3::text[])`, [organizationId, staffId, [...TEAM_ROLES[place]]]);
+  if (!result.rowCount) throw new ValidationError(`The ${label} must be an active member of staff with the role ${TEAM_ROLES[place].map((r) => r.replace('-', ' ')).join(' or ')}.`, [{ path: [field], message: `Choose the ${label} from the list.` }]);
 }
 
 // ---- request -----------------------------------------------------------------------------
@@ -127,10 +132,10 @@ export async function scheduleSurgery(auth: Auth, requestId: string, body: unkno
     if (!request.encounter_id) throw new ValidationError('The surgical request has no encounter; recovery cannot be recorded without one.');
     const theatre = await client.query(`SELECT 1 FROM hms.locations WHERE id = $1 AND facility_id = $2 AND location_type = 'theatre' AND active`, [data.theatreLocationId, request.facility_id]);
     if (!theatre.rowCount) throw new ValidationError('Choose an active operating theatre in the request’s facility.');
-    await requireActiveStaff(client, auth.organizationId, data.leadSurgeonStaffId, 'lead surgeon');
-    await requireActiveStaff(client, auth.organizationId, data.anesthetistStaffId, 'anaesthetist');
-    await requireActiveStaff(client, auth.organizationId, data.scrubNurseStaffId, 'scrub nurse');
-    await requireActiveStaff(client, auth.organizationId, data.circulatingNurseStaffId, 'circulating nurse');
+    await requireTeamMember(client, auth.organizationId, data.leadSurgeonStaffId, 'surgeon', 'leadSurgeonStaffId', 'lead surgeon');
+    await requireTeamMember(client, auth.organizationId, data.anesthetistStaffId, 'anaesthetist', 'anesthetistStaffId', 'anaesthetist');
+    await requireTeamMember(client, auth.organizationId, data.scrubNurseStaffId, 'nurse', 'scrubNurseStaffId', 'scrub nurse');
+    await requireTeamMember(client, auth.organizationId, data.circulatingNurseStaffId, 'nurse', 'circulatingNurseStaffId', 'circulating nurse');
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`hms-theatre-booking:${data.theatreLocationId}`]);
     const clash = await client.query<{ session_number: string }>(`SELECT session_number FROM hms.operating_theatre_sessions
       WHERE theatre_location_id = $1 AND status NOT IN ('cancelled','recovered')
@@ -306,7 +311,11 @@ export async function getSurgeryBoard(organizationId: string, raw: unknown) {
     LIMIT 200`, [organizationId, filters.date ?? null, search])).rows;
   const theatres = (await query<{ id: string; name: string; facility_id: string }>(`SELECT l.id, l.name, l.facility_id FROM hms.locations l
     JOIN hms.facilities f ON f.id = l.facility_id WHERE f.organization_id = $1 AND l.location_type = 'theatre' AND l.active ORDER BY l.name`, [organizationId])).rows;
+  const team = (await query<{ id: string; name: string; title: string | null; roles: string[] }>(`SELECT s.id, COALESCE(NULLIF(btrim(s.display_name), ''), NULLIF(concat_ws(' ', s.first_name, s.last_name), '')) AS name,
+      s.professional_title AS title, array_agg(DISTINCT r.code) AS roles ${TEAM_SQL} AND r.code = ANY($2::text[]) GROUP BY s.id ORDER BY 2`, [organizationId, Object.values(TEAM_ROLES).flat()])).rows;
+  const teamOf = (place: keyof typeof TEAM_ROLES) => team.filter((m) => (m.roles ?? []).some((r) => (TEAM_ROLES[place] as readonly string[]).includes(r))).map((m) => ({ id: m.id, name: m.name, title: m.title }));
   return {
+    team: { surgeons: teamOf('surgeon'), anaesthetists: teamOf('anaesthetist'), nurses: teamOf('nurse') },
     theatres: theatres.map((t) => ({ id: t.id, name: t.name, facilityId: t.facility_id })),
     requests: requests.map((r) => ({ id: r.id, requestNumber: r.request_number, procedureName: r.service_name, urgency: r.priority, status: r.status,
       requestedAt: iso(r.requested_at), reason: r.reason, patientId: r.patient_id, patientName: r.patient_name, patientMrn: r.patient_mrn,

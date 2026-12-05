@@ -72,7 +72,7 @@ test('screens link names and numbers to their records, and accept ?open=', async
     'icu/icu-workspace.tsx': ['kind="admission"'], 'emergency-triage-workspace.tsx': ['kind="admission"'],
     'care-plans-workspace.tsx': ['kind="patient"'], 'clinical-handovers-workspace.tsx': ['kind="patient"'], 'incidents-workspace.tsx': ['kind="patient"'],
     'referrals-workspace.tsx': ['kind="patient"'], 'procedures-workspace.tsx': ['kind="patient"'], 'patient-transfers-workspace.tsx': ['kind="patient"'],
-    'maternity-workspace.tsx': ['kind="patient"'], 'surgery-workspace.tsx': ['kind="patient"'], 'radiology/radiology-workspace.tsx': ['kind="patient"'], 'queue-board.tsx': ['kind="patient"'],
+    'maternity-summary.tsx': ['kind="patient"'], 'surgery-workspace.tsx': ['kind="patient"'], 'radiology/radiology-workspace.tsx': ['kind="patient"'], 'queue-board.tsx': ['kind="patient"'],
   };
   for (const [file, needles] of Object.entries(linked)) { const t = await read(file); for (const n of needles) assert.ok(t.includes(n), `${file}: ${n}`); }
   for (const file of ['incidents-workspace.tsx', 'referrals-workspace.tsx', 'patient-transfers-workspace.tsx', 'procedures-workspace.tsx', 'care-plans-workspace.tsx', 'clinical-handovers-workspace.tsx', 'maternity-workspace.tsx', 'pharmacy-workspace.tsx', 'billing/billing-workspace.tsx']) {

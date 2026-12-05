@@ -49,7 +49,7 @@ export async function staySettlement(organizationId: string, admissionId: string
 export async function assertDischargeAllowed(organizationId: string, admissionId: string) {
   const s = await staySettlement(organizationId, admissionId);
   if (s.settled || s.approval) return;
-  throw new ConflictError(`This stay still owes USD ${s.balance}${s.needsPrice ? ` and ${s.needsPrice} charge(s) need a price` : ''}. Settle the bill at the cashier, or ask a billing officer or the finance manager to approve discharge with a balance.`);
+  throw new ConflictError(`${s.needsPrice ? `${s.needsPrice === 1 ? '1 charge has no price yet' : `${s.needsPrice} charges have no price yet`}, so the bill is not final. Billing must set the price or approve discharge.${s.balance ? ` Owed so far: USD ${s.balance}.` : ''}` : `This stay still owes USD ${s.balance}.`} Settle the bill at the cashier, or ask a billing officer or the finance manager to approve discharge with a balance.`);
 }
 
 /** One invoice for the whole stay; the account credit (deposit) is applied to it. */

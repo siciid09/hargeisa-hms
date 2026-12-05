@@ -3,32 +3,24 @@ import { nowLocalInput } from '@/lib/dates';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { DELIVERY_MODES, MATERNITY_RULES, type MaternityAction } from '@/modules/maternity/maternity.workflow';
 import { humanizeLabel } from '@/lib/labels';
 import { RevealMarker } from '@/components/ui/use-reveal';
-import { useOpenFromUrl, RecordLink } from '@/components/ui/record-link';
+import { useOpenFromUrl } from '@/components/ui/record-link';
+import { MaternitySummary, STAGE_LOOK, stageSince, type MaternityRecord } from './maternity-summary';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { bloodPressureProblem } from '@/lib/vitals';
 
-type Pregnancy = {
-  id: string; antenatalNumber: string; stage: string; patientId: string; patientName: string | null; patientMrn: string | null; gravida: number | null; para: number | null;
-  lmpDate: string | null; eddDate: string | null; gestationalAge: { weeks: number; days: number } | null; highRisk: boolean; highRiskReasons: string | null;
-  lastBp: string | null; nextVisitAt: string | null; labourAdmittedAt: string | null; dilationCm: number | null; deliveredAt: string | null; deliveryMode: string | null;
-  newbornCount: number; alerts: Array<{ at: string; message: string }>; closeReason: { reason: string; details: string } | null; availableActions: MaternityAction[];
-  newborns?: Array<{ id: string; newbornNumber: string; sexAtBirth: string; birthWeightG: number | null; apgar1: number; apgar5: number; needsReview: boolean; newbornPatientId?: string | null; alerts: string[] }>;
-  postnatalChecks?: Array<{ number: string; assessedAt: string; day: number; bp: string | null; bleeding: string | null; breastfeeding: string | null; status: string }>;
-  labourProgress?: Array<{ at: string; cervicalDilationCm: number; fetalHeartRate: number }>;
-};
+type Pregnancy = MaternityRecord;
 type Patient = { id: string; medical_record_number: string; first_name: string; middle_name: string | null; last_name: string | null; preferred_name: string | null };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
 
 const VIEWS = [{ value: 'antenatal', label: 'Antenatal' }, { value: 'in_labour', label: 'In labour' }, { value: 'postnatal', label: 'Postnatal' }, { value: 'high_risk', label: 'High risk' }, { value: 'closed', label: 'Closed' }];
-const STAGE_STYLE: Record<string, string> = { antenatal: 'bg-sky-100 text-sky-900', in_labour: 'bg-rose-600 text-white', postnatal: 'bg-violet-100 text-violet-900', closed: 'bg-slate-200 text-slate-700' };
 const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
 const buttonClass = 'inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50';
 const human = (v: string | null | undefined) => (v ? humanizeLabel(v, '') : '—');
-const when = (v: string | null | undefined) => { if (!v) return '—'; const d = new Date(v); return Number.isNaN(d.valueOf()) ? '—' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(d); };
 const ga = (g: Pregnancy['gestationalAge']) => (g ? `${g.weeks}+${g.days} wk` : '—');
 const patientLabel = (p: Patient) => p.preferred_name?.trim() || [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(' ');
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -48,6 +40,8 @@ export function MaternityWorkspace() {
   const [selected, setSelected] = useState<Pregnancy | null>(null);
   const [registering, setRegistering] = useState(false);
   const [acting, setActing] = useState<MaternityAction | null>(null);
+  const [searchText, setSearchText] = useState('');
+  const search = useDebouncedValue(searchText.trim());
 
   const api = useCallback(async <T,>(path: string, init?: RequestInit, fallback = 'Maternity could not be loaded.') => {
     const headers = new Headers(init?.headers);
@@ -61,17 +55,17 @@ export function MaternityWorkspace() {
   }, [token]);
 
   const canRead = permissions.has('maternity.read');
-  const requestKey = `${view}|${reload}`;
+  const requestKey = `${view}|${reload}|${search}`;
   const loading = loadedKey !== requestKey;
   useEffect(() => {
     if (!token || !canRead) return;
     const c = new AbortController();
-    api<Pregnancy[]>(`/api/v1/maternity/board?view=${view}`, { signal: c.signal })
+    api<Pregnancy[]>(`/api/v1/maternity/board?${new URLSearchParams({ view, ...(search ? { q: search } : {}) })}`, { signal: c.signal })
       .then((data) => { setRows(data); setError(''); })
       .catch((cause) => { if (!c.signal.aborted) setError(cause instanceof Error ? cause.message : 'Maternity could not be loaded.'); })
       .finally(() => { if (!c.signal.aborted) setLoadedKey(requestKey); });
     return () => c.abort();
-  }, [api, token, canRead, view, requestKey]);
+  }, [api, token, canRead, view, requestKey, search]);
 
   useOpenFromUrl((id) => { void open(id); });
   async function open(id: string) {
@@ -90,41 +84,27 @@ export function MaternityWorkspace() {
   return <DsPage area="clinical" className="space-y-5">
     <DsPageHeader title="Maternity" description="Antenatal → labour → delivery → postnatal. Danger signs (hypertension, abnormal fetal heart rate, haemorrhage, low Apgar) are flagged automatically." icon="baby" actions={<>{permissions.has('antenatal.create') && <button type="button" onClick={() => setRegistering(true)} className={`${buttonClass} bg-blue-700 px-4 text-white btn-tone btn-confirm`}>Register pregnancy</button>}</>} />
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
-    <div className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Maternity view">
+    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-1 gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Maternity view">
       {VIEWS.map((v) => <button key={v.value} type="button" role="tab" aria-selected={view === v.value} onClick={() => { setView(v.value); setSelected(null); }}
         className={`whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold ${view === v.value ? 'bg-blue-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{v.label}</button>)}
+    </div>
+      <label className="w-full sm:w-72"><span className="sr-only">Search mothers</span><input type="search" value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search name, MRN or ANC number" className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm" /></label>
     </div>
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_460px]">
       <section aria-label="Pregnancies" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {loading ? <p className="p-6 text-sm text-slate-500">Loading…</p> : error ? <p role="alert" className="p-6 text-sm text-rose-800">{error}</p>
           : rows.length === 0 ? <p className="p-6 text-sm text-slate-500">No pregnancies in this view.</p>
-          : <ul className="divide-y divide-slate-100">{rows.map((p) => <li key={p.id}><button type="button" onClick={() => void open(p.id)} className={`flex w-full flex-col gap-1 px-5 py-4 text-left hover:bg-slate-50 ${selected?.id === p.id ? 'bg-blue-50/60' : ''}`}>
-            <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-950">{p.patientName}</span><span className="text-xs text-slate-500">MRN {p.patientMrn} · {p.antenatalNumber}</span>
-              <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STAGE_STYLE[p.stage] ?? ''}`}>{human(p.stage)}</span>{p.highRisk && <span className="rounded bg-rose-100 px-1.5 text-xs font-bold uppercase text-rose-800">High risk</span>}</span>
-            <span className="text-sm text-slate-700">G{p.gravida}P{p.para} · {p.stage === 'antenatal' || p.stage === 'in_labour' ? `${ga(p.gestationalAge)} · EDD ${p.eddDate}` : p.deliveredAt ? `Delivered ${when(p.deliveredAt)} · ${human(p.deliveryMode)}` : ''}{p.dilationCm != null && p.stage === 'in_labour' ? ` · ${p.dilationCm} cm` : ''}</span>
-            {p.alerts.length > 0 && <span className="text-xs font-semibold text-rose-700">⚠ {p.alerts[p.alerts.length - 1].message}{p.alerts.length > 1 ? ` (+${p.alerts.length - 1})` : ''}</span>}
+          : <ul className="divide-y divide-slate-100">{rows.map((p) => <li key={p.id}><button type="button" onClick={() => void open(p.id)} className={`relative flex w-full flex-col gap-1 py-4 pl-6 pr-5 text-left hover:bg-slate-50 ${selected?.id === p.id ? 'bg-emerald-50' : ''}`}>
+            <span aria-hidden="true" className={`absolute inset-y-2 left-2 w-1.5 rounded-full ${(STAGE_LOOK[p.stage] ?? STAGE_LOOK.closed).bar}`} />
+            <span className="flex flex-wrap items-center gap-2"><span className="text-base font-bold text-slate-950">{p.patientName}</span><span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${(STAGE_LOOK[p.stage] ?? STAGE_LOOK.closed).badge}`}>{(STAGE_LOOK[p.stage] ?? STAGE_LOOK.closed).label}</span>{p.highRisk && <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-sm font-bold text-rose-900">High risk</span>}</span>
+            <span className="text-sm font-semibold text-slate-800">{stageSince(p)}</span>
+            <span className="text-sm text-slate-700">{[p.patientMrn, `G${p.gravida ?? '?'} P${p.para ?? '?'}`, p.stage === 'antenatal' || p.stage === 'in_labour' ? `${ga(p.gestationalAge)}` : p.deliveryMode ? human(p.deliveryMode) : '', p.dilationCm != null && p.stage === 'in_labour' ? `${p.dilationCm} cm` : ''].filter(Boolean).join(' · ')}</span>
+            {p.alerts.length > 0 && <span className="text-sm font-semibold text-rose-800">{p.alerts[p.alerts.length - 1].message}{p.alerts.length > 1 ? ` (+${p.alerts.length - 1})` : ''}</span>}
           </button></li>)}</ul>}
       </section>
       <aside aria-label="Pregnancy details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selected?.id}/>
-        {!selected ? <p className="text-sm text-slate-500">Select a pregnancy to see the record and next steps.</p> : <div className="space-y-4">
-          <div><h2 className="text-lg font-semibold text-slate-950"><RecordLink kind="patient" id={selected.patientId}>{selected.patientName}</RecordLink></h2><p className="text-sm text-slate-600">{selected.antenatalNumber} · <Link className="text-blue-700" href={`/patients/${encodeURIComponent(selected.patientId)}`}>Patient record</Link></p></div>
-          <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-1.5 text-sm">
-            <dt className="text-slate-500">Stage</dt><dd>{human(selected.stage)}</dd>
-            <dt className="text-slate-500">Gravida / para</dt><dd>G{selected.gravida} P{selected.para}</dd>
-            <dt className="text-slate-500">LMP / EDD</dt><dd>{selected.lmpDate ?? '—'} / {selected.eddDate ?? '—'}</dd>
-            <dt className="text-slate-500">Gestation</dt><dd>{ga(selected.gestationalAge)}</dd>
-            <dt className="text-slate-500">Last BP</dt><dd>{selected.lastBp ?? '—'}</dd>
-            {selected.highRisk && <><dt className="text-slate-500">High risk</dt><dd className="text-rose-800">{selected.highRiskReasons}</dd></>}
-            {selected.deliveredAt && <><dt className="text-slate-500">Delivered</dt><dd>{when(selected.deliveredAt)} · {human(selected.deliveryMode)}</dd></>}
-            {selected.closeReason && <><dt className="text-slate-500">Closed</dt><dd>{human(selected.closeReason.reason)} — {selected.closeReason.details}</dd></>}
-          </dl>
-          {selected.alerts.length > 0 && <div className="rounded-xl bg-rose-50 p-3"><h3 className="text-xs font-semibold uppercase text-rose-800">Alerts</h3><ul className="mt-1 space-y-0.5 text-sm text-rose-900">{selected.alerts.map((a, i) => <li key={i}>{when(a.at)} — {a.message}</li>)}</ul></div>}
-          {selected.labourProgress && selected.labourProgress.length > 0 && <div><h3 className="text-xs font-semibold uppercase text-slate-500">Partograph</h3><ul className="text-sm">{selected.labourProgress.map((p, i) => <li key={i}>{when(p.at)} — {p.cervicalDilationCm} cm, FHR {p.fetalHeartRate}</li>)}</ul></div>}
-          {selected.newborns && selected.newborns.length > 0 && <div><h3 className="text-xs font-semibold uppercase text-slate-500">Newborns</h3><ul className="text-sm">{selected.newborns.map((n) => <li key={n.id} className={n.needsReview ? 'text-rose-800' : ''}>{n.newbornNumber} · {human(n.sexAtBirth)} · {n.birthWeightG} g · Apgar {n.apgar1}/{n.apgar5}{n.needsReview ? ' · needs review' : ''}{n.newbornPatientId ? <a href={`/patients/${encodeURIComponent(n.newbornPatientId)}`} className="ml-2 font-semibold text-emerald-800 underline">Open baby's record</a> : permissions.has('patients.create') || permissions.has('deliveries.create') ? <button type="button" onClick={() => void registerBaby(n.id, selected.id)} className="ml-2 rounded-md border border-emerald-700 px-2 py-0.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50">Register as patient</button> : null}</li>)}</ul></div>}
-          {selected.postnatalChecks && selected.postnatalChecks.length > 0 && <div><h3 className="text-xs font-semibold uppercase text-slate-500">Postnatal checks</h3><ul className="text-sm">{selected.postnatalChecks.map((c) => <li key={c.number}>Day {c.day} · BP {c.bp ?? '—'} · bleeding {c.bleeding} · {human(c.breastfeeding)}{c.status === 'discharged' ? ' · discharged' : ''}</li>)}</ul></div>}
-          {selected.availableActions.length > 0 && <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">{selected.availableActions.filter((a) => permissions.has(MATERNITY_RULES[a].permission)).map((a) =>
-            <button key={a} type="button" onClick={() => setActing(a)} className={`${buttonClass} ${a === 'close' ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-700 text-white'}`}>{MATERNITY_RULES[a].label}</button>)}</div>}
-        </div>}
+        {!selected ? <p className="text-base text-slate-700">Choose a mother to see her record and the next steps.</p> : <MaternitySummary p={selected} can={(code) => permissions.has(code)} onAction={setActing} onRegisterBaby={(id) => void registerBaby(id, selected.id)} />}
       </aside>
     </div>
     {registering && <RegisterDialog api={api} onClose={() => setRegistering(false)} onDone={(n) => { setRegistering(false); setNotice(`Pregnancy registered (${n}).`); setReload((v) => v + 1); }} />}
@@ -193,7 +173,10 @@ function ActionDialog({ api, pregnancy, action, onClose, onDone }: { api: Api; p
     }
   }
   async function submit(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setError('');
+    e.preventDefault();
+    const bpProblem = bloodPressureProblem(v.systolic, v.diastolic);
+    if (bpProblem) { setError(bpProblem); return; }
+    setBusy(true); setError('');
     try { const r = await api<{ newAlerts: string[] }>(`/api/v1/maternity/pregnancies/${encodeURIComponent(pregnancy.id)}/actions/${action}`, { method: 'POST', body: JSON.stringify(body()) }, 'The step could not be recorded.');
       onDone(`${MATERNITY_RULES[action].label} recorded.${r.newAlerts.length ? ` Alerts: ${r.newAlerts.join('; ')}` : ''}`); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'The step could not be recorded.'); setBusy(false); }
