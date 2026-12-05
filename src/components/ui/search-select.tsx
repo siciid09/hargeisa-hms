@@ -33,7 +33,7 @@ export function SearchSelect({ label, options, value, onChange, emptyLabel = 'Al
   const pick = (option?: SearchOption) => { if (!option) return; onChange(option.value); setOpen(false); setTerm(''); };
 
   return <div ref={box} className="relative min-w-0">
-    <label htmlFor={id} className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</label>
+    <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-slate-800">{label}</label>
     <input id={id} role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={open && list.length ? `${id}-${active}` : undefined} autoComplete="off" disabled={disabled}
       className="min-h-11 w-full rounded-xl border border-slate-300 bg-white py-2 pl-3 pr-9 text-sm text-slate-900 shadow-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
       value={open ? term : chosen} placeholder={open ? (chosen || 'Type to search') : emptyLabel}

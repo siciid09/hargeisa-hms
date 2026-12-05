@@ -60,6 +60,7 @@ test('plain-language policy status, policy approval, donor consent, appeal outbo
   await expect(item).toContainText('blood type O−');
   await page.screenshot({ path: testInfo.outputPath('donor-messages.png'), fullPage: true });
   await item.getByRole('button', { name: 'Cancel' }).click();
+  await outbox.getByRole('button', { name: /^Cancelled/ }).click(); // the outbox shows waiting messages first (note 95)
   await expect(item).toContainText('cancelled');
 
   expect(await visibleErrors(page)).toEqual([]);

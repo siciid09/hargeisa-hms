@@ -35,6 +35,6 @@ export const onRequestError: Instrumentation.onRequestError = (error, request, c
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs' || process.env.HMS_BACKGROUND_JOBS === '0') return;
   const { escalateWaitingEmergencyRequests } = await import('./modules/blood-workflow/blood-escalation');
-  const run = () => { escalateWaitingEmergencyRequests().catch((error: unknown) => console.error('[blood-escalation]', error instanceof Error ? error.message : error)); };
+  const run = () => { escalateWaitingEmergencyRequests().catch((error) => console.error('[blood-escalation]', error instanceof Error ? error.message : error)); };
   setInterval(run, 60_000).unref?.();
 }

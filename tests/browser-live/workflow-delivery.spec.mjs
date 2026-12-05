@@ -3,7 +3,6 @@
 import { test, expect } from '@playwright/test';
 import { apiAs, hasCredentials, login, settle, testPatientWithVisit, visibleErrors, watch } from './roles-lib.mjs';
 
-const localDateTime = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 test('maternity: midwife records the delivery and newborn; the baby is registered as a patient linked to the mother', async ({ page, browser }) => {
   test.skip(!['MIDWIFE', 'OBSTETRICIAN', 'RECEPTION'].every(hasCredentials), 'TEST- logins not configured');
@@ -23,11 +22,11 @@ test('maternity: midwife records the delivery and newborn; the baby is registere
   await page.getByRole('region', { name: 'Pregnancies' }).getByRole('button', { name: new RegExp(name) }).click();
   await page.getByRole('button', { name: 'Record delivery' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Delivery time').fill(localDateTime(new Date(Date.now() - 5 * 60000)));
+  // The delivery time starts as now (a day box and a time box since note 77).
   await dialog.getByLabel('Estimated blood loss (ml)').fill('300');
   await dialog.getByLabel('Placenta complete').selectOption('yes');
-  await dialog.getByLabel('Maternal condition').fill('TEST- stable');
-  await dialog.getByLabel('Baby 1 sex').selectOption('male');
+  await dialog.getByLabel("Mother's condition").selectOption('Stable');
+  await dialog.locator('fieldset').filter({ hasText: 'Baby 1' }).getByLabel('Sex').selectOption('male');
   await dialog.getByLabel('Weight (g)').fill('3300');
   await dialog.getByLabel('Apgar 1 min').fill('8');
   await dialog.getByLabel('Apgar 5 min').fill('9');

@@ -137,6 +137,11 @@ test('every maternity form refuses a blood pressure with systolic not above dias
   }
 });
 
+test('labour and delivery are refused before 20 weeks (note 78)', async () => {
+  reset('antenatal'); state.preg.lmp_date = new Date(NOW.valueOf() - 4 * 7 * 86_400_000).toISOString().slice(0, 10); state.preg.edd_date = null;
+  await assert.rejects(maternity.actOnPregnancy(auth, PREG, 'admit_labour', { onsetType: 'spontaneous' }, NOW), (e) => e.statusCode === 400 && /cannot be labour/.test(e.message));
+});
+
 test('postnatal check and discharge rules', async () => {
   reset('postnatal');
   const check = await maternity.actOnPregnancy(auth, PREG, 'postnatal_check', { bleedingStatus: 'heavy', temperature: 38.5 }, NOW);

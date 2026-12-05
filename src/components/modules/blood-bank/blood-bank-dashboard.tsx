@@ -81,6 +81,8 @@ export function DonorMessagesPanel({ apiFetch, canUpdate, hospitalName }: { apiF
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  // Note 95: the outbox opens on what is still waiting; other states are one click away.
+  const [show, setShow] = useState<'queued' | 'sent' | 'failed' | 'cancelled' | 'all'>('queued');
 
   const load = useCallback(async (signal?: AbortSignal) => setData(await read(await apiFetch('/api/v1/blood-donor-messages', { signal }), 'Messages could not be loaded.')), [apiFetch]);
   useEffect(() => {
@@ -135,13 +137,14 @@ export function DonorMessagesPanel({ apiFetch, canUpdate, hospitalName }: { apiF
 
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Donor message outbox">
       <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-lg font-bold text-slate-900">Outbox</h3>
-        {data && <p className="text-sm text-slate-600">{['queued', 'sent', 'failed', 'cancelled'].map((s) => `${data.counts[s] ?? 0} ${s}`).join(' · ')}</p>}</div>
-      {!data ? <p className="mt-2 text-sm text-slate-500">Loading…</p> : data.messages.length === 0 ? <p className="mt-2 text-sm text-slate-500">No messages yet.</p>
-        : <ul className="mt-3 divide-y divide-slate-100">{data.messages.map((m) => <li key={m.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+        </div>
+      {data && <div role="group" aria-label="Show messages" className="mt-3 flex flex-wrap gap-2">{(['queued', 'sent', 'failed', 'cancelled', 'all'] as const).map((s) => <button key={s} type="button" aria-pressed={show === s} onClick={() => setShow(s)} className={`min-h-10 rounded-xl px-4 text-sm font-bold ${show === s ? 'bg-rose-800 text-white' : 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50'}`}>{s === 'all' ? 'All' : s === 'queued' ? 'Waiting' : s.charAt(0).toUpperCase() + s.slice(1)} <span className="font-normal">({s === 'all' ? Object.values(data.counts).reduce((a, b) => a + b, 0) : data.counts[s] ?? 0})</span></button>)}</div>}
+      {!data ? <p className="mt-2 text-sm text-slate-600">Loading…</p> : data.messages.filter((m) => show === 'all' || m.status === show).length === 0 ? <p className="mt-3 rounded-xl border border-dashed border-slate-300 p-5 text-center text-base text-slate-700">{show === 'queued' ? 'Nothing is waiting in the outbox.' : 'No messages here.'}</p>
+        : <ul className="mt-3 grid gap-3">{data.messages.filter((m) => show === 'all' || m.status === show).map((m) => <li key={m.id} className="relative flex flex-wrap items-start justify-between gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-6"><span aria-hidden="true" className={`absolute inset-y-0 left-0 w-2 ${m.status === 'queued' ? 'bg-amber-500' : m.status === 'sent' ? 'bg-emerald-700' : m.status === 'failed' ? 'bg-rose-700' : 'bg-slate-300'}`} />
           <div className="min-w-0 flex-1">
             <p className="text-sm"><span className={`mr-2 rounded px-2 py-0.5 text-xs font-bold uppercase ${STATUS_STYLE[m.status] ?? ''}`}>{m.status}</span><strong>{m.messageType === 'thank_you' ? 'Thank-you' : 'Blood needed'}</strong> · {m.donorName}{m.donorNumber ? ` (${m.donorNumber})` : ''} · {m.recipientPhone}</p>
             <p className="mt-1 text-base text-slate-800">{m.body}</p>
-            <p className="text-xs text-slate-500">{new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(m.createdAt))}</p>
+            <p className="text-sm text-slate-600">{new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(m.createdAt))}</p>
           </div>
           {canUpdate && m.status === 'queued' && <button type="button" disabled={busy} onClick={() => void cancel(m.id)} className={`${btn} btn-secondary`}>Cancel</button>}
         </li>)}</ul>}

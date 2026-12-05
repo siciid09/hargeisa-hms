@@ -274,7 +274,8 @@ test('opt-in Patient Visit request-error diagnostics remain bounded, sanitized, 
   const envName = 'HMS_PATIENT_VISIT_CAPTURE_REQUEST_ERRORS';
   const source = fs.readFileSync(new URL('../src/instrumentation.ts', import.meta.url), 'utf8')
     .replace("import type { Instrumentation } from 'next';", '')
-    .replace('export const onRequestError: Instrumentation.onRequestError =', 'const onRequestError =');
+    .replace('export const onRequestError: Instrumentation.onRequestError =', 'const onRequestError =')
+    .replace('export async function register()', 'async function register()'); // background jobs (note 94) are not part of this check
 
   const disabledCollector = createPatientVisitRequestErrorDiagnostics({ enabled: true });
   const disabledSandbox = { process: { env: {} } };
@@ -410,7 +411,8 @@ test('Patient Visit instrumentation lifecycle distinguishes module load, callbac
   } = patientVisitRequestErrors;
   const source = fs.readFileSync(new URL('../src/instrumentation.ts', import.meta.url), 'utf8')
     .replace("import type { Instrumentation } from 'next';", '')
-    .replace('export const onRequestError: Instrumentation.onRequestError =', 'const onRequestError =');
+    .replace('export const onRequestError: Instrumentation.onRequestError =', 'const onRequestError =')
+    .replace('export async function register()', 'async function register()'); // background jobs (note 94) are not part of this check
   const diagnostics = createPatientVisitRequestErrorDiagnostics({ enabled: true });
 
   const notEvaluated = diagnostics.snapshot().instrumentationLifecycle;

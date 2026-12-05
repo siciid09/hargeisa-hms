@@ -115,6 +115,8 @@ test('surgery: the team lists show only the right roles, searchable; errors sit 
   await expect(dialog.getByText('Choose the theatre, time and team. The surgery then appears on the theatre board.')).toBeVisible();
   const lead = dialog.getByRole('combobox', { name: 'Lead surgeon' });
   await lead.click();
+  // The staff picker (note 84) searches on the server: wait for the people to arrive.
+  await expect(page.getByRole('listbox', { name: 'Lead surgeon' }).getByRole('option').first()).toBeVisible({ timeout: 30_000 });
   const options = await page.getByRole('listbox', { name: 'Lead surgeon' }).getByRole('option').allTextContents();
   expect(options.join('|')).toMatch(/TEST-Surgeon/);
   expect(options.join('|')).not.toMatch(/Cashier|Driver|Billing|Reception|Admin|Lab/i);
@@ -132,9 +134,9 @@ test('blood bank: donor number is automatic; future birth date and bad phone ref
   test.setTimeout(300_000);
   const lab = await apiAs('LAB'); const doctor = await apiAs('DOCTOR');
   const q = `facilityId=${FACILITY}`;
-  expect(await refused(lab('POST', `/blood-workflow/donors?${q}`, { fullName: `TEST-Donor ${tag()}`, dateOfBirth: '2026-12-08', phone: '+252 63 400 4444' }))).toMatch(/cannot be in the future/);
-  expect(await refused(lab('POST', `/blood-workflow/donors?${q}`, { fullName: `TEST-Donor ${tag()}`, dateOfBirth: '1990-01-01', phone: 'gkjgkl' }))).toMatch(/valid phone/);
-  expect(await refused(lab('POST', `/blood-workflow/donors?${q}`, { fullName: `TEST-Donor ${tag()}`, dateOfBirth: '2015-01-01' }))).toMatch(/17 to 65/);
+  expect(await refused(lab('POST', `/blood-workflow/donors?${q}`, { fullName: `TEST-Donor ${tag()}`, sexAtBirth: 'male', dateOfBirth: '2026-12-08', phone: '+252 63 400 4444' }))).toMatch(/cannot be in the future/);
+  expect(await refused(lab('POST', `/blood-workflow/donors?${q}`, { fullName: `TEST-Donor ${tag()}`, sexAtBirth: 'male', dateOfBirth: '1990-01-01', phone: 'gkjgkl' }))).toMatch(/valid phone/);
+  expect(await refused(lab('POST', `/blood-workflow/donors?${q}`, { fullName: `TEST-Donor ${tag()}`, sexAtBirth: 'female', dateOfBirth: '2015-01-01' }))).toMatch(/17 to 65/);
   const donor = await lab('POST', `/blood-workflow/donors?${q}`, { fullName: `TEST-Donor ${tag()}`, dateOfBirth: '1990-01-01', phone: '0634004444', sexAtBirth: 'male' });
   expect(donor.donorNumber).toMatch(/^DNR-\d{4}-\d{5}$/);
   const { patient } = await testPatientWithVisit('TEST-BRV8', 'female');
