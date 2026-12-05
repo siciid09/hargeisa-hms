@@ -32,16 +32,16 @@ test('every query is for the linked patient only, names its columns and hides in
   for (const { sql, params } of queries) {
     assert.equal(params[0], PATIENT_A, 'first parameter is the linked patient');
     assert.doesNotMatch(sql, /SELECT\s+\w*\.?\*|,\s*\w+\.\*/, 'no SELECT *');
-    assert.doesNotMatch(sql, /\bmetadata\b/, 'no metadata');
+    assert.doesNotMatch(sql.replace(/t\.metadata->>'patientAppSensitive'/g, ''), /\bmetadata\b/, 'no metadata (only the sensitive mark is read)');
   }
   assert.deepEqual(overview.clinicalNotes, [], 'doctors’ notes are not shared in version 1');
 });
 
-test('lab results: verified, not cancelled, not critical', async () => {
+test('lab results: verified, not cancelled, not critical, not marked sensitive', async () => {
   queries.length = 0;
   await repo.getPatientHealthOverview(PATIENT_A, ORG);
   const lab = queries.find((q) => /FROM hms\.lab_results lr/.test(q.sql)).sql;
-  for (const rule of [/lr\.verified_at IS NOT NULL/, /lr\.cancelled_at IS NULL/, /result_status IN \('final', 'amended', 'corrected'\)/, /critical_result, false\) = false/]) assert.match(lab, rule);
+  for (const rule of [/lr\.verified_at IS NOT NULL/, /lr\.cancelled_at IS NULL/, /result_status IN \('final', 'amended', 'corrected'\)/, /critical_result, false\) = false/, /patientAppSensitive'\)::boolean, false\) = false/]) assert.match(lab, rule);
 });
 
 test('another patient’s ID returns nothing', async () => {

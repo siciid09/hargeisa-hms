@@ -142,7 +142,7 @@ export const updateAppointmentSchema =
           .optional(),
 
       status:
-        z.enum(['confirmed', 'completed', 'no_show', 'cancelled']).optional(),
+        z.enum(['booked', 'confirmed', 'completed', 'no_show', 'cancelled']).optional(),
 
       priority:
         optionalText,

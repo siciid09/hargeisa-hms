@@ -15,6 +15,11 @@ export const PERMISSIONS = {
     DELETE: 'patients.delete',
   },
 
+  // Patient app Step 2 (2026-12-05): reception codes and unlinking (migration 20261208).
+  PATIENT_APP_LINKS: {
+    MANAGE: 'patient_app_links.manage',
+  },
+
   STAFF: {
     READ: 'staff.read',
     CREATE: 'staff.create',

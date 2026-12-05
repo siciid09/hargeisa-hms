@@ -3,8 +3,8 @@ import { query } from '@/lib/database';
 // What a patient sees of their own record in the patient app (patient app plan, Step 1, 2026-12-05).
 // Rules: the patient is found from the login through hms.patient_user_links only, never from an ID the
 // app sends; every list names its columns (no SELECT *, no internal IDs of staff, no metadata); lab
-// results are shown only when verified, not cancelled and not critical (critical and sensitive results
-// are given in person until the owner decides otherwise); entered-in-error and draft records are left
+// results are shown only when verified, not cancelled, not critical and not marked sensitive (owner decision
+// 2026-12-05: critical and sensitive results are given in person); entered-in-error and draft records are left
 // out; doctors' notes are not shared in version 1.
 
 export interface PortalPatientIdentity {
@@ -50,9 +50,11 @@ export async function findPatientForAuthUser(authUserId: string): Promise<Portal
 const STAFF_NAME = (alias: string, column: string) =>
   `(SELECT NULLIF(concat_ws(' ', ${alias}.first_name, ${alias}.last_name), '') FROM hms.staff ${alias} WHERE ${alias}.id = ${column})`;
 
-/** Lab results a patient may see: verified, not cancelled, not critical. */
+/** Lab results a patient may see (owner decision 2026-12-05): verified, not cancelled, not critical, and not a
+ *  test the lab head marked sensitive (HIV, hepatitis, cancer or biopsy, pregnancy …): those are given in person. */
 export const PATIENT_VISIBLE_LAB_RESULT = `lr.verified_at IS NOT NULL AND lr.cancelled_at IS NULL
-  AND lr.result_status IN ('final', 'amended', 'corrected') AND COALESCE(lr.critical_result, false) = false`;
+  AND lr.result_status IN ('final', 'amended', 'corrected') AND COALESCE(lr.critical_result, false) = false
+  AND COALESCE((t.metadata->>'patientAppSensitive')::boolean, false) = false`;
 
 export async function getPatientHealthOverview(patientId: string, organizationId: string): Promise<PatientHealthOverview> {
   const patientResult = await query<Row>(`

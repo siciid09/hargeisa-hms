@@ -215,11 +215,16 @@ export async function updateAppointmentService(
     }
     const currentStatus = existing.status.toLowerCase();
     const activeStatuses = ['booked', 'rescheduled', 'confirmed'];
+    // Patient app (owner decision 2026-12-05): a patient's request is accepted (booked) or declined (cancelled) by reception.
     const validTransition = data.status === 'confirmed'
       ? ['booked', 'rescheduled'].includes(currentStatus)
-      : data.status === 'completed' || data.status === 'no_show' || data.status === 'cancelled'
-        ? activeStatuses.includes(currentStatus)
-        : true;
+      : data.status === 'booked'
+        ? currentStatus === 'requested'
+        : data.status === 'cancelled'
+          ? [...activeStatuses, 'requested'].includes(currentStatus)
+          : data.status === 'completed' || data.status === 'no_show'
+            ? activeStatuses.includes(currentStatus)
+            : true;
     if (statusChange && !validTransition) {
       throw new ConflictError(`An appointment with status '${existing.status}' cannot be changed to '${data.status}'.`);
     }
@@ -292,7 +297,7 @@ export async function updateAppointmentService(
       appUserId,
       appointmentId,
       patientId: updated.patient_id,
-      action: data.status === 'confirmed' ? 'APPOINTMENT_CONFIRMED'
+      action: data.status === 'booked' ? 'APPOINTMENT_REQUEST_ACCEPTED' : data.status === 'confirmed' ? 'APPOINTMENT_CONFIRMED'
         : data.status === 'completed' ? 'APPOINTMENT_COMPLETED'
           : data.status === 'no_show' ? 'APPOINTMENT_NO_SHOW'
             : cancelling ? 'APPOINTMENT_CANCELLED'

@@ -565,7 +565,7 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
     window.requestAnimationFrame(() => returnFocusRef.current?.focus());
   }
 
-  async function updateAppointmentStatus(item: Appointment, status: 'confirmed' | 'completed' | 'no_show' | 'cancelled') {
+  async function updateAppointmentStatus(item: Appointment, status: 'booked' | 'confirmed' | 'completed' | 'no_show' | 'cancelled') {
     const confirmations: Partial<Record<typeof status, string>> = {
       completed: 'Mark this appointment as completed? This updates the appointment status only.',
       no_show: 'Mark this appointment as no-show? This keeps the appointment in the patient record.',
@@ -886,6 +886,7 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
           </>}
         </div>
         {!detailLoading && canUpdate && <div className="flex justify-end gap-2 border-t border-slate-200 p-4">
+          {selected.status.toLowerCase() === 'requested' && <div className="mr-auto flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-amber-900">Asked for in the patient app. The time is held until you answer.</p><button type="button" onClick={() => void updateAppointmentStatus(selected, 'booked')} className="min-h-10 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white hover:bg-emerald-900">Accept request</button><button type="button" onClick={() => void cancelAppointment(selected)} className="min-h-10 rounded-xl border border-rose-300 bg-white px-4 text-sm font-bold text-rose-800 hover:bg-rose-50">Decline request</button></div>}
           {['booked', 'rescheduled', 'confirmed'].includes(selected.status.toLowerCase()) && <ActionMenu label="Appointment actions" menuLabel="Available appointment actions" align="end"
             triggerClassName="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50"
             trigger={<>Actions <span className="inline-block rotate-90"><Icon name="chevron" size={14} /></span></>}

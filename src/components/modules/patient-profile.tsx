@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
+import { PatientAppLinkPanel } from './patient-app-link-panel';
 import { PatientRadiologyHistory } from '@/components/modules/radiology/patient-radiology-history';
 import { PatientConsents } from '@/components/modules/patient-consents';
 import { PatientDocuments } from '@/components/modules/patient-documents';
@@ -259,6 +260,7 @@ export function PatientProfile({ patientId }: { patientId: string }) {
     </Panel>
     <PatientRadiologyHistory patientId={patient.id} token={token} permissions={permissions} />
     <div id="documents" className="scroll-mt-24" />
+    {token && permissions.has('patient_app_links.manage') && <PatientAppLinkPanel token={token} patientId={patient.id} patientName={patientName(patient)} />}
     <PatientConsents patientId={patient.id} token={token} permissions={permissions} />
     <PatientDocuments patientId={patient.id} token={token} permissions={permissions} />
     {booking && token && <BookAppointmentPanel token={token} patient={{ id: patient.id, name: patientName(patient), mrn: patient.medical_record_number, phone: phone?.contact_value ?? null }} onClose={() => setBooking(false)} onBooked={() => setBookingRefresh((value) => value + 1)} />}
