@@ -1,3 +1,4 @@
+import { findPatientForAuthUser } from '@/modules/patient-health/patient-health.repository';
 import { profileUpdateSchema, changePasswordSchema } from './profile.validation';
 import {
   findAppUserByAuthUserId,
@@ -6,7 +7,6 @@ import {
   mapAppUser,
   mapPatient,
   updateAppUserProfile,
-  updatePatientProfile,
   writeAuditLog,
 } from './profile.repository';
 import type {
@@ -198,23 +198,6 @@ function buildAccountMetadata(
   return metadata;
 }
 
-function buildPatientMetadata(
-  existing: Record<string, unknown>,
-  data: ProfileUpdateDTO,
-): Record<string, unknown> {
-  const metadata = { ...existing };
-
-  if (data.address !== undefined) metadata.address = data.address;
-  if (data.emergencyContactName !== undefined) {
-    metadata.emergencyContactName = data.emergencyContactName;
-  }
-  if (data.emergencyContactPhone !== undefined) {
-    metadata.emergencyContactPhone = data.emergencyContactPhone;
-  }
-
-  return metadata;
-}
-
 async function loadProfile(accessToken: string): Promise<ProfileData> {
   const authUser = await getAuthenticatedUser(accessToken);
   const appUser = await findAppUserByAuthUserId(authUser.id);
@@ -229,7 +212,9 @@ async function loadProfile(accessToken: string): Promise<ProfileData> {
 
   const accountMetadata = appUser.metadata ?? {};
   const authMetadata = authUser.user_metadata ?? {};
-  const patientId = pickString(accountMetadata, 'patientId', 'patient_id');
+  // Patient app plan, Step 1: the record comes only from the verified link (hms.patient_user_links),
+  // never from a number saved in the account settings.
+  const patientId = (await findPatientForAuthUser(authUser.id))?.patientId ?? null;
 
   let patient = null;
   let stats = { appointmentsCount: 0, visitsCount: 0 };
@@ -300,7 +285,7 @@ export async function updateProfileService(
   }
 
   const accountMetadata = appUser.metadata ?? {};
-  const patientId = pickString(accountMetadata, 'patientId', 'patient_id');
+  const patientId = (await findPatientForAuthUser(authUser.id))?.patientId ?? null;
   const patientRow = patientId ? await findPatientById(patientId) : null;
   const oldProfile = await loadProfile(accessToken);
   const patient = patientRow ? mapPatient(patientRow) : null;
@@ -357,22 +342,8 @@ export async function updateProfileService(
     metadata: nextAccountMetadata,
   });
 
-  if (patientRow && patientId) {
-    await updatePatientProfile(patientId, {
-      firstName: data.firstName,
-      middleName: data.middleName,
-      lastName: data.lastName,
-      preferredName: data.preferredName,
-      sexAtBirth: data.sexAtBirth,
-      genderIdentity: data.genderIdentity,
-      dateOfBirth: data.dateOfBirth,
-      maritalStatus: data.maritalStatus,
-      nationality: data.nationality,
-      occupation: data.occupation,
-      preferredLanguage: data.preferredLanguage,
-      metadata: buildPatientMetadata(patientRow.metadata ?? {}, data),
-    });
-  }
+  // The hospital record (name, sex, date of birth, …) is changed only by reception after checking ID:
+  // the app changes the account (contact details, language), not the patient record.
 
   const newProfile = await loadProfile(accessToken);
 
