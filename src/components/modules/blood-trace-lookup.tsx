@@ -22,7 +22,9 @@ function Table({ title, rows, columns }: { title: string; rows: Row[]; columns: 
 }
 
 export function BloodTraceLookup({ token, facilityId, canTraceDonors }: { token: string; facilityId: string; canTraceDonors: boolean }) {
-  const [kind, setKind] = useState<'patients' | 'donors'>('patients');
+  const [kind, setKind] = useState<'patients' | 'donors' | 'units'>(canTraceDonors ? 'units' : 'patients');
+  const [unitNumber, setUnitNumber] = useState('');
+  const [directed, setDirected] = useState<Row[] | null>(null);
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [donorQuery, setDonorQuery] = useState('');
   const [donors, setDonors] = useState<Donor[] | null>(null);
@@ -46,8 +48,18 @@ export function BloodTraceLookup({ token, facilityId, canTraceDonors }: { token:
       setDonors(list.map((d) => ({ id: String(d.id), name: String(d.fullName ?? 'Donor'), detail: [d.donorNumber, d.donorType && human(d.donorType)].filter(Boolean).join(' · ') })));
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Donor search failed.'); }
   }
+  /** Note 91: type or scan the number on the bag label. */
+  async function traceUnit(e: React.FormEvent) {
+    e.preventDefault(); setError(''); setData(null);
+    if (unitNumber.trim().length < 3) { setError('Type or scan the unit number from the bag label.'); return; }
+    setBusy(true);
+    try { setData(await call<unknown>(`/api/v1/blood-workflow/traceability/units/${encodeURIComponent(unitNumber.trim())}?facilityId=${encodeURIComponent(facilityId)}`)); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'The unit could not be found.'); }
+    finally { setBusy(false); }
+  }
   async function trace() {
     const id = kind === 'patients' ? patient?.id : donor?.id;
+    if (kind === 'patients' && id) { setDirected(null); void call<Row[]>(`/api/v1/blood-workflow/traceability/directed/${encodeURIComponent(id)}?facilityId=${encodeURIComponent(facilityId)}`).then(setDirected).catch(() => setDirected(null)); }
     if (!id) return;
     setBusy(true); setError(''); setData(null);
     try { setData(await call<unknown>(`/api/v1/blood-workflow/traceability/${kind}/${encodeURIComponent(id)}?facilityId=${encodeURIComponent(facilityId)}`)); }
@@ -57,15 +69,20 @@ export function BloodTraceLookup({ token, facilityId, canTraceDonors }: { token:
 
   const donorResult = (kind === 'donors' && data && typeof data === 'object' && !Array.isArray(data)) ? data as { donor?: Row; donations?: Row[]; units?: Row[]; patientLinks?: Row[] } : null;
   const patientRows = kind === 'patients' && Array.isArray(data) ? data as Row[] : null;
+  const unitTrace = kind === 'units' && data && typeof data === 'object' ? data as { unit: Row; movements: Row[]; recipients: Row[] } : null;
 
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end gap-3">
       <label className="grid gap-1 text-xs font-medium text-slate-700">Look up
-        <select value={kind} onChange={(e) => { setKind(e.target.value as 'patients' | 'donors'); setData(null); setError(''); }} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm">
-          <option value="patients">Patient transfusion history</option>{canTraceDonors && <option value="donors">Donor trace</option>}
+        <select value={kind} onChange={(e) => { setKind(e.target.value as 'patients' | 'donors' | 'units'); setData(null); setError(''); }} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm">
+          {canTraceDonors && <option value="units">Blood unit number (bag label)</option>}<option value="patients">Patient transfusion history</option>{canTraceDonors && <option value="donors">Donor trace</option>}
         </select></label>
     </div>
-    {kind === 'patients' ? <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+    {kind === 'units' && <form onSubmit={(e) => void traceUnit(e)} className="flex flex-wrap items-end gap-2">
+      <label className="grid min-w-0 flex-1 gap-1.5 text-sm font-semibold text-slate-800">Unit number<input autoFocus value={unitNumber} onChange={(e) => setUnitNumber(e.target.value)} placeholder="BU-2026-00012 (type or scan)" className="min-h-12 rounded-xl border border-slate-300 px-3 font-mono text-lg tracking-wide" /></label>
+      <button disabled={busy} className="min-h-12 rounded-xl bg-rose-800 px-5 text-sm font-bold text-white disabled:opacity-60">{busy ? 'Searching…' : 'Show the full trace'}</button>
+    </form>}
+    {kind === 'units' ? null : kind === 'patients' ? <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
       <PatientSearchField token={token} name="" value={patient} onChange={(p) => { setPatient(p); setData(null); }} />
       <button type="button" disabled={!patient || busy} onClick={() => void trace()} className="min-h-10 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50 btn-tone btn-view">{busy ? 'Searching…' : 'Show history'}</button>
     </div> : <div className="space-y-2">
@@ -78,6 +95,15 @@ export function BloodTraceLookup({ token, facilityId, canTraceDonors }: { token:
       {donor && <button type="button" disabled={busy} onClick={() => void trace()} className="min-h-10 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Searching…' : `Trace ${donor.name}`}</button>}
     </div>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+    {unitTrace && <ol aria-label="Trace of this unit" className="grid gap-3 md:grid-cols-4">
+      {([['Donor', [unitTrace.unit.donorName, unitTrace.unit.donorNumber].filter(Boolean).join(' · ') || 'Not recorded', unitTrace.unit.forPatientMrn ? `Gave for ${String(unitTrace.unit.forPatientName ?? '')} (${String(unitTrace.unit.forPatientMrn)})` : ''],
+        ['Donation', String(unitTrace.unit.donationNumber ?? '—'), when(unitTrace.unit.donatedAt)],
+        ['Unit', String(unitTrace.unit.unitNumber), [`${String(unitTrace.unit.aboGroup ?? '?')}${unitTrace.unit.rhD === true ? ' Rh+' : unitTrace.unit.rhD === false ? ' Rh−' : ''}`, human(unitTrace.unit.componentType), `expires ${when(unitTrace.unit.expiresAt)}`, human(unitTrace.unit.status)].join(' · ')],
+        ['Received by', unitTrace.recipients.length ? unitTrace.recipients.map((p) => `${String(p.patientName ?? '')} (${String(p.medicalRecordNumber ?? '')})`).join(', ') : 'Not issued to a patient', unitTrace.recipients.map((p) => `issued ${when(p.issuedAt)}${p.transfusionStatus ? ` · transfusion ${human(p.transfusionStatus)}` : ''}`).join('; ')]] as const).map(([step, main, detail]) =>
+        <li key={step} className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-6"><span aria-hidden="true" className="absolute inset-y-0 left-0 w-2 bg-rose-800" /><p className="text-sm text-slate-600">{step}</p><p className="mt-0.5 text-lg font-bold leading-snug text-slate-950 [overflow-wrap:anywhere]">{main}</p>{detail && <p className="mt-1 text-sm text-slate-700">{detail}</p>}</li>)}
+    </ol>}
+    {unitTrace && <Table title="Movements of this unit" rows={unitTrace.movements} columns={[['occurredAt', 'When', 'date'], ['movementType', 'What happened'], ['fromStatus', 'From'], ['toStatus', 'To'], ['reason', 'Reason']]} />}
+    {patientRows && directed && directed.length > 0 && <Table title="Blood given for this patient (family or directed donors)" rows={directed} columns={[['collectedAt', 'Given', 'date'], ['donationNumber', 'Donation'], ['donorName', 'Donor'], ['unitNumbers', 'Units'], ['qualificationState', 'Status']]} />}
     {patientRows && <Table title="Transfusions" rows={patientRows} columns={[['startedAt', 'Started', 'date'], ['status', 'Status'], ['unitNumber', 'Unit'], ['componentType', 'Component'], ['volumeMl', 'Volume (ml)'], ['reactionClassification', 'Reaction'], ['reactionSeverity', 'Severity']]} />}
     {donorResult && <div className="space-y-4">
       {donorResult.donor && <p className="text-sm text-slate-700"><strong>{String(donorResult.donor.fullName ?? '')}</strong> · {String(donorResult.donor.donorNumber ?? '')} · eligibility {human(donorResult.donor.eligibilityStatus)}</p>}

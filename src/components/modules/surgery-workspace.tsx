@@ -2,7 +2,6 @@
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateTimeField } from '@/components/ui/date-field';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import {
@@ -14,7 +13,7 @@ import {
 } from '@/modules/surgery/surgery.workflow';
 import { humanizeLabel } from '@/lib/labels';
 import { RecordLink, useOpenFromUrl } from '@/components/ui/record-link';
-import { SearchSelect, type SearchOption } from '@/components/ui/search-select';
+import { StaffPicker, type PickedStaff } from '@/components/ui/staff-picker';
 
 type SurgeryRequest = { id: string; requestNumber: string; procedureName: string; urgency: string | null; requestedAt: string | null; reason: string | null;
   patientId: string; patientName: string | null; patientMrn: string | null; facilityId: string; requestedByName: string | null; hasEncounter: boolean };
@@ -35,7 +34,16 @@ const VIEWS = [{ value: 'active', label: 'Theatre board' }, { value: 'requests',
 const STATUS_LABEL: Record<string, string> = { scheduled: 'Scheduled', signed_in: 'Signed in', in_surgery: 'In surgery', signed_out: 'Signed out', in_recovery: 'In recovery', recovered: 'Recovered', cancelled: 'Cancelled' };
 const STATUS_STYLE: Record<string, string> = { scheduled: 'bg-slate-100 text-slate-800', signed_in: 'bg-sky-100 text-sky-900', in_surgery: 'bg-rose-600 text-white', signed_out: 'bg-violet-100 text-violet-900',
   in_recovery: 'bg-amber-100 text-amber-900', recovered: 'bg-emerald-100 text-emerald-900', cancelled: 'bg-slate-200 text-slate-600' };
-const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
+const RANGES = [{ value: 'today', label: 'Today' }, { value: 'week', label: 'Next 7 days' }, { value: 'all', label: 'All' }] as const;
+/** Note 83: emergency first, then urgent, then elective; the oldest first within each. */
+const URGENCY: Record<string, { label: string; badge: string; bar: string; rank: number }> = {
+  emergency: { label: 'Emergency', badge: 'bg-rose-700 text-white', bar: 'bg-rose-700', rank: 0 },
+  urgent: { label: 'Urgent', badge: 'bg-amber-200 text-amber-950', bar: 'bg-amber-500', rank: 1 },
+  elective: { label: 'Elective', badge: 'bg-slate-200 text-slate-900', bar: 'bg-slate-400', rank: 2 },
+};
+const byUrgency = (a: SurgeryRequest, b: SurgeryRequest) => ((URGENCY[a.urgency ?? 'elective'] ?? URGENCY.elective).rank - (URGENCY[b.urgency ?? 'elective'] ?? URGENCY.elective).rank) || String(a.requestedAt ?? '').localeCompare(String(b.requestedAt ?? ''));
+const SESSION_LOOK: Record<string, { bar: string }> = { scheduled: { bar: 'bg-slate-400' }, signed_in: { bar: 'bg-sky-700' }, in_surgery: { bar: 'bg-rose-700' }, signed_out: { bar: 'bg-violet-700' }, in_recovery: { bar: 'bg-amber-500' }, recovered: { bar: 'bg-emerald-700' }, cancelled: { bar: 'bg-slate-300' } };
+const inputClass = 'min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-950 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100';
 const buttonClass = 'inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50';
 
 function human(value: string | null | undefined) { return value ? humanizeLabel(value, '') : '—'; }
@@ -45,7 +53,7 @@ function when(value: string | null | undefined, timeOnly = false) {
 }
 function patientLabel(p: Patient) { return p.preferred_name?.trim() || [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(' '); }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="block min-w-0 text-sm"><span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</span>{children}</label>;
+  return <label className="block min-w-0 text-sm"><span className="mb-1.5 block text-sm font-semibold text-slate-800">{label}</span>{children}</label>;
 }
 
 export function SurgeryWorkspace() {
@@ -54,6 +62,7 @@ export function SurgeryWorkspace() {
   const permissions = useMemo(() => new Set(shell?.context.permissions ?? []), [shell?.context.permissions]);
   const can = (code: string) => permissions.has(code);
   const [view, setView] = useState('active');
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [board, setBoard] = useState<Board | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -83,7 +92,7 @@ export function SurgeryWorkspace() {
     if (!token || !can('surgery.read')) return;
     const controller = new AbortController();
     api<Board>(`/api/v1/surgery/board?view=${view}`, { signal: controller.signal })
-      .then((data) => { setBoard(data); setError(''); })
+      .then((data) => { setBoard(data); setError(''); setNowMs(Date.now()); })
       .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Surgery could not be loaded.'); })
       .finally(() => { if (!controller.signal.aborted) setLoadedKey(requestKey); });
     return () => controller.abort();
@@ -109,6 +118,34 @@ export function SurgeryWorkspace() {
   }, [focusId, loading, board]);
   const focusRing = (ids: (string | null | undefined)[]) => (focusId && ids.includes(focusId) ? ' ring-4 ring-emerald-400' : '');
 
+  // Note 85: the board shows today, the next 7 days or everything; operations whose date has passed but
+  // which are not finished are flagged and grouped at the top.
+  const [range, setRange] = useState<'today' | 'week' | 'all'>('today');
+  const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(new Date(nowMs));
+  const dayKey = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(new Date(iso)) : '');
+  const passed = (s: Session) => view === 'active' && !['recovered', 'cancelled'].includes(s.status) && Boolean(s.scheduledEndAt) && new Date(s.scheduledEndAt as string).valueOf() < nowMs && dayKey(s.scheduledStartAt) < todayKey;
+  const sessions = board?.sessions ?? [];
+  const overdue = sessions.filter(passed);
+  const shown = sessions.filter((s) => !passed(s) && (view !== 'active' || range === 'all' || (range === 'today' ? dayKey(s.scheduledStartAt) === todayKey : dayKey(s.scheduledStartAt) <= dayKey(new Date(nowMs + 7 * 86_400_000).toISOString()))));
+  const sessionCard = (s: Session, late: boolean) => { const look = SESSION_LOOK[s.status] ?? SESSION_LOOK.scheduled; return <article key={s.id} data-record-id={s.id} data-request-id={s.requestId ?? undefined} className={`relative overflow-hidden rounded-2xl border bg-white p-4 pl-6 shadow-sm sm:p-5 sm:pl-7 ${late ? 'border-amber-300' : 'border-slate-200'}${focusRing([s.id, s.requestId])}`}>
+    <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-2 ${look.bar}`} />
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0"><p className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-3 py-0.5 text-sm font-bold ${STATUS_STYLE[s.status] ?? ''}`}>{STATUS_LABEL[s.status] ?? s.status}</span>
+        {s.urgency && s.urgency !== 'elective' && <span className={`rounded-full px-3 py-0.5 text-sm font-bold ${(URGENCY[s.urgency] ?? URGENCY.urgent).badge}`}>{(URGENCY[s.urgency] ?? URGENCY.urgent).label}</span>}
+        {late && <span className="rounded-full bg-amber-200 px-3 py-0.5 text-sm font-bold text-amber-950">Not finished: date passed</span>}<span className="text-sm text-slate-600">{s.sessionNumber}</span></p>
+        <p className="mt-1 text-xl font-bold leading-snug text-slate-950">{s.procedureName}</p>
+        <p className="mt-0.5 text-base text-slate-800"><RecordLink kind="patient" id={s.patientId}>{s.patientName}</RecordLink> · {s.patientMrn}</p>
+        <p className="text-sm text-slate-700"><strong>{when(s.scheduledStartAt)}</strong> to {when(s.scheduledEndAt, true)} · {s.theatreName ?? 'Theatre'}</p>
+        <p className="mt-1 text-sm text-slate-700">Surgeon {s.surgeonName ?? '—'} · Anaesthetist {s.anaesthetistName ?? '—'}{s.scrubNurseName ? ` · Scrub ${s.scrubNurseName}` : ''}{s.circulatingNurseName ? ` · Circulating ${s.circulatingNurseName}` : ''}</p>
+        {!s.hasSurgicalConsent && ['scheduled'].includes(s.status) && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-900">No valid surgical consent yet. Record it in the patient’s Consents before sign in.</p>}
+        {s.cancellationReason && <p className="mt-1 text-sm text-slate-700">Cancelled: {s.cancellationReason}</p>}
+      </div>
+      <ol className="flex flex-wrap gap-1.5 text-sm" aria-label="WHO checklist progress">{([['Sign in', s.checklist.signIn], ['Time out', s.checklist.timeOut], ['Sign out', s.checklist.signOut]] as const).map(([label, at]) =>
+        <li key={label} className={`rounded-xl border px-3 py-1.5 font-semibold ${at ? 'border-emerald-300 bg-emerald-50 text-emerald-950' : 'border-slate-200 text-slate-600'}`}>{at ? '✓' : '○'} {label}{at ? ` ${when(at, true)}` : ''}</li>)}</ol>
+    </div>
+    {s.availableActions.length > 0 && <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">{s.availableActions.filter((a) => can(SESSION_RULES[a].permission)).map((a) =>
+      <button key={a} type="button" onClick={() => setActing({ session: s, action: a })} className={`min-h-11 rounded-xl px-4 text-sm font-bold ${a === 'cancel' ? 'border border-rose-300 bg-white text-rose-800 hover:bg-rose-50' : 'bg-emerald-800 text-white hover:bg-emerald-900'}`}>{SESSION_RULES[a].label}</button>)}</div>}
+  </article>; };
   const done = (message: string) => { setNotice(message); setActing(null); setScheduling(null); setRequesting(false); setReload((v) => v + 1); };
   if (!can('surgery.read')) return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account does not have permission to view surgery.</p>;
 
@@ -119,37 +156,31 @@ export function SurgeryWorkspace() {
       {VIEWS.map((item) => <button key={item.value} type="button" role="tab" aria-selected={view === item.value} onClick={() => setView(item.value)}
         className={`whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold transition ${view === item.value ? 'bg-blue-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{item.label}</button>)}
     </div>
-    {loading ? <p className="text-sm text-slate-500">Loading…</p> : error ? <p role="alert" className="text-sm text-rose-800">{error}</p> : board && <>
-      {(view === 'active' || view === 'requests') && board.requests.length > 0 && <section aria-label="Awaiting scheduling" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Awaiting scheduling ({board.requests.length})</h2>
-        <ul className="mt-2 divide-y divide-slate-100">{board.requests.map((r) => <li key={r.id} data-record-id={r.id} className={`flex flex-col gap-2 rounded-lg py-3 sm:flex-row sm:items-center sm:justify-between${focusRing([r.id])}`}>
-          <div><p className="font-medium text-slate-900">{r.procedureName} <span className="ml-1 rounded bg-slate-100 px-1.5 text-xs font-bold uppercase text-slate-600">{r.urgency ?? 'elective'}</span></p>
-            <p className="text-xs text-slate-500">{r.requestNumber} · <Link className="text-blue-700" href={`/patients/${encodeURIComponent(r.patientId)}`}>{r.patientName}</Link> (MRN {r.patientMrn}) · requested {when(r.requestedAt)}{r.requestedByName ? ` by ${r.requestedByName}` : ''}</p></div>
-          {can('surgery.schedule') && <button type="button" onClick={() => setScheduling(r)} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>Schedule</button>}
-        </li>)}</ul>
+    {view === 'active' && <div role="group" aria-label="Which operations" className="flex flex-wrap gap-2">{RANGES.map((x) => <button key={x.value} type="button" aria-pressed={range === x.value} onClick={() => setRange(x.value)}
+      className={`min-h-10 rounded-xl px-4 text-sm font-bold ${range === x.value ? 'bg-emerald-800 text-white' : 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50'}`}>{x.label}</button>)}</div>}
+    {loading ? <p className="text-sm text-slate-600">Loading…</p> : error ? <p role="alert" className="text-sm text-rose-800">{error}</p> : board && <>
+      {(view === 'active' || view === 'requests') && board.requests.length > 0 && <section aria-label="Awaiting scheduling" className="space-y-3">
+        <h2 className="text-lg font-bold text-slate-950">Awaiting scheduling <span className="font-normal text-slate-600">({board.requests.length})</span></h2>
+        <ul className="grid gap-3 lg:grid-cols-2">{[...board.requests].sort(byUrgency).map((r) => { const u = URGENCY[r.urgency ?? 'elective'] ?? URGENCY.elective; return <li key={r.id} data-record-id={r.id} className={`relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-6 sm:flex-row sm:items-center sm:justify-between${focusRing([r.id])}`}>
+          <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-2 ${u.bar}`} />
+          <div className="min-w-0"><p className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-3 py-0.5 text-sm font-bold ${u.badge}`}>{u.label}</span><span className="text-sm text-slate-600">{r.requestNumber}</span></p>
+            <p className="mt-1 text-lg font-bold leading-snug text-slate-950">{r.procedureName}</p>
+            <p className="text-sm text-slate-700"><RecordLink kind="patient" id={r.patientId}>{r.patientName}</RecordLink> · {r.patientMrn} · asked {when(r.requestedAt)}{r.requestedByName ? ` by ${r.requestedByName}` : ''}</p></div>
+          {can('surgery.schedule') && <button type="button" onClick={() => setScheduling(r)} className="min-h-11 shrink-0 rounded-xl bg-emerald-800 px-5 text-sm font-bold text-white hover:bg-emerald-900">Schedule</button>}
+        </li>; })}</ul>
       </section>}
+      {view === 'active' && overdue.length > 0 && <details className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4">
+        <summary className="cursor-pointer text-base font-bold text-amber-950">Not finished: date passed ({overdue.length}). Finish or cancel these.</summary>
+        <div className="mt-3 space-y-3">{overdue.map((s) => sessionCard(s, true))}</div>
+      </details>}
       {view !== 'requests' && <section aria-label="Theatre sessions" className="space-y-3">
-        {board.sessions.length === 0 ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">No theatre sessions in this view.</p>
-          : board.sessions.map((s) => <article key={s.id} data-record-id={s.id} data-request-id={s.requestId ?? undefined} className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm${focusRing([s.id, s.requestId])}`}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><p className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm font-semibold">{s.sessionNumber}</span><span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLE[s.status] ?? ''}`}>{STATUS_LABEL[s.status] ?? s.status}</span>
-                {s.urgency && s.urgency !== 'elective' && <span className="rounded bg-rose-100 px-1.5 text-xs font-bold uppercase text-rose-800">{s.urgency}</span>}</p>
-                <p className="mt-1 text-lg font-semibold text-slate-950">{s.procedureName}</p>
-                <p className="text-sm text-slate-700"><Link className="text-blue-700" href={`/patients/${encodeURIComponent(s.patientId)}`}>{s.patientName}</Link> · MRN {s.patientMrn} · {s.theatreName ?? 'Theatre'} · {when(s.scheduledStartAt)}–{when(s.scheduledEndAt, true)}</p>
-                <p className="text-xs text-slate-500">Surgeon {s.surgeonName ?? '—'} · Anaesthetist {s.anaesthetistName ?? '—'}{s.scrubNurseName ? ` · Scrub ${s.scrubNurseName}` : ''}{s.circulatingNurseName ? ` · Circulating ${s.circulatingNurseName}` : ''}</p>
-                {!s.hasSurgicalConsent && ['scheduled'].includes(s.status) && <p className="mt-1 text-xs font-semibold text-rose-700">No valid surgical consent on file — record it in the patient’s Consents before sign in.</p>}
-                {s.cancellationReason && <p className="mt-1 text-xs text-slate-600">Cancelled: {s.cancellationReason}</p>}
-              </div>
-              <ol className="flex gap-2 text-xs" aria-label="WHO checklist progress">{([['Sign in', s.checklist.signIn], ['Time out', s.checklist.timeOut], ['Sign out', s.checklist.signOut]] as const).map(([label, at]) =>
-                <li key={label} className={`rounded-lg border px-2 py-1 ${at ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-slate-200 text-slate-500'}`}>{at ? '✓' : '○'} {label}{at ? ` ${when(at, true)}` : ''}</li>)}</ol>
-            </div>
-            {s.availableActions.length > 0 && <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">{s.availableActions.filter((a) => can(SESSION_RULES[a].permission)).map((a) =>
-              <button key={a} type="button" onClick={() => setActing({ session: s, action: a })} className={`${buttonClass} ${a === 'cancel' ? 'border border-rose-300 bg-white text-rose-800' : 'bg-blue-700 text-white hover:bg-blue-800'}`}>{SESSION_RULES[a].label}</button>)}</div>}
-          </article>)}
+        {view === 'active' && <h2 className="text-lg font-bold text-slate-950">{RANGES.find((x) => x.value === range)?.label} <span className="font-normal text-slate-600">({shown.length})</span></h2>}
+        {shown.length === 0 ? <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-base text-slate-700">{view === 'active' ? 'No operations in this period.' : 'No operations in this view.'}</p>
+          : shown.map((s) => sessionCard(s, false))}
       </section>}
     </>}
     {requesting && <RequestDialog api={api} onClose={() => setRequesting(false)} onDone={(n) => done(`Surgery requested (${n}).`)} />}
-    {scheduling && <ScheduleDialog api={api} team={board?.team ?? { surgeons: [], anaesthetists: [], nurses: [] }} request={scheduling} theatres={(board?.theatres ?? []).filter((t) => t.facilityId === scheduling.facilityId)} onClose={() => setScheduling(null)} onDone={(n) => done(`Scheduled ${n}.`)} />}
+    {scheduling && <ScheduleDialog token={token ?? ''} api={api} team={board?.team ?? { surgeons: [], anaesthetists: [], nurses: [] }} request={scheduling} theatres={(board?.theatres ?? []).filter((t) => t.facilityId === scheduling.facilityId)} onClose={() => setScheduling(null)} onDone={(n) => done(`Scheduled ${n}.`)} />}
     {acting && <ActionDialog api={api} session={acting.session} action={acting.action} onClose={() => setActing(null)} onDone={(label) => done(`${acting.session.sessionNumber}: ${label}.`)} />}
   </DsPage>;
 }
@@ -212,12 +243,12 @@ function RequestDialog({ api, onClose, onDone }: { api: Api; onClose: () => void
   </form></Modal>;
 }
 
-function ScheduleDialog({ api, team, request, theatres, onClose, onDone }: { api: Api; team: Team; request: SurgeryRequest; theatres: Theatre[]; onClose: () => void; onDone: (number: string) => void }) {
+function ScheduleDialog({ token, api, team, request, theatres, onClose, onDone }: { token: string; api: Api; team: Team; request: SurgeryRequest; theatres: Theatre[]; onClose: () => void; onDone: (number: string) => void }) {
   const [form, setForm] = useState({ theatreLocationId: theatres.length === 1 ? theatres[0].id : '', start: '', durationMinutes: '60', leadSurgeonStaffId: '', anesthetistStaffId: '', scrubNurseStaffId: '', circulatingNurseStaffId: '' });
   const [errors, setErrors] = useState<Partial<Record<keyof typeof form | 'form', string>>>({});
   const [busy, setBusy] = useState(false);
   const put = (k: keyof typeof form, value: string) => { setForm((f) => ({ ...f, [k]: value })); setErrors((c) => ({ ...c, [k]: '', form: '' })); };
-  const people = (list: Member[]): SearchOption[] => list.map((m) => ({ value: m.id, label: m.name || 'Staff member', hint: m.title ?? '' }));
+  const [picked, setPicked] = useState<Record<string, PickedStaff | null>>({});
   // Each problem is shown under its own box (note 64).
   const spot = (k: keyof typeof form, node: React.ReactNode) => <div className={`min-w-0 rounded-xl ${errors[k] ? 'bg-rose-50 p-2 ring-2 ring-rose-600' : ''}`}>{node}{errors[k] && <p role="alert" className="mt-1 text-sm font-semibold text-rose-800">{errors[k]}</p>}</div>;
   async function submit(e: React.FormEvent) {
@@ -239,7 +270,9 @@ function ScheduleDialog({ api, team, request, theatres, onClose, onDone }: { api
       onDone(r.sessionNumber);
     } catch (cause) { const text = cause instanceof Error ? cause.message : 'The operation could not be scheduled.'; setErrors(/theatre/i.test(text) && /book|choose/i.test(text) ? { theatreLocationId: text } : { form: text }); setBusy(false); }
   }
-  const pick = (k: 'leadSurgeonStaffId' | 'anesthetistStaffId' | 'scrubNurseStaffId' | 'circulatingNurseStaffId', label: string, list: Member[], optional: boolean, none: string) => spot(k, <><SearchSelect label={label} options={people(list)} value={form[k]} onChange={(v) => put(k, v)} emptyLabel={optional ? 'Not assigned' : 'Choose'} />{list.length === 0 && <p className="mt-1 text-sm text-amber-900">{none}</p>}</>);
+  // Note 84: the HMS staff picker, limited to the roles allowed for each place in the team (the server checks too).
+  const ROLES = { leadSurgeonStaffId: ['surgeon', 'obstetrician'], anesthetistStaffId: ['anaesthetist'], scrubNurseStaffId: ['theatre-nurse', 'nurse'], circulatingNurseStaffId: ['theatre-nurse', 'nurse'] } as const;
+  const pick = (k: 'leadSurgeonStaffId' | 'anesthetistStaffId' | 'scrubNurseStaffId' | 'circulatingNurseStaffId', label: string, list: Member[], optional: boolean, none: string) => spot(k, <><StaffPicker token={token} label={label} required={!optional} roles={[...ROLES[k]]} recent={k} value={picked[k] ?? null} onChange={(person) => { setPicked((c) => ({ ...c, [k]: person })); put(k, person?.id ?? ''); }} emptyLabel={optional ? 'Not assigned yet' : 'Type a name'} />{list.length === 0 && <p className="mt-1 text-sm text-amber-900">{none}</p>}</>);
   return <Modal title={`Schedule: ${request.procedureName}`} onClose={onClose} busy={busy}><form onSubmit={submit} noValidate className="space-y-4">
     <p className="rounded-xl bg-emerald-50 px-4 py-3 text-base font-semibold text-emerald-950">Choose the theatre, time and team. The surgery then appears on the theatre board.</p>
     <p className="text-sm text-slate-700"><RecordLink kind="patient" id={request.patientId}>{request.patientName}</RecordLink> · MRN <RecordLink kind="patient" id={request.patientId}>{request.patientMrn}</RecordLink> · {request.requestNumber}</p>
@@ -281,8 +314,9 @@ function ActionDialog({ api, session, action, onClose, onDone }: { api: Api; ses
   return <Modal title={`${SESSION_RULES[action].label} — ${session.sessionNumber}`} onClose={onClose} busy={busy}><form onSubmit={submit} className="space-y-3">
     <p className="text-sm text-slate-600"><RecordLink kind="patient" id={session.patientId}>{session.patientName}</RecordLink> · {session.procedureName}{phase ? ` · ${WHO_CHECKLIST[phase].when}` : ''}</p>
     {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
-    {phase && <ul className="space-y-3">{WHO_CHECKLIST[phase].items.map((item) => <li key={item.key} className="rounded-lg border border-slate-200 p-3">
-      <p className="text-sm font-medium text-slate-900">{item.label}</p>
+    {phase && <ol className="mb-1 flex gap-2 text-sm font-semibold" aria-label="Checklist steps">{(['sign_in', 'time_out', 'sign_out'] as const).map((p, i) => <li key={p} className={`flex-1 rounded-xl px-3 py-2 text-center ${p === phase ? 'bg-emerald-800 text-white' : session.checklist[p === 'sign_in' ? 'signIn' : p === 'time_out' ? 'timeOut' : 'signOut'] ? 'bg-emerald-50 text-emerald-950' : 'bg-slate-100 text-slate-700'}`}>{i + 1}. {WHO_CHECKLIST[p].title}</li>)}</ol>}
+    {phase && <ul className="space-y-3">{WHO_CHECKLIST[phase].items.map((item) => <li key={item.key} className={`rounded-2xl border p-4 ${answers[item.key] !== undefined && answers[item.key] !== '' && answers[item.key] !== false ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200'}`}>
+      <p className="text-base font-semibold text-slate-950">{item.label}</p>
       <div className="mt-2">{item.kind === 'confirm' ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={answers[item.key] === true} onChange={(e) => answer(item.key, e.target.checked)} />Confirmed</label>
         : item.kind === 'yes_no' ? choice(item.key, [['yes', 'Yes'], ['no', 'No']])
         : item.kind === 'yes_na' ? choice(item.key, [['yes', 'Yes'], ['not_applicable', 'Not applicable']])

@@ -3,6 +3,7 @@
 // Blood Bank forms choose records by name and number. They used to ask for typed record IDs, which
 // nobody has (found while walking hand-test day 2, 2026-11-30: a doctor could not request blood).
 import { useEffect, useId, useState } from 'react';
+import { SearchSelect } from '@/components/ui/search-select';
 import { AdmissionSelect, DepartmentSelect, PatientSearchField, StaffPickerField, VisitSelect, type PickedPatient } from '@/components/ui/record-pickers';
 import { humanizeLabel } from '@/lib/labels';
 
@@ -15,7 +16,7 @@ const LISTS: Record<string, { list: string; label: string; none: string; text: (
   bloodIssueId: { list: 'issues', label: 'Received unit', none: 'No received units yet', text: (r) => [r.unitNumber, r.requestNumber, r.medicalRecordNumber].filter(Boolean).join(' · '), keep: (r) => Boolean(r.receivedAt) && !r.returnedAt },
   componentType: { list: 'components', label: 'Blood product', none: 'No blood products set up', text: (r) => String(r.displayName ?? humanizeLabel(String(r.code ?? ''))) },
 };
-const PATIENT_FIELDS = new Set(['patientId', 'encounterId', 'admissionId', 'requestingDepartmentId', 'requestingClinicianStaffId']);
+const PATIENT_FIELDS = new Set(['patientId', 'encounterId', 'admissionId', 'requestingDepartmentId', 'requestingClinicianStaffId', 'forPatientId']);
 export const isBloodRef = (name: string) => name in LISTS || PATIENT_FIELDS.has(name);
 
 function ListSelect({ name, required, facilityId, fetcher }: { name: string; required?: boolean; facilityId: string; fetcher: (path: string) => Promise<Response> }) {
@@ -36,8 +37,38 @@ function ListSelect({ name, required, facilityId, fetcher }: { name: string; req
     </select>{error && <span role="alert" className="text-rose-800">{error}</span>}</label>;
 }
 
+/** Note 90: donors are found by name, donor number or phone; only eligible donors can be chosen. */
+function DonorPicker({ required, facilityId, fetcher }: { required?: boolean; facilityId: string; fetcher: (path: string) => Promise<Response> }) {
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [error, setError] = useState('');
+  const [value, setValue] = useState('');
+  useEffect(() => {
+    let live = true;
+    fetcher(`/api/v1/blood-workflow/donors?${new URLSearchParams({ facilityId, limit: '100', offset: '0' })}`).then((r) => r.json())
+      .then((body: { success?: boolean; data?: Row[]; error?: { message?: string } }) => { if (!live) return; if (!body.success || !Array.isArray(body.data)) throw new Error(body.error?.message); setRows(body.data); })
+      .catch((cause) => { if (live) { setRows([]); setError((cause instanceof Error && cause.message) || 'The donors could not be loaded.'); } });
+    return () => { live = false; };
+  }, [facilityId, fetcher]);
+  const eligible = (rows ?? []).filter((d) => d.eligibilityStatus === 'eligible');
+  const waiting = (rows ?? []).length - eligible.length;
+  return <div className="grid gap-1.5 text-sm font-medium text-slate-700 sm:col-span-2">
+    <input type="hidden" name="donorId" value={value} required={required} />
+    <SearchSelect label="Donor" emptyLabel={rows ? 'Type a name, donor number or phone' : 'Loading donors…'} loading={!rows} error={error} value={value} onChange={setValue}
+      options={eligible.map((d) => ({ value: String(d.id), label: `${String(d.fullName ?? 'Donor')} · ${String(d.donorNumber ?? '')}`, hint: [d.phone, d.sexAtBirth && humanizeLabel(String(d.sexAtBirth))].filter(Boolean).join(' · ') }))} />
+    {rows && <span className="text-sm font-normal text-slate-600">{eligible.length === 0 ? 'No donor is eligible yet. Record the eligibility decision first (Donors, Actions, Eligibility).' : waiting > 0 ? `Only eligible donors are listed. ${waiting} ${waiting === 1 ? 'donor is' : 'donors are'} not eligible yet.` : 'Only eligible donors are listed.'}</span>}
+  </div>;
+}
+
+/** Note 92: a family or directed donor gives blood for a specific patient. */
+function ForPatientField({ token }: { token: string }) {
+  const [patient, setPatient] = useState<PickedPatient | null>(null);
+  return <div className="sm:col-span-2"><PatientSearchField token={token} name="forPatientId" label="Donating for a patient (family or directed donor)" required={false} value={patient} onChange={setPatient} /></div>;
+}
+
 export function BloodRefField({ name, required, token, facilityId, fetcher, patient, onPatient }: { name: string; required?: boolean; token: string; facilityId: string; fetcher: (path: string) => Promise<Response>; patient: PickedPatient | null; onPatient: (p: PickedPatient | null) => void }) {
   if (name === 'patientId') return <div className="sm:col-span-2"><PatientSearchField token={token} required={Boolean(required)} value={patient} onChange={onPatient} /></div>;
+  if (name === 'donorId') return <DonorPicker required={required} facilityId={facilityId} fetcher={fetcher} />;
+  if (name === 'forPatientId') return <ForPatientField token={token} />;
   if (name === 'encounterId') return <VisitSelect key={patient?.id ?? 'none'} token={token} patientId={patient?.id ?? null} onlyOpen />;
   if (name === 'admissionId') return <AdmissionSelect key={patient?.id ?? 'none'} token={token} patientId={patient?.id ?? null} />;
   if (name === 'requestingDepartmentId') return <DepartmentSelect token={token} name={name} label="Department that asks" facilityId={facilityId} />;

@@ -10,7 +10,7 @@ type Doc = { id: string; documentType: string; title: string; mimeType: string |
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string } };
 const MAX_BYTES = 20 * 1024 * 1024;
 const ACCEPT = 'application/pdf,image/jpeg,image/png';
-const inputClass = 'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
+const inputClass = 'min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-950 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100';
 const buttonClass = 'inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50';
 const human = (v: string | null | undefined) => (v ? humanizeLabel(v, '') : '—');
 const size = (bytes: number | null) => (bytes == null ? '' : bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
@@ -83,21 +83,21 @@ export function PatientDocuments({ patientId, token, permissions, imagingStudyId
   if (!canRead) return null;
   return <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby={imagingStudyId ? `study-files-${imagingStudyId}` : 'patient-documents-title'}>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 id={imagingStudyId ? `study-files-${imagingStudyId}` : 'patient-documents-title'} className="text-lg font-semibold text-slate-950">{imagingStudyId ? `Study files${studyLabel ? ` · ${studyLabel}` : ''}` : 'Documents'}</h2><p className="text-sm text-slate-600">PDF, JPEG or PNG up to 20 MB. Files are private; every view is logged.</p></div>
+      <div><h2 id={imagingStudyId ? `study-files-${imagingStudyId}` : 'patient-documents-title'} className="text-lg font-bold text-slate-950">{imagingStudyId ? `Study files${studyLabel ? ` · ${studyLabel}` : ''}` : 'Documents'}</h2><p className="text-sm text-slate-600">PDF, JPEG or PNG up to 20 MB. Files are private; every view is logged.</p></div>
       <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={showRetracted} onChange={(e) => setShowRetracted(e.target.checked)} />Show entered-in-error</label>
     </div>
     {notice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900">{notice}</p>}
     {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
-    {canUpload && <form onSubmit={upload} className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
-      <label className="block min-w-0 text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Type</span><select className={inputClass} value={form.documentType} onChange={(e) => setForm({ ...form, documentType: e.target.value })}>{DOCUMENT_TYPES.map((t) => <option key={t} value={t}>{human(t)}</option>)}</select></label>
-      <label className="block min-w-0 text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">Title</span><input className={inputClass} maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
-      <label className="block min-w-0 text-sm"><span className="mb-1 block text-xs font-semibold uppercase text-slate-500">File</span><input ref={fileInput} type="file" accept={ACCEPT} className="w-full max-w-full text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-      <button type="submit" disabled={busy || !file} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>{busy ? 'Uploading…' : 'Attach'}</button>
+    {canUpload && <form onSubmit={upload} aria-label="Attach a document" className="mt-4 grid grid-cols-1 gap-4 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end sm:p-5">
+      <label className="block min-w-0 text-sm"><span className="mb-1.5 block text-sm font-semibold text-slate-800">Type</span><select className={inputClass} value={form.documentType} onChange={(e) => setForm({ ...form, documentType: e.target.value })}>{DOCUMENT_TYPES.map((t) => <option key={t} value={t}>{human(t)}</option>)}</select></label>
+      <label className="block min-w-0 text-sm"><span className="mb-1.5 block text-sm font-semibold text-slate-800">Title</span><input className={inputClass} maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
+      <label className="block min-w-0 text-sm"><span className="mb-1.5 block text-sm font-semibold text-slate-800">File</span><input ref={fileInput} type="file" accept={ACCEPT} className="w-full max-w-full rounded-xl border border-slate-300 bg-white p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-800 file:px-3 file:py-2 file:font-semibold file:text-white" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+      <button type="submit" disabled={busy || !file} className="min-h-12 rounded-xl bg-emerald-800 px-6 text-base font-bold text-white hover:bg-emerald-900 disabled:opacity-50">{busy ? 'Uploading…' : 'Attach'}</button>
     </form>}
     {docs === null ? <p className="mt-4 text-sm text-slate-500">{error ? <button type="button" onClick={() => { setError(''); setReload((value) => value + 1); }} className="font-semibold text-slate-800 underline">Retry</button> : 'Loading documents…'}</p> : docs.length === 0 ? <p className="mt-4 text-sm text-slate-500">No documents attached.</p>
-      : <ul className="mt-4 divide-y divide-slate-100">{docs.map((d) => <li key={d.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className={d.status !== 'active' ? 'opacity-60' : ''}><p className="font-medium text-slate-900">{d.title} <span className="text-xs text-slate-500">{human(d.documentType)} · {d.mimeType === 'application/pdf' ? 'PDF' : 'Image'} · {size(d.fileSize)}</span></p>
-            <p className="text-xs text-slate-500">Added {when(d.uploadedAt)}{d.uploaderName ? ` by ${d.uploaderName}` : ''}{d.status !== 'active' ? ` · entered in error: ${d.retractionReason ?? ''}` : ''}</p></div>
+      : <ul className="mt-4 grid gap-3">{docs.map((d) => <li key={d.id} className="relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-6 sm:flex-row sm:items-center sm:justify-between"><span aria-hidden="true" className={`absolute inset-y-0 left-0 w-2 ${d.status === 'active' ? (d.mimeType === 'application/pdf' ? 'bg-rose-700' : 'bg-sky-700') : 'bg-slate-300'}`} />
+          <div className={d.status !== 'active' ? 'opacity-60' : ''}><p className="text-base font-bold text-slate-950">{d.title} <span className="text-sm font-normal text-slate-600">{human(d.documentType)} · {d.mimeType === 'application/pdf' ? 'PDF' : 'Image'} · {size(d.fileSize)}</span></p>
+            <p className="text-sm text-slate-700">Added {when(d.uploadedAt)}{d.uploaderName ? ` by ${d.uploaderName}` : ''}{d.status !== 'active' ? ` · entered in error: ${d.retractionReason ?? ''}` : ''}</p></div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => void open(d)} className={`${buttonClass} border border-slate-300 bg-white text-slate-800 btn-tone btn-view`}>Open</button>
             {canRetract && d.status === 'active' && (retracting === d.id ? <>

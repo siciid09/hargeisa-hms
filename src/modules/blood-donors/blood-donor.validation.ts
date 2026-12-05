@@ -69,6 +69,7 @@ export const createBloodDonorSchema =
       metadataSchema.optional(),
   }).superRefine((value, ctx) => {
     const age = donorAgeProblem(value.dateOfBirth); if (age) ctx.addIssue({ code: 'custom', path: ['dateOfBirth'], message: age });
+    if (!['male', 'female'].includes(String(value.sexAtBirth ?? ''))) ctx.addIssue({ code: 'custom', path: ['sexAtBirth'], message: 'Choose the sex at birth: it decides the haemoglobin limits and eligibility.' }); // note 93
     const phone = donorPhoneProblem(value.phone); if (phone) ctx.addIssue({ code: 'custom', path: ['phone'], message: phone });
   });
 

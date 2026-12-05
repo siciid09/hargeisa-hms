@@ -1,5 +1,6 @@
 'use client';
 
+import { StaffPicker, type PickedStaff } from '@/components/ui/staff-picker';
 // Shared pickers so staff never type record IDs. Each picker searches or lists records by what
 // people know (patient name, MRN or phone; visit date and type; colleague name; facility and
 // department names; invoice or payment number) and writes the chosen ID into a hidden input
@@ -125,14 +126,10 @@ export function AdmissionSelect({ token, patientId, name = 'admissionId', label 
     </select>{error && <span role="alert" className="text-rose-800">{error}</span>}</label>;
 }
 
-export type PickedStaff = { id: string; name: string; detail: string };
-/** Colleague search by name or title (staff directory: any active staff member). */
-export function StaffSearchField({ token, label, name, required = true, value, onChange }: { token: string; label: string; name?: string; required?: boolean; value: PickedStaff | null; onChange: (s: PickedStaff | null) => void }) {
-  const search = useMemo(() => async (q: string, signal: AbortSignal) => {
-    const rows = asList(await getJson<unknown>(token, `/api/v1/staff-directory?q=${encodeURIComponent(q)}`, signal));
-    return rows.slice(0, 10).map((s) => ({ id: str(s, 'id'), name: str(s, 'name'), detail: [str(s, 'title'), ...(Array.isArray(s.departments) ? (s.departments as Array<{ name: string }>).map((d) => d.name) : [])].filter(Boolean).join(' · ') }));
-  }, [token]);
-  return <SearchPicker label={label} name={name} required={required} value={value} onChange={onChange} search={search} placeholder="Colleague name or title" render={(s) => s.name} describe={(s) => s.detail} />;
+export type { PickedStaff } from '@/components/ui/staff-picker';
+/** Colleague search (note 84): the one staff picker of the HMS, searching on the server as you type. */
+export function StaffSearchField({ token, label, name, required = true, value, onChange, roles, recent }: { token: string; label: string; name?: string; required?: boolean; value: PickedStaff | null; onChange: (s: PickedStaff | null) => void; roles?: string[]; recent?: string }) {
+  return <StaffPicker token={token} label={label} name={name} required={required} value={value} onChange={onChange} roles={roles} recent={recent} />;
 }
 
 /** Facility list (by name). */

@@ -3,8 +3,9 @@
 // Date field for the whole app (design 4a fix 5): type dd/mm/yyyy or pick a day on a small calendar.
 // The value is always yyyy-mm-dd (what the server expects); a hidden input carries it for forms
 // that read FormData. Works controlled (value + onChange) or uncontrolled (defaultValue + name).
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
+import { useFloating } from '@/components/ui/use-floating';
 import { formatDateNumeric, parseDayMonthYear } from '@/lib/dates';
 
 type Props = {
@@ -30,6 +31,8 @@ export function DateField({ value, defaultValue = '', onChange, name, required, 
   const wrap = useRef<HTMLDivElement>(null);
   const autoId = useId();
   const inputId = id ?? autoId;
+  const closeCalendar = useCallback(() => setOpen(false), []);
+  const floating = useFloating(wrap, open, closeCalendar, 360);
 
   // Keep the visible text in step when the value changes from outside.
   const [shown, setShown] = useState(iso);
@@ -70,7 +73,7 @@ export function DateField({ value, defaultValue = '', onChange, name, required, 
     <button type="button" className="ds-date-button" aria-hidden="true" tabIndex={-1} title="Choose a date" disabled={disabled} onClick={() => { setMonth((iso || todayIso()).slice(0, 7)); setOpen((v) => !v); }}><Icon name="calendar" size={17} /></button>
     {name && <input type="hidden" name={name} value={iso} />}
     {error && <span className="ds-date-error" role="alert">{error}</span>}
-    {open && <div className="ds-date-pop" role="dialog" aria-label="Choose a date">
+    {open && <div className="ds-date-pop" role="dialog" aria-label="Choose a date" data-floating-panel="" style={{ ...floating, top: floating.top ?? 'auto', right: 'auto', overflowY: 'auto' }}>
       <div className="ds-date-head">
         <button type="button" aria-label="Previous month" onClick={() => shift(-1)}><span className="inline-block rotate-180"><Icon name="chevron" size={15} /></span></button>
         <strong>{new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first)}</strong>

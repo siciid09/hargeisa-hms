@@ -37,6 +37,8 @@ import { bloodPressureProblem } from '@/lib/vitals';
 
 /** Weeks from which a birth counts in para (WHO stillbirth limit). */
 const PARA_MIN_WEEKS = 28;
+/** Hand test note 78: labour and delivery are refused before 20 weeks (a loss before then is a miscarriage). */
+const LABOUR_MIN_WEEKS = 20;
 
 type Auth = { userId: string; organizationId: string };
 type Pregnancy = Record<string, unknown> & { id: string; patient_id: string; encounter_id: string | null; status: string; metadata: Record<string, unknown> | null };
@@ -163,8 +165,8 @@ const progressSchema = z.object({ cervicalDilationCm: z.number().min(0).max(10),
 const newbornSchema = z.object({ sexAtBirth: z.enum(['female', 'male', 'indeterminate']), birthWeightG: z.number().int().min(200).max(7000),
   apgar1: z.number().int().min(0).max(10), apgar5: z.number().int().min(0).max(10), resuscitationRequired: z.boolean().default(false),
   vitaminKGiven: z.boolean().default(false), notes: z.string().trim().max(1000).nullable().optional() }).strict();
-const deliverySchema = z.object({ deliveryAt: z.iso.datetime({ offset: true }), deliveryMode: z.enum(DELIVERY_MODES), estimatedBloodLossMl: z.number().int().min(0).max(10000),
-  placentaComplete: z.boolean(), perinealTearDegree: z.enum(['none', '1', '2', '3', '4']).nullable().optional(), maternalCondition: z.string().trim().min(2).max(500),
+const deliverySchema = z.object({ deliveryAt: z.iso.datetime({ offset: true }), deliveryMode: z.enum(DELIVERY_MODES), estimatedBloodLossMl: z.number({ message: 'Enter the estimated blood loss in ml.' }).int().min(0).max(10000),
+  placentaComplete: z.boolean(), perinealTearDegree: z.enum(['none', '1', '2', '3', '4']).nullable().optional(), maternalCondition: z.string().trim().min(2, 'Choose the condition of the mother.').max(500),
   newborns: z.array(newbornSchema).min(1, 'Record at least one newborn.').max(6), notes: z.string().trim().max(2000).nullable().optional() }).strict();
 const postnatalSchema = z.object({ ...bp, pulse: z.number().int().min(20).max(250).nullable().optional(), temperature: z.number().min(30).max(45).nullable().optional(),
   bleedingStatus: z.enum(['normal', 'heavy', 'minimal']), uterineInvolution: z.enum(['well_contracted', 'boggy']).nullable().optional(),
@@ -217,7 +219,9 @@ export async function actOnPregnancy(auth: Auth, pregnancyId: string, action: Ma
       const a = parse(admitSchema, body, 'labour admission');
       const number = await nextNumber(client, 'LAB', 'labor_records', 'labor_number', year);
       const ga = gestationalAge(dateOnly(pregnancy.lmp_date), dateOnly(pregnancy.edd_date), now);
-      if (ga && ga.weeks < 37) addAlert(`Preterm labour at ${ga.weeks}+${ga.days} weeks`);
+      // Note 78: before 20 weeks this is not labour. A pregnancy that ends this early is closed with the reason miscarriage.
+      if (!ga || ga.weeks < LABOUR_MIN_WEEKS) throw new ValidationError(`At ${ga ? `${ga.weeks}+${ga.days}` : 'an unknown number of'} weeks this cannot be labour. Check the last period date (LMP). If the pregnancy has ended, use Close pregnancy record with the reason Miscarriage.`);
+      if (ga.weeks < 37) addAlert(`Preterm labour at ${ga.weeks}+${ga.days} weeks`);
       if (isAbnormalFetalHeartRate(a.fetalHeartRate)) addAlert(`Fetal heart rate ${a.fetalHeartRate} bpm outside 110–160 on admission`);
       if (isHypertensive(a.systolic, a.diastolic)) addAlert(`Blood pressure ${a.systolic}/${a.diastolic} on admission`);
       const labour = await client.query<{ id: string }>(`INSERT INTO hms.labor_records (patient_id, encounter_id, antenatal_id, labor_number, admitted_at, onset_type,
@@ -245,6 +249,8 @@ export async function actOnPregnancy(auth: Auth, pregnancyId: string, action: Ma
     } else if (action === 'record_delivery') {
       const d = parse(deliverySchema, body, 'delivery');
       if (new Date(d.deliveryAt) > now) throw new ValidationError('The delivery time cannot be in the future.');
+      const gaAtBirth = gestationalAge(dateOnly(pregnancy.lmp_date), dateOnly(pregnancy.edd_date), new Date(d.deliveryAt));
+      if (!gaAtBirth || gaAtBirth.weeks < LABOUR_MIN_WEEKS) throw new ValidationError('Before 20 weeks this is not a delivery. Close the pregnancy record with the reason Miscarriage.');
       const labour = await client.query<{ id: string; encounter_id: string | null }>(`SELECT id, encounter_id FROM hms.labor_records WHERE antenatal_id = $1 AND status = 'active' ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [pregnancyId]);
       if (!labour.rows[0]) throw new ConflictError('No active labour record was found.');
       const pph = isPostpartumHaemorrhage(d.deliveryMode, d.estimatedBloodLossMl);

@@ -13,7 +13,8 @@ import { humanizeLabel } from '@/lib/labels';
 import { hospitalToday } from '@/lib/dates';
 import { dateOfBirthFromAge } from '@/lib/somaliland';
 import { donorAgeProblem, donorPhoneProblem } from '@/lib/blood-donor';
-import { ActionsMenu, BLOOD_GROUPS, BloodCell, readableColumns } from './blood-bank/blood-table';
+import { ActionsMenu, BLOOD_GROUPS, BloodCell, printUnitLabel, readableColumns } from './blood-bank/blood-table';
+import { code128Svg } from '@/lib/code128';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string }; meta?: { total?: number } };
@@ -51,7 +52,7 @@ const sections: { id: Section; label: string; permission?: string }[] = [
 ];
 
 const PRIORITY_LOOK: Record<string, string> = { routine: 'border-slate-300 text-slate-800 has-[:checked]:border-slate-700 has-[:checked]:bg-slate-700', urgent: 'border-amber-500 text-amber-950 has-[:checked]:border-amber-600 has-[:checked]:bg-amber-600', emergency: 'border-rose-700 text-rose-900 has-[:checked]:border-rose-700 has-[:checked]:bg-rose-700' };
-const COLUMN_LABEL: Record<string, string> = { donorNumber: 'Donor', fullName: 'Name', sexAtBirth: 'Sex', dateOfBirth: 'Born', donorType: 'Type', eligibilityStatus: 'Eligibility', contactConsent: 'SMS', lastDonationAt: 'Last donation', requestNumber: 'Request', medicalRecordNumber: 'MRN', patientName: 'Patient', componentType: 'Product', quantityUnits: 'Units', requestedAt: 'Requested', unitNumber: 'Unit', aboGroup: 'ABO', rhD: 'Rh', volumeMl: 'mL', expiresAt: 'Expires', qualificationState: 'Qualification' };
+const COLUMN_LABEL: Record<string, string> = { donorName: 'Donor name', forPatient: 'For patient', donationNumber: 'Donation', donorNumber: 'Donor', fullName: 'Name', sexAtBirth: 'Sex', dateOfBirth: 'Born', donorType: 'Type', eligibilityStatus: 'Eligibility', contactConsent: 'SMS', lastDonationAt: 'Last donation', requestNumber: 'Request', medicalRecordNumber: 'MRN', patientName: 'Patient', componentType: 'Product', quantityUnits: 'Units', requestedAt: 'Requested', unitNumber: 'Unit', aboGroup: 'ABO', rhD: 'Rh', volumeMl: 'mL', expiresAt: 'Expires', qualificationState: 'Qualification' };
 const configs: Record<string, { title: string; fields: Field[] }> = {
   donorUpdate: { title: 'Update donor profile', fields: [
     { name: 'fullName', label: 'Full name', required: true },
@@ -59,7 +60,7 @@ const configs: Record<string, { title: string; fields: Field[] }> = {
     { name: 'phone', label: 'Phone', type: 'tel', help: 'For example 63 412 3456' }, { name: 'address', label: 'Address' },
   ] },
   donorCreate: { title: 'Register donor', fields: [
-    { name: 'fullName', label: 'Full name', required: true }, { name: 'sexAtBirth', label: 'Sex at birth', type: 'select', options: ['male', 'female'] },
+    { name: 'fullName', label: 'Full name', required: true }, { name: 'sexAtBirth', label: 'Sex at birth', type: 'select', options: ['male', 'female'], required: true, help: 'Needed for the haemoglobin limits.' },
     { name: 'dateOfBirth', label: 'Date of birth', type: 'date' }, { name: 'ageYears', label: 'Or age in years', type: 'number', help: 'Only if the date is not known. Donors are 17 to 65.' },
     { name: 'donorType', label: 'Donor type', type: 'select', options: ['voluntary', 'family_replacement', 'autologous', 'directed'] }, { name: 'phone', label: 'Phone', type: 'tel', help: 'For example 63 412 3456' }, { name: 'address', label: 'Address' },
   ] },
@@ -68,7 +69,7 @@ const configs: Record<string, { title: string; fields: Field[] }> = {
     { name: 'reason', label: 'Reason', type: 'textarea' }, { name: 'effectiveUntil', label: 'Effective until', type: 'datetime-local' },
   ] },
   donationCreate: { title: 'Register donation', fields: [
-    { name: 'donorId', label: 'Donor ID', required: true }, { name: 'donationType', label: 'Donation type', type: 'select', options: ['whole_blood', 'platelets', 'plasma', 'apheresis'] },
+    { name: 'donorId', label: 'Donor', required: true }, { name: 'forPatientId', label: 'For patient' }, { name: 'donationType', label: 'Donation type', type: 'select', options: ['whole_blood', 'platelets', 'plasma', 'apheresis'] },
     { name: 'collectedAt', label: 'Collected at', type: 'datetime-local', required: true }, { name: 'volumeMl', label: 'Volume (mL)', type: 'number' }, { name: 'notes', label: 'Notes', type: 'textarea' },
   ] },
   screening: { title: 'Record screening evidence', fields: [
@@ -81,7 +82,7 @@ const configs: Record<string, { title: string; fields: Field[] }> = {
     { name: 'decision', label: 'Decision', type: 'select', options: ['qualified', 'deferred', 'rejected'], required: true }, { name: 'reason', label: 'Reason', type: 'textarea' },
   ] },
   unitCreate: { title: 'Register blood unit', fields: [
-    { name: 'donationId', label: 'Qualified donation ID', required: true }, { name: 'unitNumber', label: 'Unit identifier', required: true },
+    { name: 'donationId', label: 'Qualified donation ID', required: true }, { name: 'unitNumber', label: 'Unit number (leave empty)', help: 'Made automatically, for example BU-2026-00012. Type one only for a bag that already has a number.' },
     { name: 'componentType', label: 'Component code', required: true }, { name: 'aboGroup', label: 'ABO group', type: 'select', options: ['', 'A', 'B', 'AB', 'O'] },
     { name: 'rhD', label: 'RhD result', type: 'select', options: ['', 'true', 'false'] }, { name: 'volumeMl', label: 'Volume (mL)', type: 'number' },
     { name: 'collectedAt', label: 'Collected at', type: 'datetime-local' }, { name: 'expiresAt', label: 'Expires at', type: 'datetime-local' }, { name: 'storageLocationId', label: 'Storage location ID' },
@@ -398,7 +399,7 @@ export function BloodBankWorkspace() {
     if (section === 'settings' && has('blood_policies.manage') && item.validationStatus !== 'LOCALLY_APPROVED') items.push({ key: 'approve', label: 'Approve', onSelect: () => void quickAction('Policy approval', 'policies/approve', { policyKey: item.policyKey, expectedVersion: Number(item.version) }, true) });
     return items;
   }
-  const actionItems = (item: Row) => [...rowActionItems(item), ...extraActionItems(item)];
+  const actionItems = (item: Row) => [...rowActionItems(item), ...extraActionItems(item), ...(section === 'units' ? [{ key: 'label', label: 'Print label', onSelect: () => { if (!printUnitLabel(item, facilities.find((x) => x.id === facilityId)?.name ?? '', (text) => code128Svg(text))) setError('The label window was blocked. Allow pop-ups for this site, then try again.'); } }] : [])];
 
   function rowActionItems(item: Row) {
     const state = String(item.status ?? item.eligibilityStatus ?? item.qualificationState ?? item.investigationState ?? '');
@@ -426,7 +427,7 @@ export function BloodBankWorkspace() {
   }
 
   const columns: Record<Section, string[]> = {
-    overview: [], messages: [], donors: ['donorNumber','fullName','sexAtBirth','dateOfBirth','donorType','phone','eligibilityStatus','contactConsent','lastDonationAt'], donorHistory: ['donorNumber','eligibilityStatus','reason','effectiveUntil','assessedByStaffId','assessedAt','supersedesId'], donations: ['donationNumber','donorNumber','donorId','donationType','collectedAt','screeningState','qualificationState','version'], screening: ['donationId','testCode','specimenReference','laboratoryResultId','externalResultReference','interpretation','status','performedAt','recordedAt'], qualificationHistory: ['donationNumber','decision','reason','decidedByStaffId','decidedAt'],
+    overview: [], messages: [], donors: ['donorNumber','fullName','sexAtBirth','dateOfBirth','donorType','phone','eligibilityStatus','contactConsent','lastDonationAt'], donorHistory: ['donorNumber','eligibilityStatus','reason','effectiveUntil','assessedByStaffId','assessedAt','supersedesId'], donations: ['donationNumber','donorNumber','donorName','forPatient','donationType','collectedAt','screeningState','qualificationState','version'], screening: ['donationId','testCode','specimenReference','laboratoryResultId','externalResultReference','interpretation','status','performedAt','recordedAt'], qualificationHistory: ['donationNumber','decision','reason','decidedByStaffId','decidedAt'],
     units: ['unitNumber','componentType','aboGroup','rhD','volumeMl','expiresAt','storageLocationId','status','qualificationState','version'], unitReviewHistory: ['unitNumber','decision','reason','actorStaffId','decidedAt'], requests: ['requestNumber','medicalRecordNumber','patientName','componentType','quantityUnits','priority','status','requestedAt','version'], requestDecisions: ['requestNumber','decision','patientId','reason','actorStaffId','decidedAt'],
     movements: ['bloodUnitId','movementType','fromStatus','toStatus','bloodRequestId','bloodIssueId','reason','occurredAt'],
     crossmatches: ['requestNumber','unitNumber','sampleReference','methodReference','compatibilityInterpretation','validUntil','status','version'], reservations: ['unitNumber','bloodRequestId','patientId','status','expiresAt','reservedAt','version'],

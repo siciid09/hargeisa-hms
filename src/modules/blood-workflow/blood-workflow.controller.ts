@@ -20,6 +20,8 @@ import {
   finalizeCrossmatch,
   getBloodPatientHistory,
   getBloodDonorTraceability,
+  getBloodUnitTrace,
+  getDirectedDonations,
   getBloodWorkflowItem,
   investigateReaction,
   issueBloodUnit,
@@ -66,6 +68,8 @@ function permissionFor(method: string, path: string[]) {
     if (p[0] === 'grouping-results') return PERMISSIONS.BLOOD_GROUPING.READ;
     if (p[0] === 'traceability' && p[1] === 'patients') return PERMISSIONS.BLOOD_TRANSFUSIONS.READ;
     if (p[0] === 'traceability' && p[1] === 'donors') return PERMISSIONS.BLOOD_TRACEABILITY.READ;
+    if (p[0] === 'traceability' && p[1] === 'units') return PERMISSIONS.BLOOD_TRACEABILITY.READ;
+    if (p[0] === 'traceability' && p[1] === 'directed') return PERMISSIONS.BLOOD_DONATIONS.READ;
   }
   if (method === 'POST') {
     if (p.length === 1 && p[0] === 'donors') return PERMISSIONS.BLOOD_DONORS.CREATE;
@@ -162,6 +166,8 @@ export async function bloodWorkflowHandler(req: NextRequest, context: RouteConte
     let result: unknown;
     if (method === 'GET') {
       if (parts[0] === 'traceability' && parts[1] === 'patients' && parts.length === 3) result = await getBloodPatientHistory(scope, facilityId, normalizeRouteId(parts[2], 'patientId'));
+      else if (parts[0] === 'traceability' && parts[1] === 'units' && parts.length === 3) result = await getBloodUnitTrace(scope, facilityId, decodeURIComponent(parts[2]).slice(0, 100));
+      else if (parts[0] === 'traceability' && parts[1] === 'directed' && parts.length === 3) result = await getDirectedDonations(scope, normalizeRouteId(parts[2], 'patientId'));
       else if (parts[0] === 'traceability' && parts[1] === 'donors' && parts.length === 3) result = await getBloodDonorTraceability(scope, facilityId, normalizeRouteId(parts[2], 'donorId'));
       else if (parts.length === 2) result = await getBloodWorkflowItem(scope, facilityId, parts[0], normalizeRouteId(parts[1], 'recordId'));
       else result = await listBloodWorkflow(scope, facilityId, parts[0], url.searchParams);

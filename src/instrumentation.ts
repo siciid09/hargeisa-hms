@@ -29,3 +29,12 @@ export const onRequestError: Instrumentation.onRequestError = (error, request, c
     if (typeof lifecycle?.recordOutcome === 'function') lifecycle.recordOutcome(outcome);
   } catch { /* Diagnostic capture must not change Next.js request handling. */ }
 };
+
+/** Background checks (hand test note 94): every minute, alert when an emergency blood request has waited
+ *  15 minutes. Node.js server only; HMS_BACKGROUND_JOBS=0 switches it off (for example on a test server). */
+export async function register() {
+  if (process.env.NEXT_RUNTIME !== 'nodejs' || process.env.HMS_BACKGROUND_JOBS === '0') return;
+  const { escalateWaitingEmergencyRequests } = await import('./modules/blood-workflow/blood-escalation');
+  const run = () => { escalateWaitingEmergencyRequests().catch((error: unknown) => console.error('[blood-escalation]', error instanceof Error ? error.message : error)); };
+  setInterval(run, 60_000).unref?.();
+}

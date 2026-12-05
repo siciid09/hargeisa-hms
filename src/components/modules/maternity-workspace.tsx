@@ -1,7 +1,7 @@
 'use client';
 import { nowLocalInput } from '@/lib/dates';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
-import { DateField } from '@/components/ui/date-field';
+import { DateField, DateTimeField } from '@/components/ui/date-field';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
@@ -95,9 +95,10 @@ export function MaternityWorkspace() {
       <section aria-label="Pregnancies" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {loading ? <p className="p-6 text-sm text-slate-500">Loading…</p> : error ? <p role="alert" className="p-6 text-sm text-rose-800">{error}</p>
           : rows.length === 0 ? <p className="p-6 text-sm text-slate-500">No pregnancies in this view.</p>
-          : <ul className="divide-y divide-slate-100">{rows.map((p) => <li key={p.id}><button type="button" onClick={() => void open(p.id)} className={`relative flex w-full flex-col gap-1 py-4 pl-6 pr-5 text-left hover:bg-slate-50 ${selected?.id === p.id ? 'bg-emerald-50' : ''}`}>
+          : <ul className="divide-y divide-slate-100">{rows.map((p) => <li key={p.id}><button type="button" onClick={() => void open(p.id)} aria-label={`Open ${p.patientName ?? 'the record'}`} className={`group relative flex w-full flex-col gap-1 py-4 pl-6 pr-24 text-left hover:bg-emerald-50/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 ${selected?.id === p.id ? 'bg-emerald-50' : ''}`}>
+            <span aria-hidden="true" className="absolute right-4 top-1/2 -translate-y-1/2 rounded-xl border border-emerald-800 px-3 py-1.5 text-sm font-bold text-emerald-900 group-hover:bg-emerald-800 group-hover:text-white">Open</span>
             <span aria-hidden="true" className={`absolute inset-y-2 left-2 w-1.5 rounded-full ${(STAGE_LOOK[p.stage] ?? STAGE_LOOK.closed).bar}`} />
-            <span className="flex flex-wrap items-center gap-2"><span className="text-base font-bold text-slate-950">{p.patientName}</span><span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${(STAGE_LOOK[p.stage] ?? STAGE_LOOK.closed).badge}`}>{(STAGE_LOOK[p.stage] ?? STAGE_LOOK.closed).label}</span>{p.highRisk && <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-sm font-bold text-rose-900">High risk</span>}</span>
+            <span className="flex flex-wrap items-center gap-2"><span className="text-base font-bold text-emerald-900 underline decoration-emerald-300 underline-offset-4 group-hover:decoration-emerald-800">{p.patientName}</span><span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${(STAGE_LOOK[p.stage] ?? STAGE_LOOK.closed).badge}`}>{(STAGE_LOOK[p.stage] ?? STAGE_LOOK.closed).label}</span>{p.highRisk && <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-sm font-bold text-rose-900">High risk</span>}</span>
             <span className="text-sm font-semibold text-slate-800">{stageSince(p)}</span>
             <span className="text-sm text-slate-700">{[p.patientMrn, `G${p.gravida ?? '?'} P${p.para ?? '?'}`, p.stage === 'antenatal' || p.stage === 'in_labour' ? `${ga(p.gestationalAge)}` : p.deliveryMode ? human(p.deliveryMode) : '', p.dilationCm != null && p.stage === 'in_labour' ? `${p.dilationCm} cm` : ''].filter(Boolean).join(' · ')}</span>
             {p.alerts.length > 0 && <span className="text-sm font-semibold text-rose-800">{p.alerts[p.alerts.length - 1].message}{p.alerts.length > 1 ? ` (+${p.alerts.length - 1})` : ''}</span>}
@@ -154,11 +155,30 @@ function RegisterDialog({ api, onClose, onDone }: { api: Api; onClose: () => voi
 }
 
 function ActionDialog({ api, pregnancy, action, onClose, onDone }: { api: Api; pregnancy: Pregnancy; action: MaternityAction; onClose: () => void; onDone: (message: string) => void }) {
-  const [v, setV] = useState<Record<string, string>>({ onsetType: 'spontaneous', deliveryMode: 'spontaneous_vaginal', placentaComplete: 'yes', bleedingStatus: 'normal', reason: 'miscarriage', deliveryAt: nowLocalInput(-60_000) });
+  const [v, setV] = useState<Record<string, string>>({ onsetType: 'spontaneous', deliveryMode: 'spontaneous_vaginal', placentaComplete: 'yes', bleedingStatus: 'normal', reason: 'miscarriage', deliveryAt: nowLocalInput(-60_000), maternalCondition: 'Stable' });
   const [babies, setBabies] = useState([{ sexAtBirth: 'female', birthWeightG: '', apgar1: '', apgar5: '', resuscitationRequired: false, vitaminKGiven: true }]);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
-  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setV((x) => ({ ...x, [k]: e.target.value }));
-  const input = (k: string, label: string, type = 'text') => <Field label={label}><input type={type} className={inputClass} value={v[k] ?? ''} onChange={set(k)} /></Field>;
+  // Note 77: each problem is shown under its own box, in plain words.
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => { setV((x) => ({ ...x, [k]: e.target.value })); setFieldErrors((c) => (c[k] ? { ...c, [k]: '' } : c)); };
+  const problem = (k: string) => fieldErrors[k] ? <span role="alert" className="mt-1 block text-sm font-semibold text-rose-800">{fieldErrors[k]}</span> : null;
+  const input = (k: string, label: string, type = 'text') => <Field label={label}><input type={type} aria-invalid={Boolean(fieldErrors[k])} className={`${inputClass} ${fieldErrors[k] ? 'border-rose-600' : ''}`} value={v[k] ?? ''} onChange={set(k)} />{problem(k)}</Field>;
+  const setBaby = (i: number, patch: Partial<(typeof babies)[number]>) => { setBabies(babies.map((x, j) => (j === i ? { ...x, ...patch } : x))); setFieldErrors((c) => Object.fromEntries(Object.entries(c).filter(([key]) => !key.startsWith(`baby${i}.`)))); };
+  function deliveryProblems(): Record<string, string> {
+    const found: Record<string, string> = {};
+    if (!v.deliveryAt) found.deliveryAt = 'Enter the delivery time.';
+    else if (new Date(v.deliveryAt).valueOf() > Date.now() + 60_000) found.deliveryAt = 'The delivery time cannot be in the future.';
+    const loss = Number(v.bloodLoss);
+    if (!v.bloodLoss?.trim() || !Number.isInteger(loss) || loss < 0 || loss > 10000) found.bloodLoss = 'Enter the estimated blood loss in ml (0 to 10000).';
+    babies.forEach((b, i) => {
+      const who = babies.length > 1 ? `Baby ${i + 1}` : 'the baby';
+      const extra = i > 0 ? `, or remove Baby ${i + 1}` : '';
+      const w = Number(b.birthWeightG);
+      if (!b.birthWeightG.trim() || !Number.isInteger(w) || w < 200 || w > 7000) found[`baby${i}.birthWeightG`] = `Enter ${who}'s weight in grams (200 to 7000)${extra}.`;
+      for (const k of ['apgar1', 'apgar5'] as const) { const a = Number(b[k]); if (!b[k].trim() || !Number.isInteger(a) || a < 0 || a > 10) found[`baby${i}.${k}`] = `Enter ${who}'s Apgar score at ${k === 'apgar1' ? '1' : '5'} minute${k === 'apgar1' ? '' : 's'} (0 to 10)${extra}.`; }
+    });
+    return found;
+  }
   function body() {
     const bp = { systolic: numberOrNull(v.systolic ?? ''), diastolic: numberOrNull(v.diastolic ?? '') };
     switch (action) {
@@ -176,6 +196,11 @@ function ActionDialog({ api, pregnancy, action, onClose, onDone }: { api: Api; p
     e.preventDefault();
     const bpProblem = bloodPressureProblem(v.systolic, v.diastolic);
     if (bpProblem) { setError(bpProblem); return; }
+    if (action === 'record_delivery') {
+      const found = deliveryProblems();
+      setFieldErrors(found);
+      if (Object.keys(found).length) { setError(`Check the ${Object.keys(found).length === 1 ? 'box' : `${Object.keys(found).length} boxes`} marked in red.`); return; }
+    }
     setBusy(true); setError('');
     try { const r = await api<{ newAlerts: string[] }>(`/api/v1/maternity/pregnancies/${encodeURIComponent(pregnancy.id)}/actions/${action}`, { method: 'POST', body: JSON.stringify(body()) }, 'The step could not be recorded.');
       onDone(`${MATERNITY_RULES[action].label} recorded.${r.newAlerts.length ? ` Alerts: ${r.newAlerts.join('; ')}` : ''}`); }
@@ -193,9 +218,9 @@ function ActionDialog({ api, pregnancy, action, onClose, onDone }: { api: Api; p
         {input('fetalHeartRate', 'Fetal heart rate', 'number')}{bpFields}</>}
       {action === 'labour_progress' && <>{input('cervicalDilationCm', 'Cervical dilation (cm)', 'number')}{input('fetalHeartRate', 'Fetal heart rate', 'number')}{input('contractions', 'Contractions per 10 min', 'number')}
         <Field label="Liquor"><select className={inputClass} value={v.liquor ?? ''} onChange={set('liquor')}><option value="">—</option>{['intact', 'clear', 'meconium', 'blood', 'absent'].map((x) => <option key={x} value={x}>{human(x)}</option>)}</select></Field>{bpFields}</>}
-      {action === 'record_delivery' && <>{input('deliveryAt', 'Delivery time', 'datetime-local')}<Field label="Mode"><select className={inputClass} value={v.deliveryMode} onChange={set('deliveryMode')}>{DELIVERY_MODES.map((m) => <option key={m} value={m}>{human(m)}</option>)}</select></Field>
+      {action === 'record_delivery' && <><Field label="Delivery time"><DateTimeField value={v.deliveryAt ?? ''} max={nowLocalInput()} onChange={(next) => { setV((x) => ({ ...x, deliveryAt: next })); setFieldErrors((c) => ({ ...c, deliveryAt: '' })); }} />{problem('deliveryAt')}</Field><Field label="Mode"><select className={inputClass} value={v.deliveryMode} onChange={set('deliveryMode')}>{DELIVERY_MODES.map((m) => <option key={m} value={m}>{human(m)}</option>)}</select></Field>
         {input('bloodLoss', 'Estimated blood loss (ml)', 'number')}<Field label="Placenta complete"><select className={inputClass} value={v.placentaComplete} onChange={set('placentaComplete')}><option value="yes">Yes</option><option value="no">No</option></select></Field>
-        <Field label="Perineal tear"><select className={inputClass} value={v.tear ?? ''} onChange={set('tear')}><option value="">None recorded</option><option value="none">Intact</option>{['1', '2', '3', '4'].map((d) => <option key={d} value={d}>Degree {d}</option>)}</select></Field>{input('maternalCondition', 'Maternal condition')}</>}
+        <Field label="Perineal tear"><select className={inputClass} value={v.tear ?? ''} onChange={set('tear')}><option value="">None recorded</option><option value="none">Intact</option>{['1', '2', '3', '4'].map((d) => <option key={d} value={d}>Degree {d}</option>)}</select></Field><Field label="Mother's condition"><select className={inputClass} value={v.maternalCondition} onChange={set('maternalCondition')}>{['Stable', 'Needs close monitoring', 'Critical: transferred or in ICU'].map((c) => <option key={c} value={c}>{c}</option>)}</select></Field></>}
       {action === 'postnatal_check' && <>{bpFields}{input('pulse', 'Pulse', 'number')}{input('temperature', 'Temperature (°C)', 'number')}
         <Field label="Bleeding"><select className={inputClass} value={v.bleedingStatus} onChange={set('bleedingStatus')}><option value="normal">Normal</option><option value="minimal">Minimal</option><option value="heavy">Heavy</option></select></Field>
         <Field label="Uterus"><select className={inputClass} value={v.uterineInvolution ?? ''} onChange={set('uterineInvolution')}><option value="">—</option><option value="well_contracted">Well contracted</option><option value="boggy">Boggy</option></select></Field>
@@ -205,12 +230,15 @@ function ActionDialog({ api, pregnancy, action, onClose, onDone }: { api: Api; p
         <Field label="Contraception counselling"><select className={inputClass} value={v.contraception ?? ''} onChange={set('contraception')}><option value="">Choose</option><option value="yes">Given</option><option value="no">Not given</option></select></Field></>}
       {action === 'close' && <><Field label="Reason"><select className={inputClass} value={v.reason} onChange={set('reason')}>{['miscarriage', 'termination', 'ectopic', 'transferred_out', 'delivered_elsewhere', 'entered_in_error', 'other'].map((r) => <option key={r} value={r}>{human(r)}</option>)}</select></Field>{input('details', 'Details')}</>}
     </div>
-    {action === 'record_delivery' && <div className="space-y-2">{babies.map((b, i) => <div key={i} className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-4">
-      <Field label={`Baby ${i + 1} sex`}><select className={inputClass} value={b.sexAtBirth} onChange={(e) => setBabies(babies.map((x, j) => j === i ? { ...x, sexAtBirth: e.target.value } : x))}><option value="female">Female</option><option value="male">Male</option><option value="indeterminate">Indeterminate</option></select></Field>
-      {(['birthWeightG', 'apgar1', 'apgar5'] as const).map((k) => <Field key={k} label={k === 'birthWeightG' ? 'Weight (g)' : k === 'apgar1' ? 'Apgar 1 min' : 'Apgar 5 min'}><input type="number" className={inputClass} value={b[k]} onChange={(e) => setBabies(babies.map((x, j) => j === i ? { ...x, [k]: e.target.value } : x))} /></Field>)}
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={b.resuscitationRequired} onChange={(e) => setBabies(babies.map((x, j) => j === i ? { ...x, resuscitationRequired: e.target.checked } : x))} />Resuscitation</label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={b.vitaminKGiven} onChange={(e) => setBabies(babies.map((x, j) => j === i ? { ...x, vitaminKGiven: e.target.checked } : x))} />Vitamin K given</label>
-    </div>)}<button type="button" onClick={() => setBabies([...babies, { sexAtBirth: 'female', birthWeightG: '', apgar1: '', apgar5: '', resuscitationRequired: false, vitaminKGiven: true }])} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-confirm`}>Add another baby</button></div>}
+    {action === 'record_delivery' && <div className="space-y-3">{babies.map((b, i) => <fieldset key={i} className="relative grid gap-3 rounded-2xl border border-slate-200 p-4 pl-6 sm:grid-cols-4">
+      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-2 rounded-l-2xl bg-violet-700" />
+      <legend className="px-1 text-base font-bold text-slate-950">Baby {i + 1}</legend>
+      <Field label="Sex"><select className={inputClass} value={b.sexAtBirth} onChange={(e) => setBaby(i, { sexAtBirth: e.target.value })}><option value="female">Female</option><option value="male">Male</option><option value="indeterminate">Indeterminate</option></select></Field>
+      {(['birthWeightG', 'apgar1', 'apgar5'] as const).map((k) => <Field key={k} label={k === 'birthWeightG' ? 'Weight (g)' : k === 'apgar1' ? 'Apgar 1 min' : 'Apgar 5 min'}><input type="number" inputMode="numeric" aria-invalid={Boolean(fieldErrors[`baby${i}.${k}`])} className={`${inputClass} ${fieldErrors[`baby${i}.${k}`] ? 'border-rose-600' : ''}`} value={b[k]} onChange={(e) => setBaby(i, { [k]: e.target.value })} />{problem(`baby${i}.${k}`)}</Field>)}
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={b.resuscitationRequired} onChange={(e) => setBaby(i, { resuscitationRequired: e.target.checked })} />Resuscitation</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={b.vitaminKGiven} onChange={(e) => setBaby(i, { vitaminKGiven: e.target.checked })} />Vitamin K given</label>
+      {i > 0 && <button type="button" onClick={() => { setBabies(babies.filter((_, j) => j !== i)); setFieldErrors({}); }} className="min-h-10 self-end rounded-xl border border-rose-300 bg-white px-4 text-sm font-bold text-rose-800 hover:bg-rose-50 sm:col-start-4">Remove Baby {i + 1}</button>}
+    </fieldset>)}<button type="button" onClick={() => setBabies([...babies, { sexAtBirth: 'female', birthWeightG: '', apgar1: '', apgar5: '', resuscitationRequired: false, vitaminKGiven: true }])} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-confirm`}>Add another baby</button></div>}
     {action !== 'discharge' && action !== 'close' && <Field label="Notes"><textarea className={`${inputClass} min-h-16 py-2`} value={v.notes ?? ''} onChange={set('notes')} /></Field>}
     <button type="submit" disabled={busy} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>{busy ? 'Saving…' : 'Save'}</button>
   </form></Modal>;

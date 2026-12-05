@@ -2,7 +2,8 @@
 
 // A dropdown you can type in to search (hand test note 43). Only a listed choice can be picked; an
 // empty choice clears it. Arrow keys, Enter and Escape work like in a normal dropdown.
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useFloating } from '@/components/ui/use-floating';
 
 export type SearchOption = { value: string; label: string; hint?: string };
 
@@ -17,6 +18,8 @@ export function SearchSelect({ label, options, value, onChange, emptyLabel = 'Al
   const found = options.filter((o) => words.every((w) => `${o.label} ${o.hint ?? ''}`.toLowerCase().includes(w)));
   const list: SearchOption[] = words.length ? found : [{ value: '', label: emptyLabel }, ...found];
   const active = Math.min(at, Math.max(list.length - 1, 0));
+  const closeList = useCallback(() => { setOpen(false); setTerm(''); }, []);
+  const floating = useFloating(box, open, closeList, 280, 'left', true);
 
   useEffect(() => {
     if (!open) return;
@@ -43,7 +46,7 @@ export function SearchSelect({ label, options, value, onChange, emptyLabel = 'Al
         else if (event.key === 'Tab') { setOpen(false); setTerm(''); }
       }} />
     <span aria-hidden="true" className="pointer-events-none absolute bottom-3 right-3 text-xs text-slate-600">▾</span>
-    {open && <ul id={`${id}-list`} role="listbox" aria-label={label} className="absolute left-0 right-0 top-full z-40 mt-1 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+    {open && <ul id={`${id}-list`} role="listbox" aria-label={label} data-floating-panel="" style={{ ...floating, maxHeight: Math.min(Number(floating.maxHeight) || 256, 256) }} className="overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
       {loading ? <li className="px-3 py-2 text-sm text-slate-600">Loading…</li>
         : error ? <li role="alert" className="px-3 py-2 text-sm text-rose-800">{error}</li>
         : list.length === 0 ? <li className="px-3 py-2 text-sm text-slate-600">Nothing found.</li>

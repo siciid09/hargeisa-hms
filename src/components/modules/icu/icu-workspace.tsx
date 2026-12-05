@@ -1654,7 +1654,7 @@ export function IcuWorkspace() {
         <Metric label="ICU beds" value={bedCensusReady ? unitBeds.length : null} hint={bedCensusReady ? selectedUnit?.name ?? 'Selected unit' : 'Waiting for bed data'}/>
         <Metric label="Occupied beds" value={bedCensusReady ? occupiedCount : null}/>
         <Metric label="Available beds" value={bedCensusReady ? availableCount : null} hint={bedCensusReady ? 'Free and ready' : 'Waiting for bed data'}/>
-        {canReadStays && <Metric label="Patients in ICU" value={stayMetricsReady ? currentStays.length : null}/>}
+        {canReadStays && <Metric label="Patients in ICU" value={stayMetricsReady ? currentStays.length : null} hint={stayMetricsReady && listedStays.length > currentStays.length ? `${listedStays.length - currentStays.length} waiting to come in` : undefined}/>}
       </section>}
 
       {units.state === 'error' && units.data.length > 0 && <p className="-mt-3 text-sm text-amber-800" role="status">The ICU unit list could not be refreshed; the last loaded selection remains in use.</p>}
@@ -1696,7 +1696,7 @@ export function IcuWorkspace() {
         </>}
       </Panel>}
 
-      {canReadStays && <Panel title="ICU stays" description={selectedUnit ? `Current stays in ${selectedUnit.name ?? selectedUnit.code ?? 'the selected unit'}` : canShowUnfilteredStays ? 'Current stays across the organization' : 'Current stays in the selected unit'} right={<span className="text-xs text-slate-500">{stayMetricsReady ? `${currentStays.length} stays` : 'Loading'}</span>}>
+      {canReadStays && <Panel title="ICU stays" description={selectedUnit ? `Current stays in ${selectedUnit.name ?? selectedUnit.code ?? 'the selected unit'}` : canShowUnfilteredStays ? 'Current stays across the organization' : 'Current stays in the selected unit'} right={<span className="text-sm text-slate-700">{stayMetricsReady ? `${currentStays.length} in ICU · ${listedStays.length - currentStays.length} waiting` : 'Loading'}</span>}>
         <ResourceMessage resource={stays} label="active ICU stays" retry={retry}/>
         {stays.state === 'error' && stays.data.length > 0 && <p className="mb-3 text-xs text-amber-800">Showing the last loaded stay data.</p>}
         {stays.state === 'ready' && listedStays.length === 0 && (selectedUnitIdForDisplay !== '' || canShowUnfilteredStays) && <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">No current ICU stays are listed for this unit.</div>}
