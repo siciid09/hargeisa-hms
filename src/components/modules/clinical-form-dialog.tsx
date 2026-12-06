@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { DateField, DateTimeField } from '@/components/ui/date-field';
+import { StaffPicker, type PickedStaff } from '@/components/ui/staff-picker';
 
 export type ClinicalOption = { value: string; label: string; data?: Record<string, unknown> };
 export type ClinicalField = {
   name: string;
   label: string;
-  type?: 'text' | 'number' | 'textarea' | 'select' | 'datetime-local' | 'date' | 'checkbox';
+  type?: 'text' | 'number' | 'textarea' | 'select' | 'datetime-local' | 'date' | 'checkbox' | 'staff';
   required?: boolean;
   help?: string;
   options?: ClinicalOption[] | ((values: Record<string, string | boolean>) => ClinicalOption[]);
@@ -19,6 +20,10 @@ export type ClinicalField = {
   more?: boolean;
   /** Long lists: a search box filters the options. */
   searchable?: boolean;
+  /** type 'staff': the server-searched staff picker. Only people with one of these role codes. */
+  roles?: string[];
+  /** type 'staff': where the chosen person's name is in the starting values (for editing). */
+  nameKeys?: string[];
 };
 
 type ClinicalFormDialogProps = {
@@ -33,6 +38,8 @@ type ClinicalFormDialogProps = {
   error?: string;
   onClose: () => void;
   onSubmit: (values: Record<string, string | boolean | number>) => Promise<void>;
+  /** Needed for staff fields. */
+  token?: string;
 };
 
 function initialInputValue(value: unknown, fieldType: ClinicalField['type']): string | boolean {
@@ -50,8 +57,14 @@ function initialInputValue(value: unknown, fieldType: ClinicalField['type']): st
   return text;
 }
 
-export function ClinicalFormDialog({ title, description, alert, fields, initialValues = {}, submitLabel, busy = false, error = '', onClose, onSubmit }: ClinicalFormDialogProps) {
+export function ClinicalFormDialog({ title, description, alert, fields, initialValues = {}, submitLabel, busy = false, error = '', onClose, onSubmit, token = '' }: ClinicalFormDialogProps) {
   const [values, setValues] = useState<Record<string, string | boolean>>(() => Object.fromEntries(fields.map((field) => [field.name, initialInputValue(initialValues[field.name], field.type)])));
+  const [picked, setPicked] = useState<Record<string, PickedStaff | null>>(() => Object.fromEntries(fields.filter((field) => field.type === 'staff').map((field) => {
+    const id = initialValues[field.name];
+    if (typeof id !== 'string' || !id) return [field.name, null];
+    const name = (field.nameKeys ?? []).map((key) => initialValues[key]).find((v) => typeof v === 'string' && v.trim());
+    return [field.name, { id, name: typeof name === 'string' ? name : 'Current staff member', detail: '' }];
+  })));
   const [optionSearch, setOptionSearch] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   // Starting values can arrive after the dialog opened (e.g. the visit list was still loading):
@@ -123,6 +136,7 @@ export function ClinicalFormDialog({ title, description, alert, fields, initialV
         {(() => { const renderField = (field: ClinicalField) => {
           const baseClass = 'mt-1.5 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
           if (field.type === 'checkbox') return <label key={field.name} className="flex min-h-10 items-start gap-2.5 text-sm text-slate-700"><input type="checkbox" checked={values[field.name] === true} onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.checked }))} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600"/><span><span className="font-medium text-slate-800">{field.label}</span>{field.help && <span className="mt-0.5 block text-xs text-slate-500">{field.help}</span>}</span></label>;
+          if (field.type === 'staff') return <div key={field.name}><StaffPicker token={token} label={field.label} required={field.required} roles={field.roles} recent={`form-${field.name}`} value={picked[field.name] ?? null} onChange={(person) => { setPicked((current) => ({ ...current, [field.name]: person })); setValues((current) => ({ ...current, [field.name]: person?.id ?? '' })); }} />{field.help && <span className="mt-1 block text-xs text-slate-500">{field.help}</span>}</div>;
           const allOptions = typeof field.options === 'function' ? field.options(values) : field.options;
           const term = (optionSearch[field.name] ?? '').trim().toLowerCase();
           const options = field.searchable && term ? (allOptions ?? []).filter((option) => option.value === values[field.name] || option.label.toLowerCase().includes(term)) : allOptions;

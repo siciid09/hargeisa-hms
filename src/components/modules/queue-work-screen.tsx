@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { RecordLink } from '@/components/ui/record-link';
+import { StaffPicker, type PickedStaff } from '@/components/ui/staff-picker';
 import {
   CONSULT_OUTCOMES,
   CONSULT_OUTCOME_RULES,
@@ -29,7 +30,7 @@ import {
   type QueueServicePoint,
 } from '@/modules/queue-entries/queue-entry.workflow';
 
-type Queue = { id: string; name: string; active: boolean; servicePoint: string | null; facilityId: string };
+type Queue = { id: string; name: string; active: boolean; servicePoint: string | null; facilityId: string; departmentId?: string | null };
 type Entry = {
   id: string; queueId: string; queueName: string | null; patientId: string; patientName: string | null; patientMrn: string | null;
   ticketNumber: string | null; priority: QueuePriority; status: string; assignedStaffId: string | null; assignedStaffName: string | null;
@@ -44,7 +45,6 @@ type Board = {
   entries: Entry[];
 };
 type Patient = { id: string; medical_record_number: string; first_name: string; middle_name: string | null; last_name: string | null; preferred_name: string | null };
-type StaffOption = { id: string; name: string; title: string | null };
 type FinishResult = { entry: Entry; sentTo: { outcome: string; queueName: string; ticketNumber: string | null; alreadyQueued: boolean; returnsToDoctor?: boolean }[] };
 
 const REFRESH_MS = 15_000;
@@ -244,7 +244,7 @@ export function QueueWorkScreen() {
       </div>
     </section>}
 
-    {checkInOpen && queue && <CheckIn api={api} queue={queue} onDone={(entry) => { setCheckInOpen(false); setNotice(`${entry.patientName ?? 'Patient'} checked in — ticket ${entry.ticketNumber}${entry.assignedStaffName ? ` for ${entry.assignedStaffName}` : ''}.`); setTick((value) => value + 1); }} />}
+    {checkInOpen && queue && <CheckIn api={api} token={token ?? ''} queue={queue} onDone={(entry) => { setCheckInOpen(false); setNotice(`${entry.patientName ?? 'Patient'} checked in — ticket ${entry.ticketNumber}${entry.assignedStaffName ? ` for ${entry.assignedStaffName}` : ''}.`); setTick((value) => value + 1); }} />}
 
     {allowing && <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/40 p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setAllowing(null); }}>
       <form role="dialog" aria-modal="true" aria-label="Allow without payment" onSubmit={(e) => { e.preventDefault(); void allowUnpaid(); }} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
@@ -447,7 +447,7 @@ function FinishConsult({ api, entry, onCancel, onDone }: { api: Api; entry: Entr
   </div>;
 }
 
-function CheckIn({ api, queue, onDone }: { api: Api; queue: Queue; onDone: (entry: Entry) => void }) {
+function CheckIn({ api, token, queue, onDone }: { api: Api; token: string; queue: Queue; onDone: (entry: Entry) => void }) {
   const [term, setTerm] = useState('');
   const [matches, setMatches] = useState<Patient[]>([]);
   const [patient, setPatient] = useState<Patient | null>(null);
@@ -456,18 +456,12 @@ function CheckIn({ api, queue, onDone }: { api: Api; queue: Queue; onDone: (entr
   const [reasonText, setReasonText] = useState('');
   const [appointments, setAppointments] = useState<TodayAppointment[]>([]);
   const [appointmentsTick, setAppointmentsTick] = useState(0);
-  const [staff, setStaff] = useState<StaffOption[]>([]);
-  const [staffId, setStaffId] = useState('');
+  const [doctor, setDoctor] = useState<PickedStaff | null>(null);
+  const staffId = doctor?.id ?? '';
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!CONSULT_POINTS.has(queue.servicePoint ?? '')) return;
-    const controller = new AbortController();
-    api<StaffOption[]>(`/api/v1/queues/${encodeURIComponent(queue.id)}/staff`, { signal: controller.signal }).then(setStaff).catch(() => setStaff([]));
-    return () => controller.abort();
-  }, [api, queue]);
 
   useEffect(() => {
     const text = term.trim();
@@ -535,11 +529,7 @@ function CheckIn({ api, queue, onDone }: { api: Api; queue: Queue; onDone: (entr
         {visible.length > 0 && <ul className="mt-1 max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 bg-white">{visible.map((match) => <li key={match.id}><button type="button" onClick={() => setPatient(match)} className="w-full px-3 py-3 text-left text-base hover:bg-slate-50">{patientLabel(match)} <span className="text-sm text-slate-500">MRN {match.medical_record_number}</span></button></li>)}</ul>}
       </div>}
     <div className="grid gap-3 sm:grid-cols-3">
-      {CONSULT_POINTS.has(queue.servicePoint ?? '') && <label className="block text-sm font-semibold text-slate-800">Doctor
-        <select className={`${input} mt-1`} value={staffId} onChange={(event) => setStaffId(event.target.value)}>
-          <option value="">Next available doctor</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.name}{s.title ? ` — ${s.title}` : ''}</option>)}
-        </select>
-      </label>}
+      {CONSULT_POINTS.has(queue.servicePoint ?? '') && <div><StaffPicker token={token} label="Doctor" roles={[...CLINICIAN_ROLES]} departmentId={queue.departmentId ?? null} recent="queue-doctor" emptyLabel="Next available doctor: or type a name" value={doctor} onChange={setDoctor} /></div>}
       <label className="block text-sm font-semibold text-slate-800">Priority
         <select className={`${input} mt-1`} value={priority} onChange={(event) => setPriority(event.target.value as QueuePriority)}>
           <option value="routine">Routine</option><option value="urgent">Urgent</option><option value="emergency">Emergency</option>

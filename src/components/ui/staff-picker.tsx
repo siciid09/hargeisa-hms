@@ -19,11 +19,12 @@ function remember(key: string, person: Found) {
   try { localStorage.setItem(recentKey(key), JSON.stringify([person, ...readRecent(key).filter((x) => x.id !== person.id)].slice(0, RECENT_MAX))); } catch { /* storage may be blocked */ }
 }
 
-export function StaffPicker({ token, label, name, value, onChange, roles, recent = 'any', required = false, emptyLabel = 'Type a name, title or department', error, id: idProp }: {
+export function StaffPicker({ token, label, name, value, onChange, roles, recent = 'any', required = false, emptyLabel = 'Type a name, title or department', error, id: idProp, departmentId }: {
   token: string; label: string; name?: string; value: PickedStaff | null; onChange: (person: PickedStaff | null) => void;
   /** Role codes; only people with one of these roles are offered. */
   roles?: string[]; /** Separate recent lists per job, e.g. 'surgeon', 'anaesthetist'. */ recent?: string;
   required?: boolean; emptyLabel?: string; error?: string; id?: string;
+  /** Only staff assigned to this department (e.g. a clinic queue's doctors). */ departmentId?: string | null;
 }) {
   const autoId = useId();
   const id = idProp ?? autoId;
@@ -42,7 +43,7 @@ export function StaffPicker({ token, label, name, value, onChange, roles, recent
     const q = term.trim();
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      const params = new URLSearchParams({ limit: '20', ...(q ? { q } : {}), ...(roleParam ? { roles: roleParam } : {}) });
+      const params = new URLSearchParams({ limit: '20', ...(q ? { q } : {}), ...(roleParam ? { roles: roleParam } : {}), ...(departmentId ? { departmentId } : {}) });
       fetch(`/api/v1/staff-directory?${params}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: controller.signal })
         .then((r) => r.json())
         .then((body: { success?: boolean; data?: Array<{ id: string; name: string; title: string | null; roles?: string[]; departments?: Array<{ name: string }>; onDuty?: boolean }>; error?: { message?: string } }) => {
@@ -52,7 +53,7 @@ export function StaffPicker({ token, label, name, value, onChange, roles, recent
         .catch((cause) => { if (!controller.signal.aborted) setFound({ q, rows: [], error: cause instanceof Error ? cause.message : 'Staff could not be searched.' }); });
     }, q ? 250 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [open, roleParam, term, token]);
+  }, [open, roleParam, term, token, departmentId]);
 
   const q = term.trim();
   const list = useMemo(() => {

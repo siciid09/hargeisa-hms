@@ -25,7 +25,7 @@ test('reception checks a patient in for the next available doctor; failures say 
     await page.getByRole('button', { name: 'Check in patient' }).click();
     await form.getByLabel('Patient').fill(name);
     await form.getByRole('button', { name: new RegExp(name) }).click();
-    await expect(form.getByLabel('Doctor')).toHaveValue(''); // Next available doctor
+    await expect(form.getByRole('combobox', { name: 'Doctor' })).toHaveValue(''); // Next available doctor
   };
   const give = form.getByRole('button', { name: 'Check in and give ticket' });
   const join = `**/api/v1/queues/${queueId}/actions/join`;

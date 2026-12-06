@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { humanizeLabel } from '@/lib/labels';
 import { RevealMarker } from '@/components/ui/use-reveal';
+import { StaffPicker, type PickedStaff } from '@/components/ui/staff-picker';
 import { useOpenFromUrl, RecordLink } from '@/components/ui/record-link';
 
 type Handover = {
@@ -15,7 +16,6 @@ type Handover = {
   pendingItems: string | null; acknowledgedAt: string | null; isForMe: boolean; isFromMe: boolean;
 };
 type Patient = { id: string; medical_record_number: string; first_name: string; middle_name: string | null; last_name: string | null; preferred_name: string | null };
-type Staff = { id: string; displayName?: string | null; firstName?: string | null; lastName?: string | null; professionalTitle?: string | null };
 type Envelope<T> = { success: boolean; data?: T; meta?: { total: number; totalPages: number; staffLinked?: boolean }; error?: { message?: string } };
 
 const TABS: Array<{ label: string; box: string; pending?: string }> = [
@@ -42,7 +42,6 @@ function when(value: string | null | undefined) {
   return Number.isNaN(parsed.valueOf()) ? '—' : new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
 }
 function patientLabel(patient: Patient) { return patient.preferred_name?.trim() || [patient.first_name, patient.middle_name, patient.last_name].filter(Boolean).join(' '); }
-function staffLabel(staff: Staff) { return staff.displayName?.trim() || [staff.firstName, staff.lastName].filter(Boolean).join(' ') || 'Staff member'; }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block min-w-0"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</span>{children}</label>;
 }
@@ -164,24 +163,21 @@ export function ClinicalHandoversWorkspace() {
       </aside>
     </div>
     {!meta.staffLinked && <p className="text-xs text-slate-500">Your account is not linked to a staff record, so “For me” and “Sent by me” are unavailable.</p>}
-    {createOpen && <SendHandoverDialog api={api} onClose={() => setCreateOpen(false)} onSent={() => { setCreateOpen(false); setTab(2); setPage(1); setNotice('Handover sent.'); setReload((value) => value + 1); }} />}
+    {createOpen && <SendHandoverDialog api={api} token={token ?? ''} onClose={() => setCreateOpen(false)} onSent={() => { setCreateOpen(false); setTab(2); setPage(1); setNotice('Handover sent.'); setReload((value) => value + 1); }} />}
   </DsPage>;
 }
 
 type Api = <T>(path: string, init?: RequestInit, fallback?: string) => Promise<Envelope<T>>;
 
-function SendHandoverDialog({ api, onClose, onSent }: { api: Api; onClose: () => void; onSent: () => void }) {
+function SendHandoverDialog({ api, token, onClose, onSent }: { api: Api; token: string; onClose: () => void; onSent: () => void }) {
   const [patientQuery, setPatientQuery] = useState('');
   const [matches, setMatches] = useState<Patient[]>([]);
   const [patient, setPatient] = useState<Patient | null>(null);
-  const [staff, setStaff] = useState<Staff[]>([]);
+  const [recipient, setRecipient] = useState<PickedStaff | null>(null);
   const [form, setForm] = useState({ toStaffId: '', handoverType: 'shift', situation: '', background: '', assessment: '', recommendation: '', pendingItems: '' });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    api<Staff[]>('/api/v1/staff?page=1&limit=100&employmentStatus=active').then((result) => setStaff(result.data ?? [])).catch(() => setStaff([]));
-  }, [api]);
   useEffect(() => {
     const term = patientQuery.trim();
     if (term.length < 2 || patient) return;
@@ -225,7 +221,7 @@ function SendHandoverDialog({ api, onClose, onSent }: { api: Api; onClose: () =>
               {visibleMatches.length > 0 && <ul className="mt-2 max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">{visibleMatches.map((match) => <li key={match.id}><button type="button" onClick={() => setPatient(match)} className="w-full px-3 py-2.5 text-left text-sm hover:bg-slate-50"><span className="font-medium">{patientLabel(match)}</span> <span className="text-slate-500">MRN {match.medical_record_number}</span></button></li>)}</ul>}</>}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Receiving staff"><select className={inputClass} value={form.toStaffId} onChange={set('toStaffId')}><option value="">Choose recipient</option>{staff.map((member) => <option key={member.id} value={member.id}>{staffLabel(member)}{member.professionalTitle ? ` · ${member.professionalTitle}` : ''}</option>)}</select></Field>
+          <StaffPicker token={token} label="Receiving staff" required recent="handover" emptyLabel="Choose recipient: type a name, title or department" value={recipient} onChange={(person) => { setRecipient(person); setForm((current) => ({ ...current, toStaffId: person?.id ?? '' })); }} />
           <Field label="Handover type"><select className={inputClass} value={form.handoverType} onChange={set('handoverType')}>{TYPES.map((type) => <option key={type} value={type}>{human(type)}</option>)}</select></Field>
         </div>
         <Field label="Situation"><textarea className={`${inputClass} min-h-20 py-2`} maxLength={4000} value={form.situation} onChange={set('situation')} /></Field>

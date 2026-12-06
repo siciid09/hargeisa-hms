@@ -36,13 +36,13 @@ test('admit a new patient from the profile; simpler visit form', async ({ page }
   const form = page.getByRole('dialog', { name: 'Create encounter' });
   await expect(form.getByLabel(/^Status/)).toHaveCount(0);
   await expect(form.getByText('More details')).toBeVisible();
-  const clinicianList = form.getByRole('combobox', { name: /^Attending clinician/ });
-  await expect.poll(async () => clinicianList.locator('option').count(), { timeout: 30_000 }).toBeGreaterThan(1);
-  const staff = await clinicianList.locator('option').allTextContents();
-  expect(staff.length).toBeGreaterThan(1);
-  for (const name of staff.slice(1)) expect(name).not.toMatch(/cashier|billing|reception|account|admin/i);
-  await form.getByLabel('Search attending clinician').fill('TEST-Doctor');
-  const filtered = await form.getByRole('combobox', { name: /^Attending clinician/ }).locator('option').allTextContents();
-  expect(filtered.slice(1).every((name) => /TEST-Doctor/i.test(name))).toBe(true);
+  // The staff picker (searches the server; clinicians only).
+  const clinician = form.getByRole('combobox', { name: 'Attending clinician' });
+  await clinician.click(); await clinician.fill('TEST-');
+  const options = page.getByRole('listbox', { name: 'Attending clinician' }).getByRole('option');
+  await expect(options.first()).toBeVisible({ timeout: 30_000 });
+  for (const name of await options.allTextContents()) expect(name).not.toMatch(/Cashier|Billing Officer|Receptionist|Administrator/);
+  await clinician.fill('TEST-Doctor');
+  await expect.poll(async () => (await options.allTextContents()).length > 0 && (await options.allTextContents()).every((name) => /TEST-Doctor/i.test(name)), { timeout: 30_000 }).toBe(true);
   expect(problems).toEqual([]);
 });
