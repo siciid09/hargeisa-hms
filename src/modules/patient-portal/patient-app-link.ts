@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { getAuthenticatedUserId } from '@/lib/auth';
 import { requirePermission } from '@/lib/authorization';
 import { query, transaction } from '@/lib/database';
+import type { PoolClient } from 'pg';
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 import { assertNotLocked, clearBucket, recordAttempt } from '@/lib/login-rate-limit';
 import { errorResponse, successResponse } from '@/lib/response';
@@ -101,6 +102,28 @@ export async function unlinkApp(auth: Auth, patientId: string, raw: unknown) {
   });
 }
 
+/** Uses an open code for this app user inside the caller's transaction: marks it used, links the record and
+ *  writes the audit row. Returns null (nothing changed) when the code is wrong, used, expired, revoked, or the
+ *  record is already linked to another login. Shared by "link my record" and sign-up with a code. */
+export async function useCodeInTransaction(client: PoolClient, appUserId: string, code: string, audit: Record<string, unknown>) {
+  const found = await client.query<{ id: string; organization_id: string; patient_id: string; created_by_user_id: string }>(`SELECT id, organization_id, patient_id, created_by_user_id FROM hms.patient_app_link_codes
+    WHERE code_hash = $1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now() FOR UPDATE`, [hashLinkCode(code)]);
+  const row = found.rows[0];
+  if (!row) return null;
+  const taken = await client.query(`SELECT 1 FROM hms.patient_user_links WHERE patient_id = $1 AND active AND relationship_type = 'self'`, [row.patient_id]);
+  if (taken.rowCount) return null; // linked to someone else meanwhile: same answer as a wrong code
+  await client.query('UPDATE hms.patient_app_link_codes SET used_at = now(), used_by_user_id = $2 WHERE id = $1', [row.id, appUserId]);
+  const link = await client.query<{ id: string }>(`INSERT INTO hms.patient_user_links (organization_id, user_id, patient_id, relationship_type, active, linked_method, linked_by_user_id, linked_at, link_code_id, unlinked_at, unlinked_by_user_id, unlink_reason)
+    VALUES ($1, $2, $3, 'self', true, 'reception_code', $4, now(), $5, NULL, NULL, NULL)
+    ON CONFLICT (user_id, patient_id) DO UPDATE SET active = true, linked_method = 'reception_code', linked_by_user_id = EXCLUDED.linked_by_user_id, linked_at = now(),
+      link_code_id = EXCLUDED.link_code_id, unlinked_at = NULL, unlinked_by_user_id = NULL, unlink_reason = NULL, updated_at = now()
+    RETURNING id`, [row.organization_id, appUserId, row.patient_id, row.created_by_user_id, row.id]);
+  // The patient has no staff record, so the audit row is written directly with their app user.
+  await client.query(`INSERT INTO hms.audit_logs (organization_id, user_id, patient_id, action, entity_type, entity_id, new_values)
+    VALUES ($1, $2, $3, 'patient_app.linked', 'patient_user_links', $4, $5::jsonb)`, [row.organization_id, appUserId, row.patient_id, link.rows[0].id, JSON.stringify({ ...audit, codeId: row.id })]);
+  return { patientId: row.patient_id, organizationId: row.organization_id };
+}
+
 const linkSchema = z.object({ code: z.string().trim().min(4).max(20) }).strict();
 /** The patient types the code in the app. */
 export async function linkWithCode(authUserId: string, raw: unknown) {
@@ -115,23 +138,7 @@ export async function linkWithCode(authUserId: string, raw: unknown) {
   const outcome = await transaction(async (client) => {
     const already = await client.query(`SELECT 1 FROM hms.patient_user_links WHERE user_id = $1 AND active AND relationship_type = 'self'`, [appUserId]);
     if (already.rowCount) throw new ConflictError('This app login is already linked to a hospital record.');
-    const found = await client.query<{ id: string; organization_id: string; patient_id: string }>(`SELECT id, organization_id, patient_id FROM hms.patient_app_link_codes
-      WHERE code_hash = $1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now() FOR UPDATE`, [hashLinkCode(parsed.data.code)]);
-    const code = found.rows[0];
-    if (!code) return null;
-    const taken = await client.query(`SELECT 1 FROM hms.patient_user_links WHERE patient_id = $1 AND active AND relationship_type = 'self'`, [code.patient_id]);
-    if (taken.rowCount) return null; // linked to someone else meanwhile: same answer as a wrong code
-    await client.query('UPDATE hms.patient_app_link_codes SET used_at = now(), used_by_user_id = $2 WHERE id = $1', [code.id, appUserId]);
-    const giver = await client.query<{ created_by_user_id: string }>('SELECT created_by_user_id FROM hms.patient_app_link_codes WHERE id = $1', [code.id]);
-    const link = await client.query<{ id: string }>(`INSERT INTO hms.patient_user_links (organization_id, user_id, patient_id, relationship_type, active, linked_method, linked_by_user_id, linked_at, link_code_id, unlinked_at, unlinked_by_user_id, unlink_reason)
-      VALUES ($1, $2, $3, 'self', true, 'reception_code', $4, now(), $5, NULL, NULL, NULL)
-      ON CONFLICT (user_id, patient_id) DO UPDATE SET active = true, linked_method = 'reception_code', linked_by_user_id = EXCLUDED.linked_by_user_id, linked_at = now(),
-        link_code_id = EXCLUDED.link_code_id, unlinked_at = NULL, unlinked_by_user_id = NULL, unlink_reason = NULL, updated_at = now()
-      RETURNING id`, [code.organization_id, appUserId, code.patient_id, giver.rows[0].created_by_user_id, code.id]);
-    // The patient has no staff record, so the audit row is written directly with their app user.
-    await client.query(`INSERT INTO hms.audit_logs (organization_id, user_id, patient_id, action, entity_type, entity_id, new_values)
-      VALUES ($1, $2, $3, 'patient_app.linked', 'patient_user_links', $4, $5::jsonb)`, [code.organization_id, appUserId, code.patient_id, link.rows[0].id, JSON.stringify({ method: 'reception_code', codeId: code.id })]);
-    return { linked: true };
+    return (await useCodeInTransaction(client, appUserId, parsed.data.code, { method: 'reception_code' })) ? { linked: true } : null;
   });
   if (!outcome) throw await wrong();
   await clearBucket(bucket);

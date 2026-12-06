@@ -61,7 +61,7 @@ export function PatientAppLinkPanel({ token, patientId, patientName }: { token: 
     {code && <div role="status" className="mt-4 rounded-2xl border-2 border-emerald-800 bg-emerald-50 p-4">
       <p className="text-sm font-semibold text-emerald-950">Give this code to {patientName}. It works once, until {formatDateTime(code.expiresAt)}. It is shown only now.</p>
       <p className="mt-2 font-mono text-4xl font-bold tracking-[0.2em] text-slate-950" aria-label={`App code ${code.code.split('').join(' ')}`}>{code.code}</p>
-      <p className="mt-2 text-sm text-emerald-950">In the app: sign in, then Link my hospital record, then type the code.</p>
+      <p className="mt-2 text-sm text-emerald-950">New to the app: Create account, then type this code with an email and password. Already has an app account: sign in, then Link my hospital record.</p>
     </div>}
 
     {link && !link.linked && !code && <div className="mt-4 flex flex-wrap items-center gap-3">

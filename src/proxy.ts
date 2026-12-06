@@ -9,6 +9,7 @@ import type { NextRequest } from 'next/server';
 export const PUBLIC_API_ROUTES: ReadonlyArray<readonly [method: string, path: string]> = [
   ['POST', '/api/v1/auth/login'],
   ['POST', '/api/v1/auth/register'],
+  ['POST', '/api/v1/auth/register-with-code'], // patient app: only with a valid reception code
   ['POST', '/api/v1/auth/refresh'],
   ['POST', '/api/v1/auth/logout'], // no-op without a token
 ];

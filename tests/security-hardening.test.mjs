@@ -112,7 +112,7 @@ test('proxy: /api/v1 without a Bearer token gets 401 before any handler; public 
   }
   assert.equal(call('GET', 'http://h/api/v1/patients/search', { authorization: 'Basic abc' }).status, 401);
   assert.notEqual(call('GET', 'http://h/api/v1/patients/search', { authorization: 'Bearer abc.def' }).status, 401);
-  for (const [m, p] of [['POST', '/api/v1/auth/login'], ['POST', '/api/v1/auth/register'], ['POST', '/api/v1/auth/refresh'], ['POST', '/api/v1/auth/logout'], ['OPTIONS', '/api/v1/patients']]) assert.ok(isPublicApiRequest(m, p), `${m} ${p}`);
+  for (const [m, p] of [['POST', '/api/v1/auth/login'], ['POST', '/api/v1/auth/register'], ['POST', '/api/v1/auth/register-with-code'], ['POST', '/api/v1/auth/refresh'], ['POST', '/api/v1/auth/logout'], ['OPTIONS', '/api/v1/patients']]) assert.ok(isPublicApiRequest(m, p), `${m} ${p}`);
   assert.ok(!isPublicApiRequest('GET', '/api/v1/auth/me'));
   assert.ok(!isPublicApiRequest('GET', '/api/v1/auth/login'));
 });
