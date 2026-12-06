@@ -25,7 +25,7 @@ test('maternity: midwife records the delivery and newborn; the baby is registere
   // The delivery time starts as now (a day box and a time box since note 77).
   await dialog.getByLabel('Estimated blood loss (ml)').fill('300');
   await dialog.getByLabel('Placenta complete').selectOption('yes');
-  await dialog.getByLabel("Mother's condition").selectOption('Stable');
+  await dialog.getByLabel("Mother's condition *").selectOption('Stable');
   await dialog.locator('fieldset').filter({ hasText: 'Baby 1' }).getByLabel('Sex').selectOption('male');
   await dialog.getByLabel('Weight (g)').fill('3300');
   await dialog.getByLabel('Apgar 1 min').fill('8');

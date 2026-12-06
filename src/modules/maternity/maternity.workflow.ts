@@ -67,11 +67,22 @@ export function isPostpartumHaemorrhage(mode: DeliveryMode, bloodLossMl?: number
 export function newbornAlerts(newborn: { apgar5?: number | null; birthWeightG?: number | null; resuscitationRequired?: boolean | null }) {
   const alerts: string[] = [];
   if (newborn.apgar5 != null && newborn.apgar5 < 7) alerts.push('Apgar at 5 minutes below 7');
-  if (newborn.birthWeightG != null && newborn.birthWeightG < 2500) alerts.push('Low birth weight (< 2500 g)');
+  // Note 99: WHO birth-weight bands.
+  const w = newborn.birthWeightG;
+  if (w != null && w < 1000) alerts.push('Extremely low birth weight (< 1000 g)');
+  else if (w != null && w < 1500) alerts.push('Very low birth weight (< 1500 g)');
+  else if (w != null && w < 2500) alerts.push('Low birth weight (< 2500 g)');
   if (newborn.resuscitationRequired) alerts.push('Resuscitation required');
   return alerts;
 }
 
 export function formatNumber(prefix: 'ANC' | 'LAB' | 'DEL' | 'NB' | 'PNC', year: number, sequence: number) {
   return `${prefix}-${year}-${String(sequence).padStart(5, '0')}`;
+}
+
+/** Note 99: weights that are probably a typing mistake. They need a confirm step before saving. */
+export function unlikelyBirthWeight(weightG: number, weeksAtBirth: number | null): string | null {
+  if (weightG < 300 || weightG > 6000) return `${weightG} g is outside 300 to 6000 g`;
+  if (weeksAtBirth != null && weeksAtBirth >= 37 && weightG < 1000) return `${weightG} g at ${weeksAtBirth} weeks is very unlikely`;
+  return null;
 }

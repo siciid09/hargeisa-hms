@@ -11,14 +11,14 @@ import { errorResponse, successResponse } from '@/lib/response';
 import { writeAuditEvent } from '@/modules/audit/audit.writer';
 import { patientService } from '@/modules/patients/patient.service';
 
-type NewbornRow = { id: string; newborn_number: string; birth_order: number; sex_at_birth: string | null; birth_at: Date | string | null; newborn_patient_id: string | null;
+type NewbornRow = { id: string; newborn_number: string; birth_order: number; siblings: number; sex_at_birth: string | null; birth_at: Date | string | null; newborn_patient_id: string | null;
   mother_patient_id: string; m_first: string | null; m_middle: string | null; m_last: string | null; m_mrn: string | null };
 
 const hargeisaDate = (value: Date | string | null) => value ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(new Date(value)) : null;
 
 export async function registerNewbornAsPatient(organizationId: string, authUserId: string, newbornId: string) {
   const found = await query<NewbornRow>(`
-    SELECT nb.id, nb.newborn_number, nb.birth_order, nb.sex_at_birth, nb.birth_at, nb.newborn_patient_id, nb.mother_patient_id,
+    SELECT nb.id, nb.newborn_number, nb.birth_order, (SELECT count(*)::int FROM hms.newborn_records sib WHERE sib.delivery_id = nb.delivery_id) AS siblings, nb.sex_at_birth, nb.birth_at, nb.newborn_patient_id, nb.mother_patient_id,
            m.first_name AS m_first, m.middle_name AS m_middle, m.last_name AS m_last, m.medical_record_number AS m_mrn
       FROM hms.newborn_records nb JOIN hms.patients m ON m.id = nb.mother_patient_id AND m.organization_id = $2
      WHERE nb.id = $1`, [newbornId, organizationId]);
@@ -30,7 +30,8 @@ export async function registerNewbornAsPatient(organizationId: string, authUserI
   // Somali naming: the family gives the name later; until then "Baby" + the mother's names, editable.
   const baby = await patientService.registerPatient(organizationId, authUserId, {
     first_name: 'Baby', middle_name: nb.m_first ?? null, last_name: nb.m_middle ?? null,
-    preferred_name: `Baby ${nb.birth_order > 1 ? `${nb.birth_order} ` : ''}of ${motherName}`.slice(0, 160),
+    // Note 101: 'Baby 2 of …' only for twins and more; a single baby is 'Baby of …'.
+    preferred_name: `Baby ${nb.siblings > 1 ? `${nb.birth_order} ` : ''}of ${motherName}`.slice(0, 160),
     sex_at_birth: sex, date_of_birth: hargeisaDate(nb.birth_at), date_of_birth_estimated: false,
     // The mother is the baby's first contact (shown under Emergency Contact on the patient page).
     emergency_contacts: [{ relationship_type: 'mother', full_name: `${motherName}${nb.m_mrn ? ` (${nb.m_mrn})` : ''}`.slice(0, 160) }],

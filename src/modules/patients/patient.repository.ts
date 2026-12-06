@@ -17,7 +17,7 @@ const patientManagementColumns = [
   'preferred_name', 'sex_at_birth', 'gender_identity', 'date_of_birth',
   'date_of_birth_estimated', 'marital_status', 'nationality', 'occupation',
   'preferred_language', 'blood_group', 'rhesus_factor', 'status', 'created_at', 'updated_at',
-  'identity_status', 'merged_into_patient_id', `metadata->>'provisionalCode' AS provisional_code`, `metadata->>'motherPatientId' AS mother_patient_id`,
+  'identity_status', 'merged_into_patient_id', `metadata->>'provisionalCode' AS provisional_code`, `metadata->>'motherPatientId' AS mother_patient_id`, `metadata->>'newbornRecordId' AS newborn_record_id`,
   `metadata->>'clan' AS clan`, `metadata->>'noPhoneReason' AS no_phone_reason`,
 ].join(', ');
 

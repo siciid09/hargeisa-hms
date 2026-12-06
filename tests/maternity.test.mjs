@@ -137,6 +137,15 @@ test('every maternity form refuses a blood pressure with systolic not above dias
   }
 });
 
+test('a very unlikely birth weight needs a confirm step (note 99)', async () => {
+  reset('in_labour');
+  const body = { deliveryAt: '2026-11-17T09:00:00.000Z', deliveryMode: 'spontaneous_vaginal', estimatedBloodLossMl: 200, placentaComplete: true, maternalCondition: 'Stable', newborns: [{ sexAtBirth: 'female', birthWeightG: 555, apgar1: 8, apgar5: 9 }] };
+  await assert.rejects(maternity.actOnPregnancy(auth, PREG, 'record_delivery', body, NOW), (e) => e.statusCode === 400 && /Check the weight: Baby 1: 555 g at \d+ weeks is very unlikely/.test(e.message));
+  reset('in_labour');
+  const saved = await maternity.actOnPregnancy(auth, PREG, 'record_delivery', { ...body, confirmUnlikely: true }, NOW);
+  assert.ok(saved.newAlerts.some((a) => /Extremely low birth weight/.test(a)));
+});
+
 test('labour and delivery are refused before 20 weeks (note 78)', async () => {
   reset('antenatal'); state.preg.lmp_date = new Date(NOW.valueOf() - 4 * 7 * 86_400_000).toISOString().slice(0, 10); state.preg.edd_date = null;
   await assert.rejects(maternity.actOnPregnancy(auth, PREG, 'admit_labour', { onsetType: 'spontaneous' }, NOW), (e) => e.statusCode === 400 && /cannot be labour/.test(e.message));

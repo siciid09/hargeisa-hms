@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { PatientAppLinkPanel } from './patient-app-link-panel';
+import { NewbornAlertBanner } from './newborn-alert-banner';
 import { PatientRadiologyHistory } from '@/components/modules/radiology/patient-radiology-history';
 import { PatientConsents } from '@/components/modules/patient-consents';
 import { PatientDocuments } from '@/components/modules/patient-documents';
@@ -20,7 +21,7 @@ type Patient = {
   preferred_name: string | null; sex_at_birth: string | null; gender_identity: string | null; date_of_birth: string | null;
   date_of_birth_estimated: boolean; marital_status: string | null; nationality: string | null; occupation: string | null;
   preferred_language: string | null; blood_group: string | null; rhesus_factor: string | null; status: string; created_at: string; updated_at: string;
-  identity_status?: string | null; merged_into_patient_id?: string | null; provisional_code?: string | null;
+  identity_status?: string | null; merged_into_patient_id?: string | null; provisional_code?: string | null; newborn_record_id?: string | null;
 };
 type Contact = { id: string; contact_type: string; contact_value: string; label: string | null; is_primary: boolean; active: boolean };
 type Identifier = { id: string; identifier_type: string; identifier_value: string; issuer: string | null; is_primary: boolean; active: boolean };
@@ -247,6 +248,7 @@ export function PatientProfile({ patientId }: { patientId: string }) {
       meta={<>{patient.medical_record_number && <span className="font-mono">{patient.medical_record_number}</span>}<span>{nice(patient.status)}</span>{facts.map((fact) => <span key={fact}>{fact}</span>)}</>}
       actions={<>{canOpenClinicalRecord && <Link href={`/clinical/${encodeURIComponent(patient.id)}`}>Open clinical record</Link>}{canUpdate && <Link href={`/patients?patientId=${encodeURIComponent(patient.id)}&edit=1&returnToProfile=1`}>Edit patient</Link>}{permissions.has('billing.read') && <Link href={`/billing/patients/${encodeURIComponent(patient.id)}`}>Bill</Link>}{permissions.has('appointments.create') && <button type="button" onClick={() => setBooking(true)}>Book appointment</button>}{permissions.has('admissions.create') && permissions.has('encounters.read') && <Link href={`/admissions?admit=${encodeURIComponent(patient.id)}`}>Admit</Link>}</>} />
     <PatientIdentityPanel token={token} patient={patient} canLink={permissions.has('patients.update')} onLinked={(realId) => router.push(`/patients/${encodeURIComponent(realId)}`)} />
+    {token && patient.newborn_record_id && permissions.has('newborns.read') && <NewbornAlertBanner token={token} newbornRecordId={patient.newborn_record_id} />}
     {allergyNames.length > 0 && <p role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-base text-rose-900"><strong className="font-bold">Allergies:</strong>{allergyNames.map((name) => <span key={name} className="rounded-full bg-rose-100 px-2.5 py-0.5 text-sm font-bold">{name}</span>)}</p>}
     <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">{tiles.map(([label, value, icon, href]) => <a key={label} href={href} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-blue-300 hover:shadow-md"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><Icon name={icon} size={20} /></span><span className="min-w-0"><span className="block text-2xl font-bold leading-none text-slate-900 tabular-nums">{value}</span><span className="mt-1 block text-sm font-semibold text-slate-700">{label}</span></span></a>)}</section>
     <nav aria-label="Jump to part of the record" className="sticky top-[70px] z-10 -mx-1 flex gap-2 overflow-x-auto rounded-xl bg-white/90 p-1.5 shadow-sm ring-1 ring-slate-200 backdrop-blur">{jump.map(([label, href]) => <a key={href} href={href} className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">{label}</a>)}</nav>

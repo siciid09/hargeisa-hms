@@ -122,6 +122,7 @@ export const PatientManagementRecordSchema = z.object({
   provisional_code: z.string().nullable().optional(),
   // M7: a baby registered from Maternity keeps a link to the mother.
   mother_patient_id: z.string().nullable().optional(),
+  newborn_record_id: z.string().nullable().optional(),
   created_at: z.string(),
   updated_at: z.string(),
 });

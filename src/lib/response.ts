@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { AppError } from './errors';
+// Plain-words form errors for every API schema (hand test note 97).
+import './plain-errors';
 
 /**
  * Standard pagination metadata returned by list/search endpoints.

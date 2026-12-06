@@ -30,6 +30,7 @@ import {
   isPostpartumHaemorrhage,
   lmpFromEdd,
   newbornAlerts,
+  unlikelyBirthWeight,
   type MaternityAction,
 } from './maternity.workflow';
 import { patientSearchSql } from '@/lib/search-sql';
@@ -167,7 +168,9 @@ const newbornSchema = z.object({ sexAtBirth: z.enum(['female', 'male', 'indeterm
   vitaminKGiven: z.boolean().default(false), notes: z.string().trim().max(1000).nullable().optional() }).strict();
 const deliverySchema = z.object({ deliveryAt: z.iso.datetime({ offset: true }), deliveryMode: z.enum(DELIVERY_MODES), estimatedBloodLossMl: z.number({ message: 'Enter the estimated blood loss in ml.' }).int().min(0).max(10000),
   placentaComplete: z.boolean(), perinealTearDegree: z.enum(['none', '1', '2', '3', '4']).nullable().optional(), maternalCondition: z.string().trim().min(2, 'Choose the condition of the mother.').max(500),
-  newborns: z.array(newbornSchema).min(1, 'Record at least one newborn.').max(6), notes: z.string().trim().max(2000).nullable().optional() }).strict();
+  newborns: z.array(newbornSchema).min(1, 'Record at least one newborn.').max(6), notes: z.string().trim().max(2000).nullable().optional(),
+  /** Note 99: set after staff confirmed weights that look like typing mistakes. */
+  confirmUnlikely: z.boolean().optional() }).strict();
 const postnatalSchema = z.object({ ...bp, pulse: z.number().int().min(20).max(250).nullable().optional(), temperature: z.number().min(30).max(45).nullable().optional(),
   bleedingStatus: z.enum(['normal', 'heavy', 'minimal']), uterineInvolution: z.enum(['well_contracted', 'boggy']).nullable().optional(),
   breastfeedingStatus: z.enum(['established', 'difficulties', 'not_breastfeeding']).nullable().optional(), emotionalStatus: z.string().trim().max(500).nullable().optional(),
@@ -251,6 +254,8 @@ export async function actOnPregnancy(auth: Auth, pregnancyId: string, action: Ma
       if (new Date(d.deliveryAt) > now) throw new ValidationError('The delivery time cannot be in the future.');
       const gaAtBirth = gestationalAge(dateOnly(pregnancy.lmp_date), dateOnly(pregnancy.edd_date), new Date(d.deliveryAt));
       if (!gaAtBirth || gaAtBirth.weeks < LABOUR_MIN_WEEKS) throw new ValidationError('Before 20 weeks this is not a delivery. Close the pregnancy record with the reason Miscarriage.');
+      const unlikely = d.newborns.map((b, i) => { const why = unlikelyBirthWeight(b.birthWeightG, gaAtBirth.weeks); return why ? `Baby ${i + 1}: ${why}` : null; }).filter(Boolean);
+      if (unlikely.length && !d.confirmUnlikely) throw new ValidationError(`Check the weight: ${unlikely.join('; ')}. If it is right, confirm it.`, [{ path: ['confirmUnlikely'], message: unlikely.join('; ') }]);
       const labour = await client.query<{ id: string; encounter_id: string | null }>(`SELECT id, encounter_id FROM hms.labor_records WHERE antenatal_id = $1 AND status = 'active' ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [pregnancyId]);
       if (!labour.rows[0]) throw new ConflictError('No active labour record was found.');
       const pph = isPostpartumHaemorrhage(d.deliveryMode, d.estimatedBloodLossMl);

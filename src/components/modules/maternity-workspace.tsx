@@ -40,6 +40,7 @@ export function MaternityWorkspace() {
   const [selected, setSelected] = useState<Pregnancy | null>(null);
   const [registering, setRegistering] = useState(false);
   const [acting, setActing] = useState<MaternityAction | null>(null);
+  const [stepAlerts, setStepAlerts] = useState<string[]>([]);
   const [searchText, setSearchText] = useState('');
   const search = useDebouncedValue(searchText.trim());
 
@@ -78,12 +79,13 @@ export function MaternityWorkspace() {
       setNotice(`${r.newbornNumber} registered as a patient (${r.medicalRecordNumber}), linked to the mother.`); await open(pregnancyId);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The baby could not be registered.'); }
   }
-  async function afterAction(message: string, id: string) { setNotice(message); setActing(null); setReload((v) => v + 1); await open(id); }
+  async function afterAction(message: string, alerts: string[], id: string) { setNotice(message); setStepAlerts(alerts); setActing(null); setReload((v) => v + 1); await open(id); }
 
   if (!canRead) return <p role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Your account does not have permission to view maternity.</p>;
   return <DsPage area="clinical" className="space-y-5">
     <DsPageHeader title="Maternity" description="Antenatal → labour → delivery → postnatal. Danger signs (hypertension, abnormal fetal heart rate, haemorrhage, low Apgar) are flagged automatically." icon="baby" actions={<>{permissions.has('antenatal.create') && <button type="button" onClick={() => setRegistering(true)} className={`${buttonClass} bg-blue-700 px-4 text-white btn-tone btn-confirm`}>Register pregnancy</button>}</>} />
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
+    {stepAlerts.length > 0 && <div role="alert" className="rounded-2xl border-2 border-rose-700 bg-rose-50 p-4"><p className="text-lg font-bold text-rose-950">{stepAlerts.length === 1 ? '1 alert' : `${stepAlerts.length} alerts`}: act on {stepAlerts.length === 1 ? 'it' : 'them'} now</p><ul className="mt-2 list-disc space-y-1 pl-5 text-base font-semibold text-rose-950">{stepAlerts.map((a) => <li key={a}>{a}</li>)}</ul><button type="button" onClick={() => setStepAlerts([])} className="mt-3 min-h-10 rounded-xl border border-rose-300 bg-white px-4 text-sm font-bold text-rose-900">I have seen this</button></div>}
     <div className="flex flex-wrap items-center gap-3">
     <div className="flex flex-1 gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Maternity view">
       {VIEWS.map((v) => <button key={v.value} type="button" role="tab" aria-selected={view === v.value} onClick={() => { setView(v.value); setSelected(null); }}
@@ -109,7 +111,7 @@ export function MaternityWorkspace() {
       </aside>
     </div>
     {registering && <RegisterDialog api={api} onClose={() => setRegistering(false)} onDone={(n) => { setRegistering(false); setNotice(`Pregnancy registered (${n}).`); setReload((v) => v + 1); }} />}
-    {acting && selected && <ActionDialog api={api} pregnancy={selected} action={acting} onClose={() => setActing(null)} onDone={(m) => void afterAction(m, selected.id)} />}
+    {acting && selected && <ActionDialog api={api} pregnancy={selected} action={acting} onClose={() => setActing(null)} onDone={(m, alerts) => void afterAction(m, alerts, selected.id)} />}
   </DsPage>;
 }
 
@@ -154,8 +156,9 @@ function RegisterDialog({ api, onClose, onDone }: { api: Api; onClose: () => voi
   </form></Modal>;
 }
 
-function ActionDialog({ api, pregnancy, action, onClose, onDone }: { api: Api; pregnancy: Pregnancy; action: MaternityAction; onClose: () => void; onDone: (message: string) => void }) {
-  const [v, setV] = useState<Record<string, string>>({ onsetType: 'spontaneous', deliveryMode: 'spontaneous_vaginal', placentaComplete: 'yes', bleedingStatus: 'normal', reason: 'miscarriage', deliveryAt: nowLocalInput(-60_000), maternalCondition: 'Stable' });
+function ActionDialog({ api, pregnancy, action, onClose, onDone }: { api: Api; pregnancy: Pregnancy; action: MaternityAction; onClose: () => void; onDone: (message: string, alerts: string[]) => void }) {
+  const [unlikely, setUnlikely] = useState('');
+  const [v, setV] = useState<Record<string, string>>({ onsetType: 'spontaneous', deliveryMode: 'spontaneous_vaginal', placentaComplete: 'yes', bleedingStatus: 'normal', reason: 'miscarriage', deliveryAt: nowLocalInput(-60_000), maternalCondition: '' });
   const [babies, setBabies] = useState([{ sexAtBirth: 'female', birthWeightG: '', apgar1: '', apgar5: '', resuscitationRequired: false, vitaminKGiven: true }]);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   // Note 77: each problem is shown under its own box, in plain words.
@@ -170,6 +173,7 @@ function ActionDialog({ api, pregnancy, action, onClose, onDone }: { api: Api; p
     else if (new Date(v.deliveryAt).valueOf() > Date.now() + 60_000) found.deliveryAt = 'The delivery time cannot be in the future.';
     const loss = Number(v.bloodLoss);
     if (!v.bloodLoss?.trim() || !Number.isInteger(loss) || loss < 0 || loss > 10000) found.bloodLoss = 'Enter the estimated blood loss in ml (0 to 10000).';
+    if (!v.maternalCondition) found.maternalCondition = 'Choose the condition of the mother.';
     babies.forEach((b, i) => {
       const who = babies.length > 1 ? `Baby ${i + 1}` : 'the baby';
       const extra = i > 0 ? `, or remove Baby ${i + 1}` : '';
@@ -201,10 +205,13 @@ function ActionDialog({ api, pregnancy, action, onClose, onDone }: { api: Api; p
       setFieldErrors(found);
       if (Object.keys(found).length) { setError(`Check the ${Object.keys(found).length === 1 ? 'box' : `${Object.keys(found).length} boxes`} marked in red.`); return; }
     }
+    await save(false);
+  }
+  async function save(confirmUnlikely: boolean) {
     setBusy(true); setError('');
-    try { const r = await api<{ newAlerts: string[] }>(`/api/v1/maternity/pregnancies/${encodeURIComponent(pregnancy.id)}/actions/${action}`, { method: 'POST', body: JSON.stringify(body()) }, 'The step could not be recorded.');
-      onDone(`${MATERNITY_RULES[action].label} recorded.${r.newAlerts.length ? ` Alerts: ${r.newAlerts.join('; ')}` : ''}`); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'The step could not be recorded.'); setBusy(false); }
+    try { const r = await api<{ newAlerts: string[] }>(`/api/v1/maternity/pregnancies/${encodeURIComponent(pregnancy.id)}/actions/${action}`, { method: 'POST', body: JSON.stringify({ ...body(), ...(confirmUnlikely ? { confirmUnlikely: true } : {}) }) }, 'The step could not be recorded.');
+      onDone(`${MATERNITY_RULES[action].label} recorded.`, r.newAlerts); }
+    catch (cause) { const message = cause instanceof Error ? cause.message : 'The step could not be recorded.'; if (/^Check the weight/.test(message)) { setUnlikely(message); setError(''); } else setError(message); setBusy(false); }
   }
   const bpFields = <>{input('systolic', 'BP systolic', 'number')}{input('diastolic', 'BP diastolic', 'number')}</>;
   return <Modal title={`${MATERNITY_RULES[action].label} — ${pregnancy.patientName}`} onClose={onClose} busy={busy}><form onSubmit={submit} className="space-y-3">
@@ -220,7 +227,7 @@ function ActionDialog({ api, pregnancy, action, onClose, onDone }: { api: Api; p
         <Field label="Liquor"><select className={inputClass} value={v.liquor ?? ''} onChange={set('liquor')}><option value="">—</option>{['intact', 'clear', 'meconium', 'blood', 'absent'].map((x) => <option key={x} value={x}>{human(x)}</option>)}</select></Field>{bpFields}</>}
       {action === 'record_delivery' && <><Field label="Delivery time"><DateTimeField value={v.deliveryAt ?? ''} max={nowLocalInput()} onChange={(next) => { setV((x) => ({ ...x, deliveryAt: next })); setFieldErrors((c) => ({ ...c, deliveryAt: '' })); }} />{problem('deliveryAt')}</Field><Field label="Mode"><select className={inputClass} value={v.deliveryMode} onChange={set('deliveryMode')}>{DELIVERY_MODES.map((m) => <option key={m} value={m}>{human(m)}</option>)}</select></Field>
         {input('bloodLoss', 'Estimated blood loss (ml)', 'number')}<Field label="Placenta complete"><select className={inputClass} value={v.placentaComplete} onChange={set('placentaComplete')}><option value="yes">Yes</option><option value="no">No</option></select></Field>
-        <Field label="Perineal tear"><select className={inputClass} value={v.tear ?? ''} onChange={set('tear')}><option value="">None recorded</option><option value="none">Intact</option>{['1', '2', '3', '4'].map((d) => <option key={d} value={d}>Degree {d}</option>)}</select></Field><Field label="Mother's condition"><select className={inputClass} value={v.maternalCondition} onChange={set('maternalCondition')}>{['Stable', 'Needs close monitoring', 'Critical: transferred or in ICU'].map((c) => <option key={c} value={c}>{c}</option>)}</select></Field></>}
+        <Field label="Perineal tear"><select className={inputClass} value={v.tear ?? ''} onChange={set('tear')}><option value="">None recorded</option><option value="none">Intact</option>{['1', '2', '3', '4'].map((d) => <option key={d} value={d}>Degree {d}</option>)}</select></Field><Field label="Mother's condition *"><select aria-invalid={Boolean(fieldErrors.maternalCondition)} className={`${inputClass} ${fieldErrors.maternalCondition ? 'border-rose-600' : ''}`} value={v.maternalCondition} onChange={set('maternalCondition')}><option value="">Choose…</option>{['Stable', 'Needs close monitoring', 'Critical: transferred or in ICU'].map((c) => <option key={c} value={c}>{c}</option>)}</select>{problem('maternalCondition')}</Field></>}
       {action === 'postnatal_check' && <>{bpFields}{input('pulse', 'Pulse', 'number')}{input('temperature', 'Temperature (°C)', 'number')}
         <Field label="Bleeding"><select className={inputClass} value={v.bleedingStatus} onChange={set('bleedingStatus')}><option value="normal">Normal</option><option value="minimal">Minimal</option><option value="heavy">Heavy</option></select></Field>
         <Field label="Uterus"><select className={inputClass} value={v.uterineInvolution ?? ''} onChange={set('uterineInvolution')}><option value="">—</option><option value="well_contracted">Well contracted</option><option value="boggy">Boggy</option></select></Field>
@@ -240,6 +247,7 @@ function ActionDialog({ api, pregnancy, action, onClose, onDone }: { api: Api; p
       {i > 0 && <button type="button" onClick={() => { setBabies(babies.filter((_, j) => j !== i)); setFieldErrors({}); }} className="min-h-10 self-end rounded-xl border border-rose-300 bg-white px-4 text-sm font-bold text-rose-800 hover:bg-rose-50 sm:col-start-4">Remove Baby {i + 1}</button>}
     </fieldset>)}<button type="button" onClick={() => setBabies([...babies, { sexAtBirth: 'female', birthWeightG: '', apgar1: '', apgar5: '', resuscitationRequired: false, vitaminKGiven: true }])} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-confirm`}>Add another baby</button></div>}
     {action !== 'discharge' && action !== 'close' && <Field label="Notes"><textarea className={`${inputClass} min-h-16 py-2`} value={v.notes ?? ''} onChange={set('notes')} /></Field>}
-    <button type="submit" disabled={busy} className={`${buttonClass} bg-blue-700 text-white btn-tone btn-confirm`}>{busy ? 'Saving…' : 'Save'}</button>
+    {unlikely ? <div role="alertdialog" aria-label="Check the weight" className="rounded-2xl border-2 border-amber-500 bg-amber-50 p-4"><p className="text-base font-bold text-amber-950">{unlikely}</p><p className="mt-1 text-sm text-amber-950">A typing mistake is likely. Weigh the baby again if you are not sure.</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => { setUnlikely(''); void save(true); }} className="min-h-11 rounded-xl bg-amber-600 px-4 text-sm font-bold text-white">The weight is right, save</button><button type="button" onClick={() => setUnlikely('')} className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800">Change the weight</button></div></div>
+    : <button type="submit" disabled={busy} className="min-h-12 rounded-xl bg-emerald-800 px-6 text-base font-bold text-white hover:bg-emerald-900 disabled:opacity-60">{busy ? 'Saving…' : 'Save'}</button>}
   </form></Modal>;
 }

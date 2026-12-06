@@ -3,6 +3,8 @@
 //   preferred) or clan, so "moh" finds Mohamed / Mohumed and "mohamed ahmed" finds the full name;
 // - numbers: digits match anywhere in the MRN or an active phone number, ignoring spaces, "+"
 //   and dashes, so "7847" finds +252 63 907 847 and "36" finds MRN-000036.
+//   Only a word that is a number (or MRN-…) is read as digits: "TEST-MATV8-MXBC4WL8" must not match
+//   MRN-000848 (found 2026-12-06).
 //
 // `param` is the SQL placeholder holding the search text. Callers that already wrap it in % for
 // their other ILIKE columns can pass the same placeholder: surrounding % and spaces are trimmed.
@@ -28,7 +30,7 @@ export function patientSearchSql(p: string, param: string): string {
   return `(${numberMatch} OR NOT EXISTS (SELECT 1 FROM ${words} AS sw(term) WHERE sw.term <> '' AND NOT (
     concat_ws(' ', ${p}.first_name, ${p}.middle_name, ${p}.last_name, ${p}.preferred_name, ${p}.metadata->>'clan') ILIKE '%' || ${term} || '%'
     OR coalesce(${p}.medical_record_number, '') ILIKE '%' || ${term} || '%'
-    OR (${digits} <> '' AND (
+    OR (${digits} <> '' AND sw.term ~* '^(mrn-?)?[0-9+()./-]+$' AND (
       regexp_replace(coalesce(${p}.medical_record_number, ''), '\\D', '', 'g') LIKE '%' || ${digits} || '%'
       OR EXISTS (SELECT 1 FROM hms.patient_contacts spc WHERE spc.patient_id = ${p}.id AND spc.active AND spc.contact_type = 'phone'
         AND regexp_replace(spc.contact_value, '\\D', '', 'g') LIKE '%' || ${digits} || '%'))))))`;

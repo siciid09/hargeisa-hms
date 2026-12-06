@@ -84,11 +84,11 @@ export function MaternitySummary({ p, can, onAction, onRegisterBaby }: { p: Mate
     {p.newborns && p.newborns.length > 0 && <section aria-label="Babies"><h3 className="text-lg font-bold text-slate-950">Babies</h3>
       <ul className="mt-2 grid gap-3">{p.newborns.map((n) => <li key={n.id} className={`relative overflow-hidden rounded-2xl border bg-white p-4 pl-6 ${n.needsReview ? 'border-rose-300' : 'border-slate-200'}`}>
         <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-2 ${n.needsReview ? 'bg-rose-700' : 'bg-emerald-700'}`} />
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><p className="text-lg font-bold text-slate-950">{human(n.sexAtBirth)} · {n.birthWeightG != null ? `${n.birthWeightG} g` : 'weight not recorded'}</p><span className="text-sm text-slate-600">{n.newbornNumber}</span></div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><p className="text-lg font-bold text-slate-950">{human(n.sexAtBirth)} · <span className={n.birthWeightG != null && n.birthWeightG < 2500 ? 'text-rose-800' : ''}>{n.birthWeightG != null ? `${n.birthWeightG} g` : 'weight not recorded'}</span></p><span className="text-sm text-slate-600">{n.newbornNumber}</span></div>
         <p className="mt-1 text-base text-slate-900">Apgar <strong>{n.apgar1}</strong> at 1 min, <strong className={n.apgar5 < 7 ? 'text-rose-800' : ''}>{n.apgar5}</strong> at 5 min</p>
-        {n.alerts.length > 0 && <p className="mt-1 text-sm font-semibold text-rose-800">{n.alerts.join(' · ')}</p>}
+        {n.alerts.length > 0 && <ul aria-label="Baby alerts" className="mt-2 flex flex-wrap gap-1.5">{n.alerts.map((a) => <li key={a} className={`rounded-full px-3 py-1 text-sm font-bold ${/^Low birth weight/.test(a) ? 'bg-amber-200 text-amber-950' : 'bg-rose-700 text-white'}`}>{a}</li>)}</ul>}
         <div className="mt-3">{n.newbornPatientId ? <RecordLink kind="patient" id={n.newbornPatientId}>Open baby&apos;s record</RecordLink>
-          : can('patients.create') || can('deliveries.create') ? <button type="button" onClick={() => onRegisterBaby(n.id)} className="min-h-10 rounded-xl border-2 border-emerald-800 px-4 text-sm font-bold text-emerald-900 hover:bg-emerald-50">Register as patient</button> : null}</div>
+          : can('patients.create') || can('deliveries.create') ? <button type="button" onClick={() => onRegisterBaby(n.id)} className="min-h-11 rounded-xl bg-emerald-800 px-5 text-sm font-bold text-white hover:bg-emerald-900">Register as patient</button> : null}</div>
       </li>)}</ul></section>}
 
     {p.labourProgress && p.labourProgress.length > 0 && <section aria-label="Partograph"><h3 className="text-lg font-bold text-slate-950">Partograph</h3>
