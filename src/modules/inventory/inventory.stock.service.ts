@@ -105,11 +105,11 @@ export async function validateFefoBatchSelection(
     departmentId,
   );
   if (!canOverride) {
-    throw new ForbiddenError(`You do not have permission to override FEFO batch selection. Required permission: '${PERMISSIONS.INVENTORY.FEFO_OVERRIDE}'.`);
+    throw new ForbiddenError(`Give the batch that expires soonest (oldest expiry first). You may not choose a later batch; ask the pharmacist in charge. Required permission: '${PERMISSIONS.INVENTORY.FEFO_OVERRIDE}'.`);
   }
   if (!overrideReason?.trim()) {
-    if (!preferred && expired) throw new ConflictError('No valid unexpired batch is available for FEFO stock movement.');
-    throw new ValidationError('The selected batch is not the earliest valid expiry. Provide an authorized FEFO override reason to continue.');
+    if (!preferred && expired) throw new ConflictError('No batch in stock that has not expired.');
+    throw new ValidationError('This batch does not expire first. Give the batch that expires soonest (oldest expiry first), or write why not.');
   }
   return overrideReason.trim();
 }
@@ -180,7 +180,7 @@ export async function moveStockInTransaction(client: PoolClient, input: {
     fromLocationId: input.fromLocationId, toLocationId: input.toLocationId,
     type, quantity: input.quantity, unitCost: input.batch ? number(input.batch.unit_cost) : null,
     referenceType: input.referenceType ?? null, referenceId: input.referenceId ?? null,
-    reason: [input.reason, override ? `FEFO override: ${override}` : null].filter(Boolean).join(' | ') || null,
+    reason: [input.reason, override ? `Not oldest expiry first: ${override}` : null].filter(Boolean).join(' | ') || null,
     actorUserId: input.actorAppUserId,
     metadata: override ? { fefoOverrideReason: override } : undefined,
   });
@@ -257,7 +257,7 @@ export async function adjustStockService(organizationId: string, authUserId: str
       itemId: data.itemId, batchId: batch ? String(batch.id) : null,
       fromLocationId: isIncrease ? null : String(location.id), toLocationId: isIncrease ? String(location.id) : null,
       type: data.direction, quantity: data.quantity, unitCost: batch ? number(batch.unit_cost) : null,
-      reason: [data.reason, override ? `FEFO override: ${override}` : null].filter(Boolean).join(' | '), actorUserId: actor.app_user_id,
+      reason: [data.reason, override ? `Not oldest expiry first: ${override}` : null].filter(Boolean).join(' | '), actorUserId: actor.app_user_id,
       metadata: override ? { fefoOverrideReason: override } : undefined,
     });
     await writeAuditEvent(client, { organizationId, authUserId, action: 'STOCK_ADJUSTED', entityType: 'stock_transactions', entityId: String(stockTransaction.id), oldValues: { onHand: 'onHand' in balance.previous ? balance.previous.onHand : undefined }, newValues: { itemId: data.itemId, locationId: data.locationId, batchId: batch?.id ?? null, direction: data.direction, quantity: data.quantity, reason: data.reason, fefoOverrideReason: override, fefoOverrideAuthorizedBy: override ? authUserId : null, onHand: balance.updated.quantity_on_hand } });
@@ -298,7 +298,7 @@ export async function consumeInventoryForDispense(client: PoolClient, input: {
     itemId: input.itemId, batchId: batch ? String(batch.id) : null,
     fromLocationId: String(location.id), toLocationId: null, type: 'DISPENSE', quantity: input.quantity,
     unitCost: batch ? number(batch.unit_cost) : null, referenceType: 'medication_dispense',
-    referenceId: input.dispenseId, reason: override ? `FEFO override: ${override}` : null,
+    referenceId: input.dispenseId, reason: override ? `Not oldest expiry first: ${override}` : null,
     actorUserId: input.actorAppUserId, metadata: override ? { fefoOverrideReason: override } : undefined,
   });
   await writeAuditEvent(client, { organizationId: input.organizationId, authUserId: input.authUserId, action: 'INVENTORY_DISPENSED', entityType: 'stock_transactions', entityId: String(stockTransaction.id), newValues: { dispenseId: input.dispenseId, itemId: input.itemId, locationId: input.locationId, batchId: batch?.id ?? null, quantity: input.quantity, fefoOverrideReason: override, fefoOverrideAuthorizedBy: override ? input.authUserId : null, quantityOnHand: balance.updated.quantity_on_hand } });

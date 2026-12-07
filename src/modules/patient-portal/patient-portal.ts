@@ -18,7 +18,7 @@ import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 import { errorResponse, successResponse } from '@/lib/response';
 import { appointmentReference, findFreeSlots, listBookingOptions } from '@/modules/appointments/booking-slots';
 import { acquireProviderAppointmentLock, writeAppointmentAuditLog } from '@/modules/appointments/appointment.repository';
-import { notifyReceptionOfNewRequest } from '@/modules/appointments/app-requests';
+import { insideWorkingHours, notifyReceptionOfNewRequest, workingHoursForDepartment } from '@/modules/appointments/app-requests';
 import { findPatientForAuthUser, type PortalPatientIdentity } from '@/modules/patient-health/patient-health.repository';
 
 /** Owner decision 2026-12-05: the patient may cancel until 2 hours before; requests also need 2 hours. */
@@ -61,7 +61,8 @@ export async function myFreeSlots(me: PortalPatientIdentity, raw: unknown, now =
   const parsed = slotsSchema.safeParse(raw);
   if (!parsed.success) throw new ValidationError('Choose a clinic and a start day.');
   const found = await findFreeSlots(me.organizationId, { ...parsed.data, providerStaffId: undefined });
-  return { timezone: found.timezone, days: found.days.map((d) => ({ date: d.date, slots: d.slots.filter((s) => new Date(s.start).valueOf() - now >= PATIENT_NOTICE_MS)
+  const wh = await workingHoursForDepartment(parsed.data.departmentId); // note 134: no night times for patients
+  return { timezone: found.timezone, days: found.days.map((d) => ({ date: d.date, slots: d.slots.filter((s) => new Date(s.start).valueOf() - now >= PATIENT_NOTICE_MS && insideWorkingHours(new Date(s.start), new Date(s.end), wh))
     .map((s) => ({ start: s.start, end: s.end, providerStaffId: s.providerStaffId, doctor: s.providerName, room: s.locationName })) })) };
 }
 
@@ -78,6 +79,7 @@ export async function requestAppointment(me: PortalPatientIdentity, raw: unknown
   const offered = await findFreeSlots(me.organizationId, { departmentId: data.departmentId, providerStaffId: data.providerStaffId, from: dayOf(data.start), days: 1 });
   const slot = offered.days.flatMap((d) => d.slots).find((s) => new Date(s.start).valueOf() === new Date(data.start).valueOf());
   if (!slot) throw new ConflictError('This time is no longer free. Choose another time.');
+  if (!insideWorkingHours(new Date(slot.start), new Date(slot.end), await workingHoursForDepartment(data.departmentId))) throw new ValidationError('Choose a time inside the working hours of the clinic.');
   return transaction(async (client) => {
     const dept = await client.query<{ facility_id: string }>(`SELECT d.facility_id FROM hms.departments d JOIN hms.facilities f ON f.id = d.facility_id AND f.organization_id = $2 WHERE d.id = $1 AND d.active`, [data.departmentId, me.organizationId]);
     if (!dept.rows[0]) throw new NotFoundError('This clinic was not found.');

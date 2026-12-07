@@ -121,6 +121,8 @@ export const scheduleSchema = z.object({
 export async function scheduleSurgery(auth: Auth, requestId: string, body: unknown, now = new Date()) {
   if (!uuid.safeParse(requestId).success) throw new ValidationError('Request id must be a valid identifier.');
   const data = parse(scheduleSchema, body, 'schedule');
+  // Note 109: a theatre time that has already passed cannot be booked (5 minutes allowed for clock differences).
+  if (new Date(data.scheduledStartAt).getTime() < now.getTime() - 5 * 60_000) throw new ValidationError('This time has passed. Choose a start time later than now.', [{ path: ['scheduledStartAt'], message: 'This time has passed. Choose a start time later than now.' }]);
   return transaction(async (client) => {
     const locked = await client.query<{ id: string; facility_id: string; patient_id: string; encounter_id: string | null; status: string; service_name: string; priority: string | null; performer_department_id: string | null }>(`
       SELECT sr.id, sr.facility_id, sr.patient_id, sr.encounter_id, sr.status, sr.service_name, sr.priority, sr.performer_department_id

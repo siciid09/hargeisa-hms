@@ -38,7 +38,7 @@ export function WaitingAppRequests({ apiFetch, facilityId, reload, onOpen }: {
   return <section aria-labelledby="waiting-app-requests" className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-4">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <h2 id="waiting-app-requests" className="text-base font-bold text-amber-950">Waiting app requests <span className="tabular-nums">({items.length})</span></h2>
-      <p className="text-xs text-amber-900">Oldest first. Answer within 1 working hour. Not answered 2 hours before the time: cancelled automatically.</p>
+      <p className="text-xs text-amber-900">Oldest first. Answer within 2 working hours. Not answered 2 hours before the time: cancelled automatically.</p>
     </div>
     <ul className="mt-3 grid gap-2" aria-label="Waiting app requests">
       {items.map((a) => <li key={a.id}>
@@ -46,7 +46,7 @@ export function WaitingAppRequests({ apiFetch, facilityId, reload, onOpen }: {
           <span className="min-w-48 font-bold text-slate-950">{a.patientName}{a.medicalRecordNumber ? <span className="ml-2 font-normal text-slate-600">{a.medicalRecordNumber}</span> : null}</span>
           <span className="text-slate-800">{formatDateTime(a.start)}</span>
           <span className="text-slate-700">{[a.clinic, a.doctor].filter(Boolean).join(' · ')}</span>
-          <span className={`ml-auto whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${a.escalatedAt ? 'bg-rose-100 text-rose-900' : a.waitedWorkingMinutes >= 60 ? 'bg-amber-200 text-amber-950' : 'bg-slate-100 text-slate-800'}`}>
+          <span className={`ml-auto whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${a.escalatedAt ? 'bg-rose-100 text-rose-900' : a.waitedWorkingMinutes >= 120 ? 'bg-amber-200 text-amber-950' : 'bg-slate-100 text-slate-800'}`}>
             Waiting {waited(a.waitedWorkingMinutes)}{a.escalatedAt ? ' · head of department told' : a.remindedAt ? ' · reminder sent' : ''}
           </span>
         </button>

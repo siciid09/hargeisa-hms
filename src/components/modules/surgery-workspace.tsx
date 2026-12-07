@@ -1,6 +1,7 @@
 'use client';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateTimeField } from '@/components/ui/date-field';
+import { hospitalToday } from '@/lib/dates';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
@@ -256,6 +257,7 @@ function ScheduleDialog({ token, api, team, request, theatres, onClose, onDone }
     const found: typeof errors = {};
     if (!form.theatreLocationId) found.theatreLocationId = 'Choose the theatre.';
     if (!form.start) found.start = 'Choose the start time.';
+    else if (new Date(form.start).valueOf() < Date.now() - 5 * 60000) found.start = 'This time has passed. Choose a start time later than now.'; // note 109
     if (!form.leadSurgeonStaffId) found.leadSurgeonStaffId = 'Choose the lead surgeon.';
     if (!form.anesthetistStaffId) found.anesthetistStaffId = 'Choose the anaesthetist.';
     if (form.scrubNurseStaffId && form.scrubNurseStaffId === form.circulatingNurseStaffId) found.circulatingNurseStaffId = 'Choose a different nurse from the scrub nurse.';
@@ -280,7 +282,7 @@ function ScheduleDialog({ token, api, team, request, theatres, onClose, onDone }
     {errors.form && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-900">{errors.form}</p>}
     <div className="grid gap-4 sm:grid-cols-2">
       {spot('theatreLocationId', <Field label="Theatre"><select className={inputClass} aria-invalid={Boolean(errors.theatreLocationId)} value={form.theatreLocationId} onChange={(e) => put('theatreLocationId', e.target.value)}><option value="">Choose theatre</option>{theatres.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>)}
-      {spot('start', <Field label="Start"><DateTimeField value={form.start} onChange={(v) => put('start', v)} /></Field>)}
+      {spot('start', <Field label="Start"><DateTimeField value={form.start} min={hospitalToday()} onChange={(v) => put('start', v)} /></Field>)}
       <Field label="Expected duration"><select className={inputClass} value={form.durationMinutes} onChange={(e) => put('durationMinutes', e.target.value)}>{[30, 60, 90, 120, 180, 240, 360].map((m) => <option key={m} value={m}>{m} min</option>)}</select></Field>
       <span className="hidden sm:block" />
       {pick('leadSurgeonStaffId', 'Lead surgeon', team.surgeons, false, 'Nobody has the Surgeon or Obstetrician role.')}

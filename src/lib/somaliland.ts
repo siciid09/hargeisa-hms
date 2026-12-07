@@ -27,9 +27,10 @@ export function localPhoneDigits(input: string): string {
   return digits.slice(0, 9);
 }
 
-/** Somaliland numbers have 7 (landline) to 9 (mobile, e.g. 63 412 3456) digits after +252. */
+/** Somaliland numbers after +252: a mobile has 9 digits starting with 6 or 9 (e.g. 63 412 3456); a landline
+ *  has 7 digits starting with 2. Note 112: "6786768" was accepted as a caller phone before. */
 export function isValidLocalPhone(digits: string): boolean {
-  return /^[1-9]\d{6,8}$/.test(digits);
+  return /^[69]\d{8}$/.test(digits) || /^2\d{6}$/.test(digits);
 }
 
 /** "+252 63 412 3456" style, stored with the country code. */

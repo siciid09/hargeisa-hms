@@ -1,3 +1,4 @@
+import { nextOrganizationNumber } from '@/lib/org-number';
 import {
   query,
 } from '@/lib/database';
@@ -167,60 +168,12 @@ export async function staffBelongsToOrganization(
   return result.rows.length > 0;
 }
 
+// Note 111: one counter for the whole hospital (facilityId kept for callers, not used).
 export async function nextServiceRequestNumber(
   organizationId: string,
-  facilityId: string
+  _facilityId: string
 ): Promise<string> {
-  const sequenceKey =
-    'SERVICE_REQUEST';
-
-  const result =
-    await query<{
-      prefix: string | null;
-      value: number | string;
-      padding: number;
-    }>(
-      `
-        INSERT INTO hms.number_sequences (
-          organization_id,
-          facility_id,
-          sequence_key,
-          prefix,
-          next_value,
-          padding,
-          reset_period
-        )
-        VALUES ($1, $2, $3, 'SR-', 2, 6, 'never')
-        ON CONFLICT (organization_id, facility_id, sequence_key)
-        DO UPDATE SET
-          next_value = hms.number_sequences.next_value + 1
-        RETURNING
-          COALESCE(prefix, 'SR-') AS prefix,
-          next_value - 1 AS value,
-          padding;
-      `,
-      [
-        organizationId,
-        facilityId,
-        sequenceKey,
-      ]
-    );
-
-  if (result.rows.length === 0) {
-    throw new Error(
-      `Failed to generate next sequence number for: ${sequenceKey}`
-    );
-  }
-
-  const row =
-    result.rows[0];
-
-  return `${row.prefix}${String(
-    row.value
-  ).padStart(
-    row.padding,
-    '0'
-  )}`;
+  return nextOrganizationNumber({ query: (text: string, params?: unknown[]) => query(text, params) }, organizationId, 'SERVICE_REQUEST', 'SR-');
 }
 
 export async function createServiceRequest(

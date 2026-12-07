@@ -14,6 +14,7 @@ import { RevealMarker } from '@/components/ui/use-reveal';
 import { useOpenFromUrl, RecordLink } from '@/components/ui/record-link';
 import { ChoiceSelect } from '@/components/ui/choice-select';
 import { REFERRAL_TYPES } from '@/lib/form-options';
+import { realTextProblem } from '@/lib/real-text';
 
 type Referral = {
   id: string; patientId: string; patientName?: string | null; patientMrn?: string | null;
@@ -239,7 +240,8 @@ function CreateReferralDialog({ api, canReadDepartments, onClose, onCreated }: {
   const [matches, setMatches] = useState<Patient[]>([]);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
-  const [form, setForm] = useState({ destinationKind: 'department', toDepartmentId: '', toOrganizationName: '', fromDepartmentId: '', referralType: '', priority: 'routine', reason: '', notes: '' });
+  // Note 121: the type starts as Internal for a department here and follows "Refer to".
+  const [form, setForm] = useState({ destinationKind: 'department', toDepartmentId: '', toOrganizationName: '', fromDepartmentId: '', referralType: 'internal', priority: 'routine', reason: '', notes: '' });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -267,6 +269,8 @@ function CreateReferralDialog({ api, canReadDepartments, onClose, onCreated }: {
     event.preventDefault();
     if (!patient) { setError('Select a patient.'); return; }
     if (!form.reason.trim()) { setError('Enter the reason for referral.'); return; }
+    const reasonProblem = realTextProblem(form.reason, 'Reason for referral', 5); // note 120
+    if (reasonProblem) { setError(reasonProblem); return; }
     const toDepartment = form.destinationKind === 'department';
     if (toDepartment ? !form.toDepartmentId : !form.toOrganizationName.trim()) { setError(toDepartment ? 'Choose the receiving department.' : 'Enter the receiving facility.'); return; }
     setSaving(true); setError('');
@@ -296,7 +300,7 @@ function CreateReferralDialog({ api, canReadDepartments, onClose, onCreated }: {
               {visibleMatches.length > 0 && <ul className="mt-2 max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">{visibleMatches.map((match) => <li key={match.id}><button type="button" onClick={() => { setPatient(match); setMatches([]); }} className="w-full px-3 py-2.5 text-left text-sm hover:bg-slate-50"><span className="font-medium">{patientLabel(match)}</span> <span className="text-slate-500">MRN {match.medical_record_number}</span></button></li>)}</ul>}</>}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Refer to"><select className={inputClass} value={form.destinationKind} onChange={set('destinationKind')}><option value="department">A department in this hospital</option><option value="external">An external facility</option></select></Field>
+          <Field label="Refer to"><select className={inputClass} value={form.destinationKind} onChange={(event) => { const kind = event.target.value; setForm((c) => ({ ...c, destinationKind: kind, referralType: !c.referralType || c.referralType === 'internal' || c.referralType === 'external' ? (kind === 'department' ? 'internal' : 'external') : c.referralType })); }}><option value="department">A department in this hospital</option><option value="external">An external facility</option></select></Field>
           {form.destinationKind === 'department'
             ? <Field label="Receiving department"><select className={inputClass} value={form.toDepartmentId} onChange={set('toDepartmentId')}><option value="">Choose department</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}{department.facilityName ? ` · ${department.facilityName}` : ''}</option>)}</select></Field>
             : <Field label="Receiving facility"><input className={inputClass} maxLength={255} value={form.toOrganizationName} onChange={set('toOrganizationName')} placeholder="Facility name" /></Field>}

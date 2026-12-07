@@ -337,7 +337,7 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
         medicationId: text(row, 'medicationId', 'medication_id'),
         encounterId: text(row, 'encounterId', 'encounter_id') || null,
         quantity: values.quantity,
-        unit: values.unit || null,
+        unit: inventoryBacked ? text(dispenseDialog.options?.items.find((item) => text(item, 'id') === values.inventoryItemId) ?? {}, 'unitOfMeasure') || null : values.unit || null,
         daysSupply: values.daysSupply || null,
         inventoryItemId: values.inventoryItemId || undefined,
         inventoryLocationId: values.inventoryLocationId || undefined,
@@ -381,13 +381,14 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
   const dispensingFields: ClinicalField[] = dispenseDialog?.options ? [
     ...(allergyMatches.length || dispenseDialog.allergyError ? [{ name: 'allergyConfirmed', label: allergyMatches.length ? 'I checked this allergy with the prescriber and it is safe to dispense' : 'I checked the patient’s allergies', type: 'checkbox' as const, required: true }] : []),
     { name: 'quantity', label: 'Quantity dispensed', type: 'number', required: true, min: '0.000001', step: 'any' },
-    { name: 'unit', label: 'Unit', type: 'select', options: optionsFor(DISPENSE_UNITS, 'unit'), help: 'For linked inventory, this must match the inventory item unit.' },
+    // Note 124: when the medicine is linked to a stock item, its unit is taken from that item (not typed).
+    ...(dispenseDialog.options.hasLinkedItem ? [] : [{ name: 'unit', label: 'Unit', type: 'select' as const, options: optionsFor(DISPENSE_UNITS, 'unit') }]),
     { name: 'daysSupply', label: 'Days supply', type: 'number', min: '1', step: '1' },
     ...(dispenseDialog.options.hasLinkedItem ? [
       { name: 'inventoryItemId', label: 'Inventory item', type: 'select' as const, required: true, options: dispenseDialog.options.items.map((item) => ({ value: text(item, 'id'), label: `${text(item, 'name')} · ${text(item, 'unitOfMeasure')}` })) },
       { name: 'inventoryLocationId', label: 'Dispensing location', type: 'select' as const, required: true, options: dispenseDialog.options.locations.map((location) => ({ value: text(location, 'id'), label: `${text(location, 'facilityName')} · ${text(location, 'name')}` })) },
-      { name: 'inventoryBatchId', label: 'Batch', type: 'select' as const, help: 'Required for batch or expiry tracked items. The server enforces FEFO.', options: (values: Record<string, string | boolean>) => dispenseDialog.options?.balances.filter((balance) => text(balance, 'itemId') === values.inventoryItemId && text(balance, 'inventoryLocationId') === values.inventoryLocationId && balance.expired !== true).map((balance) => ({ value: text(balance, 'batchId'), label: `${text(balance, 'batchNumber') || text(balance, 'lotNumber') || 'Unbatched'} · available ${text(balance, 'availableQuantity')} · exp ${text(balance, 'expiryDate') || 'not tracked'}` })) ?? [] },
-      { name: 'fefoOverrideReason', label: 'FEFO override reason', type: 'textarea' as const, help: 'Required if you select a later expiry than the earliest available batch.' },
+      { name: 'inventoryBatchId', label: 'Batch', type: 'select' as const, help: 'Oldest expiry first: give the batch that expires soonest, unless you write why not below.', options: (values: Record<string, string | boolean>) => dispenseDialog.options?.balances.filter((balance) => text(balance, 'itemId') === values.inventoryItemId && text(balance, 'inventoryLocationId') === values.inventoryLocationId && balance.expired !== true).map((balance) => ({ value: text(balance, 'batchId'), label: `${text(balance, 'batchNumber') || text(balance, 'lotNumber') || 'Unbatched'} · available ${text(balance, 'availableQuantity')} · exp ${text(balance, 'expiryDate') || 'not tracked'}` })) ?? [] },
+      { name: 'fefoOverrideReason', label: 'Why not the oldest expiry first? (only if you chose a later batch)', type: 'textarea' as const, help: 'Needed only when you choose a batch that expires later than another one in stock.' },
     ] : []),
   ] : [];
 

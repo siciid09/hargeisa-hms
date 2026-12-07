@@ -1,6 +1,6 @@
 // Appointment requests from the patient app (owner decisions 2026-12-07, FIX-LIST item 1):
 // - reception is told when a request arrives and sees a "Waiting app requests" box on Appointments;
-// - after 1 working hour without an answer: a reminder to reception;
+// - after 2 working hours without an answer: a reminder to reception (owner, note 130);
 // - after 4 working hours: the clinic's department head and the administrators are told;
 // - still unanswered 2 hours before the appointment: it is cancelled, the time is freed, and the patient's
 //   app shows "Not confirmed in time. Please choose another time."
@@ -13,7 +13,7 @@ import { query, transaction } from '@/lib/database';
 export type WorkingHours = { days: number[]; start: string; end: string };
 /** Saturday to Thursday, 08:00 to 17:00, Hargeisa time (to be confirmed by the owner). */
 export const DEFAULT_WORKING_HOURS: WorkingHours = { days: [6, 0, 1, 2, 3, 4], start: '08:00', end: '17:00' };
-export const REMIND_RECEPTION_AFTER_MIN = 60;
+export const REMIND_RECEPTION_AFTER_MIN = 120; // owner 7 Dec 2026 (note 130): 2 working hours
 export const ESCALATE_AFTER_MIN = 240;
 export const AUTO_CANCEL_BEFORE_MS = 2 * 3600_000;
 export const NOT_CONFIRMED_TEXT = 'Not confirmed in time. Please choose another time.';
@@ -43,6 +43,22 @@ export function workingMinutesBetween(from: Date, to: Date, wh: WorkingHours = D
     if (to2 > from2) total += (to2.valueOf() - from2.valueOf()) / 60_000;
   }
   return Math.floor(total);
+}
+
+/** Note 134: patients may only ask for times inside the facility's working hours (whole slot inside one day). */
+export function insideWorkingHours(start: Date, end: Date, wh: WorkingHours = DEFAULT_WORKING_HOURS): boolean {
+  const local = (d: Date) => new Date(d.valueOf() + HOSPITAL_OFFSET_MIN * 60_000);
+  const s = local(start); const e = local(end);
+  if (s.getUTCFullYear() !== e.getUTCFullYear() || s.getUTCMonth() !== e.getUTCMonth() || s.getUTCDate() !== e.getUTCDate()) return false;
+  if (!wh.days.includes(s.getUTCDay())) return false;
+  const sm = s.getUTCHours() * 60 + s.getUTCMinutes(); const em = e.getUTCHours() * 60 + e.getUTCMinutes();
+  return sm >= minutesOf(wh.start) && em <= minutesOf(wh.end) && em > sm;
+}
+
+/** Working hours of the facility that runs a clinic (department). */
+export async function workingHoursForDepartment(departmentId: string): Promise<WorkingHours> {
+  const r = await query<{ metadata: unknown }>('SELECT f.metadata FROM hms.departments d JOIN hms.facilities f ON f.id = d.facility_id WHERE d.id = $1::uuid', [departmentId]);
+  return workingHoursOf(r.rows[0]?.metadata);
 }
 
 type Target = { organizationId: string; facilityId: string; departmentId: string | null; roles: string[]; departmentScoped?: boolean };
@@ -146,7 +162,7 @@ export async function sweepAppRequests(now = new Date(), options: { onlyAppointm
         await notifyRoles(client, { organizationId: r.organization_id, facilityId: r.facility_id, departmentId: r.department_id, roles: ['receptionist'] }, {
           type: 'appointments.app_request_reminder', priority: 'high', appointmentId: r.id,
           title: 'Reminder: an app request is waiting',
-          body: `A patient's request for ${when(r.scheduled_start)}${r.clinic ? ` in ${r.clinic}` : ''} has waited over 1 working hour. Accept or decline it on Appointments.`,
+          body: `A patient's request for ${when(r.scheduled_start)}${r.clinic ? ` in ${r.clinic}` : ''} has waited over 2 working hours. Accept or decline it on Appointments.`,
         });
         return true;
       });

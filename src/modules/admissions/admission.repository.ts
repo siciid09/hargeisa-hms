@@ -1,3 +1,4 @@
+import { nextOrganizationNumber } from '@/lib/org-number';
 import { query, transaction } from '@/lib/database';
 import { writeAuditEvent } from '@/modules/audit/audit.writer';
 import { ConflictError } from '@/lib/errors';
@@ -187,17 +188,8 @@ export async function createAdmission(
         WHERE e.id = $1 AND e.department_id IS NULL`, [data.encounterId, admittedByStaffId]);
     }
 
-    const sequence = await client.query<{ prefix: string | null; next_value: number | string; padding: number }>(`
-      INSERT INTO hms.number_sequences (
-        organization_id, facility_id, sequence_key, prefix, next_value, padding, reset_period
-      ) VALUES ($1, $2, 'ADM', 'ADM-', 2, 6, 'never')
-      ON CONFLICT (organization_id, facility_id, sequence_key)
-      DO UPDATE SET next_value = hms.number_sequences.next_value + 1
-      RETURNING prefix, next_value, padding;
-    `, [organizationId, scope.facility_id]);
-    const sequenceRow = sequence.rows[0];
-    if (!sequenceRow) throw new Error('Failed to generate the admission number.');
-    const admissionNumber = `${sequenceRow.prefix ?? 'ADM-'}${String(Number(sequenceRow.next_value) - 1).padStart(sequenceRow.padding, '0')}`;
+    // Note 111: one counter for the whole hospital.
+    const admissionNumber = await nextOrganizationNumber(client, organizationId, 'ADM', 'ADM-');
 
     const result = await client.query<AdmissionRow>(`
       INSERT INTO hms.admissions (

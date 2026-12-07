@@ -1,3 +1,4 @@
+import { nextOrganizationNumber } from '@/lib/org-number';
 import { query } from '@/lib/database';
 import type { PoolClient, QueryResultRow } from 'pg';
 import { patientSearchSql } from '@/lib/search-sql';
@@ -28,18 +29,9 @@ export interface AppointmentRowWithLabels extends AppointmentRow {
   provider_professional_title: string | null;
 }
 
-export async function nextAppointmentReference(organizationId: string, facilityId: string, client: PoolClient): Promise<string> {
-  const result = await client.query<{ prefix: string | null; value: number | string; padding: number }>(
-    `INSERT INTO hms.number_sequences (organization_id, facility_id, sequence_key, prefix, next_value, padding, reset_period)
-     VALUES ($1, $2, 'APPT', 'APT-', 2, 6, 'never')
-     ON CONFLICT (organization_id, facility_id, sequence_key)
-     DO UPDATE SET next_value = hms.number_sequences.next_value + 1
-     RETURNING prefix, next_value - 1 AS value, padding`,
-    [organizationId, facilityId],
-  );
-  const row = result.rows[0];
-  if (!row) throw new Error('Failed to generate the appointment reference.');
-  return `${row.prefix ?? 'APT-'}${String(row.value).padStart(row.padding, '0')}`;
+// Note 111: one counter for the whole hospital (facilityId kept for callers, not used).
+export async function nextAppointmentReference(organizationId: string, _facilityId: string, client: PoolClient): Promise<string> {
+  return nextOrganizationNumber(client, organizationId, 'APPT', 'APT-');
 }
 
 export interface AppointmentSlot {
@@ -630,7 +622,12 @@ export async function findAppointmentHistory(appointmentId: string, organization
   }>(
     `
       SELECT al.id, al.action, al.old_values, al.new_values, al.occurred_at,
-        COALESCE(NULLIF(BTRIM(s.display_name), ''), NULLIF(BTRIM(CONCAT_WS(' ', s.first_name, s.last_name)), ''), u.username) AS actor_name
+        -- Note 131: a patient-app user shows as "The patient (app): <name>", the automatic job as "System",
+        -- never the internal user name (patient_a7d4…).
+        COALESCE(NULLIF(BTRIM(s.display_name), ''), NULLIF(BTRIM(CONCAT_WS(' ', s.first_name, s.last_name)), ''),
+          CASE WHEN pa.name IS NOT NULL THEN 'The patient (app): ' || pa.name END,
+          CASE WHEN al.user_id IS NULL THEN 'System (automatic)' END,
+          CASE WHEN u.username LIKE 'patient_%' THEN 'The patient (app)' ELSE u.username END) AS actor_name
       FROM hms.audit_logs al
       INNER JOIN hms.appointments a ON a.id = al.entity_id
       INNER JOIN hms.facilities f ON f.id = a.facility_id
@@ -642,6 +639,12 @@ export async function findAppointmentHistory(appointmentId: string, organization
         ORDER BY updated_at DESC, id DESC
         LIMIT 1
       ) s ON true
+      LEFT JOIN LATERAL (
+        SELECT NULLIF(CONCAT_WS(' ', p.first_name, p.middle_name, p.last_name), '') AS name
+        FROM hms.patient_user_links l JOIN hms.patients p ON p.id = l.patient_id
+        WHERE l.user_id = u.id AND p.id = a.patient_id
+        LIMIT 1
+      ) pa ON s.first_name IS NULL AND s.display_name IS NULL
       WHERE al.organization_id = $1
         AND al.entity_type = 'appointments'
         AND al.entity_id = $2

@@ -15,9 +15,10 @@ test('consent: doctor records a treatment consent signed by the patient with a s
   await form.getByRole('combobox', { name: /^Consent for/ }).selectOption('treatment');
   await form.getByRole('combobox', { name: /^Signed by/ }).selectOption('self');
   await form.getByRole('textbox', { name: /^Signer/ }).fill('TEST-Consent Patient');
-  const witness = form.getByRole('combobox', { name: /witness/i });
-  await expect.poll(async () => witness.locator('option').count(), { timeout: 30_000 }).toBeGreaterThan(1);
-  await witness.selectOption({ index: 1 });
+  // The witness is the searchable staff picker now (notes 74-95).
+  const witness = form.getByRole('combobox', { name: /witness|Type a name/i }).first();
+  await witness.click(); await witness.pressSequentially('TEST-Nurse', { delay: 40 }); await page.waitForTimeout(2000);
+  await page.getByRole('option', { name: /TEST-Nurse/ }).first().click({ timeout: 30_000 });
   await form.getByRole('textbox', { name: /^Notes/ }).fill('TEST- consent walk');
   await form.getByRole('button', { name: 'Record consent' }).click();
   await expect(page.getByText('No consents recorded.')).toHaveCount(0, { timeout: 30_000 });

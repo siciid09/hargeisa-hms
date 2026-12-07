@@ -1,3 +1,4 @@
+import { realTextProblem } from '@/lib/real-text';
 import { z } from 'zod';
 
 import { transaction } from '@/lib/database';
@@ -59,7 +60,16 @@ export async function createReferralService(
 
   const data:
     CreateReferralDTO =
-      parsed.data;
+      { ...parsed.data };
+
+  // Note 120: the reason must be real words ("bkbkj" was accepted before).
+  const reasonProblem = realTextProblem(data.reason, 'Reason for referral', 5);
+  if (reasonProblem) throw new ValidationError(reasonProblem, [{ path: ['reason'], message: reasonProblem }]);
+  // Note 121: the type follows "Refer to": a department here is Internal, another facility is External.
+  const toHere = Boolean(data.toDepartmentId);
+  if (!data.referralType) data.referralType = toHere ? 'internal' : 'external';
+  else if (toHere && data.referralType === 'external') throw new ValidationError('A referral to a department in this hospital is Internal, not External.', [{ path: ['referralType'], message: 'Choose Internal for a department in this hospital.' }]);
+  else if (!toHere && data.referralType === 'internal') throw new ValidationError('A referral to another facility is External, not Internal.', [{ path: ['referralType'], message: 'Choose External for another facility.' }]);
 
   const patientExists =
     await repository.patientBelongsToOrganization(

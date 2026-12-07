@@ -3,7 +3,7 @@
 // Printable receipt (BILLING-PROPOSAL.md 2.6): A4 or 80 mm thermal. Shows the hospital, receipt
 // number, patient and MRN, items paid, method and mobile-money reference, cashier, date and time
 // and the balance left. A reprint is marked COPY (every print is audited by the server).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { Icon } from '@/components/ui/icon';
@@ -20,6 +20,15 @@ export function PaymentReceipt({ paymentId }: { paymentId: string }) {
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [error, setError] = useState('');
   const [layout, setLayout] = useState<'a4' | 'thermal'>('a4');
+  // Note 118: Chrome needs a real page height ("auto" is ignored and it prints A4/Letter): the receipt's own length.
+  const receiptRef = useRef<HTMLElement>(null);
+  const [paperMm, setPaperMm] = useState(200);
+  useEffect(() => {
+    const el = receiptRef.current;
+    if (layout !== 'thermal' || !el) return;
+    const frame = window.requestAnimationFrame(() => setPaperMm(Math.max(80, Math.ceil(el.offsetHeight * 25.4 / 96) + 8)));
+    return () => window.cancelAnimationFrame(frame);
+  }, [layout, receipt]);
 
   useEffect(() => {
     if (!token) return;
@@ -51,7 +60,10 @@ export function PaymentReceipt({ paymentId }: { paymentId: string }) {
         <button type="button" onClick={() => window.print()} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-4 text-sm btn-tone btn-view"><Icon name="list" size={16} />Print</button>
       </div>
     </div>
-    <article aria-label="Receipt" className={`payment-receipt relative mx-auto bg-white text-slate-950 ${thermal ? 'receipt-thermal w-[80mm] p-3 font-mono text-[12px] leading-snug' : 'receipt-a4 max-w-[190mm] rounded-xl border border-slate-300 p-8 text-sm'}`}>
+    {/* Note 118: the paper size of the whole printed page follows the choice, so a thermal printer gets an
+        80 mm wide page (before, Chrome printed A4 with the receipt small in a corner). */}
+    <style>{thermal ? `@media print { @page { size: 80mm ${paperMm}mm; margin: 2mm; } html, body { width: 80mm; } }` : '@media print { @page { size: A4; margin: 12mm; } }'}</style>
+    <article ref={receiptRef} aria-label="Receipt" className={`payment-receipt relative mx-auto bg-white text-slate-950 ${thermal ? 'receipt-thermal w-[80mm] p-3 font-mono text-[12px] leading-snug' : 'receipt-a4 max-w-[190mm] rounded-xl border border-slate-300 p-8 text-sm'}`}>
       {p.is_copy === true && <p aria-label="Copy" className={`text-center font-bold tracking-[.3em] text-rose-700 ${thermal ? 'text-base' : 'absolute right-6 top-6 rotate-[-8deg] rounded border-2 border-rose-600 px-3 py-1 text-xl'}`}>COPY</p>}
       <header className={thermal ? 'text-center' : 'flex items-start justify-between'}>
         <div><p className={`font-bold ${thermal ? 'text-sm' : 'text-xl'}`}>{s(p, 'hospital_name')}</p><p className="text-slate-600">Payment receipt</p></div>

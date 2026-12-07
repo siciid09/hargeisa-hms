@@ -241,12 +241,12 @@ test('inventory-backed medication dispense deducts stock, enforces batch and FEF
         );
         await assert.rejects(
           createMedicationDispenseService(organizationId, unauthorizedAuthUserId, { ...common, inventoryBatchId: batches.later.id, fefoOverrideReason: 'AUTOMATED TEST: unauthorized actor must be denied' }),
-          /do not have permission to override FEFO/,
+          /You may not choose a later batch/,
           'medication_dispenses.create alone does not authorize FEFO override, even with a reason',
         );
         await assert.rejects(
           createMedicationDispenseService(organizationId, authUserId, { ...common, inventoryBatchId: batches.later.id }),
-          /Provide an authorized FEFO override reason/,
+          /oldest expiry first/,
           'an authorized user must still provide a reason',
         );
         await assert.rejects(

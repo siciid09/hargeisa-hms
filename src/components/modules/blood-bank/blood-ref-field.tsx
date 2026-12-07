@@ -30,8 +30,9 @@ function ListSelect({ name, required, facilityId, fetcher }: { name: string; req
       .catch((cause) => { if (live) { setRows([]); setError((cause instanceof Error && cause.message) || 'The list could not be loaded.'); } });
     return () => { live = false; };
   }, [facilityId, fetcher, spec]);
-  return <label className="grid gap-1.5 text-sm font-medium text-slate-700" htmlFor={id}><span>{spec.label}{required ? '' : ' (optional)'}</span>
-    <select id={id} name={name} required={required} defaultValue="" disabled={!rows} className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal">
+  // Note 107: a long choice (DON-… · DNR-… · date) must not push the box over the next column.
+  return <label className="grid min-w-0 gap-1.5 text-sm font-medium text-slate-700" htmlFor={id}><span>{spec.label}{required ? '' : ' (optional)'}</span>
+    <select id={id} name={name} required={required} defaultValue="" disabled={!rows} className="w-full min-w-0 max-w-full truncate rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal">
       <option value="">{!rows ? 'Loading…' : rows.length ? 'Choose…' : spec.none}</option>
       {rows?.map((row) => { const value = String((name === 'componentType' ? row.code : row.id) ?? ''); return <option key={value} value={value}>{spec.text(row)}</option>; })}
     </select>{error && <span role="alert" className="text-rose-800">{error}</span>}</label>;

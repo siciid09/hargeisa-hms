@@ -9,15 +9,16 @@ const sequenceAllocator = repository
   .split('export async function nextServiceRequestNumber')[1]
   .split('export async function createServiceRequest')[0];
 
-test('service-request sequence initializes and increments by organization, facility, and key', () => {
-  assert.match(sequenceAllocator, /const sequenceKey\s*=\s*'SERVICE_REQUEST'/);
-  assert.match(sequenceAllocator, /INSERT INTO hms\.number_sequences\s*\([\s\S]*?organization_id,[\s\S]*?facility_id,[\s\S]*?sequence_key,[\s\S]*?prefix,[\s\S]*?next_value,[\s\S]*?padding,[\s\S]*?reset_period[\s\S]*?\)/);
-  assert.match(sequenceAllocator, /VALUES\s*\(\$1,\s*\$2,\s*\$3,\s*'SR-',\s*2,\s*6,\s*'never'\)/);
-  assert.match(sequenceAllocator, /ON CONFLICT\s*\(organization_id,\s*facility_id,\s*sequence_key\)\s*DO UPDATE SET\s*next_value\s*=\s*hms\.number_sequences\.next_value\s*\+\s*1/);
-  assert.match(sequenceAllocator, /next_value\s*-\s*1\s+AS value/);
-  assert.match(sequenceAllocator, /organizationId,[\s\S]*facilityId,[\s\S]*sequenceKey/);
-  assert.doesNotMatch(sequenceAllocator, /UPDATE hms\.number_sequences\s+SET/i);
-  assert.match(schema, /ADD CONSTRAINT number_sequences_organization_id_facility_id_sequence_key_key UNIQUE \(organization_id, facility_id, sequence_key\)/);
+// Note 111 (owner 2026-12-07): numbers are unique for the whole hospital, not per facility.
+const orgNumber = readFileSync('src/lib/org-number.ts', 'utf8');
+test('service-request numbers come from one hospital-wide counter', () => {
+  assert.ok(sequenceAllocator.includes("organizationId, 'SERVICE_REQUEST', 'SR-')"));
+  assert.ok(sequenceAllocator.includes('nextOrganizationNumber('));
+  assert.ok(orgNumber.includes('s.facility_id IS NULL AND s.sequence_key = $2'));
+  assert.ok(orgNumber.includes('pg_advisory_xact_lock'));
+  // The first hospital-wide counter starts after every facility counter, so no number repeats.
+  assert.ok(orgNumber.includes('max(next_value) FROM hms.number_sequences WHERE organization_id = $1::uuid AND sequence_key = $2 AND facility_id IS NOT NULL'));
+  assert.ok(schema.includes('ADD CONSTRAINT number_sequences_organization_id_facility_id_sequence_key_key UNIQUE (organization_id, facility_id, sequence_key)'));
 });
 
 test('service-request creation allocates its number using the validated organization and facility', () => {

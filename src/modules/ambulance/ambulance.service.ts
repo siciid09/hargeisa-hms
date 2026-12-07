@@ -1,3 +1,6 @@
+import { realTextProblem } from '@/lib/real-text';
+import { isValidLocalPhone, localPhoneDigits } from '@/lib/somaliland';
+import { nextOrganizationNumber } from '@/lib/org-number';
 import type { PoolClient, QueryResultRow } from 'pg';
 import { query, transaction } from '@/lib/database';
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
@@ -570,24 +573,17 @@ async function validatePatientLinks(client: PoolClient, scope: Scope, facilityId
   }
 }
 
-async function nextNumber(client: PoolClient, organizationId: string, facilityId: string, key: string, prefix: string) {
-  const result = await client.query<{ prefix: string | null; value: number | string; padding: number }>(`
-    INSERT INTO hms.number_sequences(organization_id,facility_id,sequence_key,prefix,next_value,padding,reset_period)
-    VALUES ($1::uuid,$2::uuid,$3,$4,2,6,'never')
-    ON CONFLICT (organization_id,facility_id,sequence_key)
-    DO UPDATE SET next_value=hms.number_sequences.next_value+1
-    RETURNING prefix,next_value-1 AS value,padding
-  `, [organizationId,facilityId,key,prefix]);
-  const row = result.rows[0];
-  if (!row) throw new Error('Reference sequence could not be generated.');
-  return `${row.prefix ?? prefix}${String(row.value).padStart(row.padding, '0')}`;
+// Note 111: one counter for the whole hospital (two requests were both AMB-000006).
+async function nextNumber(client: PoolClient, organizationId: string, _facilityId: string, key: string, prefix: string) {
+  return nextOrganizationNumber(client, organizationId, key, prefix);
 }
 
 /** Caller name/phone and optional GPS pickup point (migration 20261123_ambulance_caller_details). */
 function callerDetails(body: Record<string, unknown>) {
   const callerName = nullableText(body.callerName, 'callerName', 160);
   const callerPhone = nullableText(body.callerPhone, 'callerPhone', 30);
-  if (callerPhone && !/^\+?[0-9() .-]{7,30}$/.test(callerPhone)) throw new ValidationError('callerPhone must be a valid phone number.');
+  // Note 112: the normal Somaliland phone rule (mobile 9 digits starting 6 or 9, landline 7 digits starting 2).
+  if (callerPhone && (/[^\d+().\-\s]/.test(callerPhone) || !isValidLocalPhone(localPhoneDigits(callerPhone)))) throw new ValidationError('Enter a valid caller phone number, for example 63 412 3456.');
   const coordinate = (value: unknown, name: string, limit: number) => {
     if (value === undefined || value === null || value === '') return null;
     const n = typeof value === 'number' ? value : Number(value);
@@ -610,6 +606,12 @@ export async function createRequest(scope: Scope, key: string, raw: unknown) {
   const admissionId = uuid(body.admissionId, 'admissionId', true);
   const patientTransferId = uuid(body.patientTransferId, 'patientTransferId', true);
   const reason = text(body.reason, 'reason', 5000)!;
+  // Note 112: reason, pickup and destination must be real words ("bmn → m mn" was saved before).
+  for (const [value, label, min] of [[reason, 'Reason', 5], [body.pickupLocation, 'Pickup location', 3], [body.destinationLocation, 'Destination', 3]] as const) {
+    if (label !== 'Reason' && (value === undefined || value === null || value === '')) continue;
+    const problem = realTextProblem(String(value), label, min);
+    if (problem) throw new ValidationError(problem);
+  }
   const common = {
     requestSource: nullableText(body.requestSource, 'requestSource', 50),
     transportType: nullableText(body.transportType, 'transportType', 50),

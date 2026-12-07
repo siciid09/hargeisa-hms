@@ -1,3 +1,4 @@
+import { nextOrganizationNumber } from '@/lib/org-number';
 import type { PoolClient } from 'pg';
 
 import { query } from '@/lib/database';
@@ -422,77 +423,13 @@ export async function createEncounter(
   return result.rows[0];
 }
 
+// Note 111: one counter for the whole hospital (facilityId kept for callers, not used).
 export async function nextEncounterNumber(
   organizationId: string,
-  facilityId: string,
+  _facilityId: string,
   client?: PoolClient
 ): Promise<string> {
-  const sql = `
-    INSERT INTO hms.number_sequences (
-      organization_id,
-      facility_id,
-      sequence_key,
-      prefix,
-      next_value,
-      padding,
-      reset_period
-    )
-    VALUES (
-      $1,
-      $2,
-      'ENC',
-      'ENC-',
-      2,
-      6,
-      'never'
-    )
-    ON CONFLICT (
-      organization_id,
-      facility_id,
-      sequence_key
-    )
-    DO UPDATE SET
-      next_value =
-        hms.number_sequences.next_value + 1
-    RETURNING
-      prefix,
-      next_value,
-      padding;
-  `;
-
-  const values = [organizationId, facilityId];
-  const result = client
-    ? await client.query<{
-        prefix: string | null;
-        next_value: number;
-        padding: number;
-      }>(sql, values)
-    : await query<{
-      prefix: string | null;
-      next_value: number;
-      padding: number;
-    }>(sql, values);
-
-  const row = result.rows[0];
-
-  if (!row) {
-    throw new Error(
-      'Failed to generate next sequence number for: ENC'
-    );
-  }
-
-  const prefix =
-    row.prefix ?? '';
-
-  const number =
-    String(
-      row.next_value - 1
-    ).padStart(
-      row.padding,
-      '0'
-    );
-
-  return `${prefix}${number}`;
+  return nextOrganizationNumber(client ?? { query: (text: string, params?: unknown[]) => query(text, params) }, organizationId, 'ENC', 'ENC-');
 }
 
 export async function searchEncounters(

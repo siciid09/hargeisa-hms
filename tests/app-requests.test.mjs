@@ -1,4 +1,4 @@
-// FIX-LIST 1 (owner 2026-12-07): patient-app requests: reminder after 1 working hour, department head and
+// FIX-LIST 1 (owner 2026-12-07): patient-app requests: reminder after 2 working hours (note 130), department head and
 // administrators after 4 working hours, automatic cancel 2 hours before the time. Fake database.
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -41,16 +41,17 @@ test('a facility can set its own working hours; bad values fall back to the defa
 const base = { organization_id: 'o1', facility_id: 'f1', department_id: 'd1', patient_id: 'p1', f_meta: {}, clinic: 'TEST-Clinic' };
 const notified = () => calls.filter((c) => /INSERT INTO hms.notifications/.test(c.sql)).map((c) => ({ type: c.params[4], roles: c.params[9] }));
 
-test('after 1 working hour: reminder to reception only, once', async () => {
+test('after 2 working hours: reminder to reception only, once (note 130)', async () => {
   calls = []; rows = [{ ...base, id: 'a1', created_at: at('2026-12-07T09:00:00'), scheduled_start: at('2026-12-10T10:00:00'), metadata: {} }];
-  const done = await sweepAppRequests(at('2026-12-07T10:05:00'));
+  assert.deepEqual(await sweepAppRequests(at('2026-12-07T10:30:00')), { reminded: 0, escalated: 0, cancelled: 0 }, 'not after 1.5 hours');
+  const done = await sweepAppRequests(at('2026-12-07T11:05:00'));
   assert.deepEqual(done, { reminded: 1, escalated: 0, cancelled: 0 });
   assert.deepEqual(notified(), [{ type: 'appointments.app_request_reminder', roles: ['receptionist'] }]);
   calls = []; rows[0].metadata = { receptionRemindedAt: 'x' };
-  assert.deepEqual(await sweepAppRequests(at('2026-12-07T10:30:00')), { reminded: 0, escalated: 0, cancelled: 0 });
+  assert.deepEqual(await sweepAppRequests(at('2026-12-07T11:30:00')), { reminded: 0, escalated: 0, cancelled: 0 });
 });
 
-test('nothing before 1 working hour, even many hours later at night', async () => {
+test('nothing before 2 working hours, even many hours later at night', async () => {
   calls = []; rows = [{ ...base, id: 'a2', created_at: at('2026-12-07T16:30:00'), scheduled_start: at('2026-12-10T10:00:00'), metadata: {} }];
   assert.deepEqual(await sweepAppRequests(at('2026-12-08T07:00:00')), { reminded: 0, escalated: 0, cancelled: 0 });
 });

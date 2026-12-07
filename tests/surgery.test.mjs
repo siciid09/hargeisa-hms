@@ -138,6 +138,8 @@ test('scheduling: requested only, no theatre double-booking, end after start', a
   await assert.rejects(surgery.scheduleSurgery(auth, REQUEST, body, NOW), (e) => e.statusCode === 409);
   reset();
   await assert.rejects(surgery.scheduleSurgery(auth, REQUEST, { ...body, scheduledEndAt: body.scheduledStartAt }, NOW), (e) => e.statusCode === 400);
+  // Note 109: a time that has already passed is refused.
+  await assert.rejects(surgery.scheduleSurgery(auth, REQUEST, body, new Date('2026-11-18T10:00:00.000Z')), (e) => e.statusCode === 400 && /has passed/.test(e.message));
   reset(); state.request.encounter_id = null;
   await assert.rejects(surgery.scheduleSurgery(auth, REQUEST, body, NOW), (e) => e.statusCode === 400 && /encounter/.test(e.message));
   // Note 63 (owner decision 2026-12-01): surgeon or obstetrician, anaesthetist; anyone else is refused.
