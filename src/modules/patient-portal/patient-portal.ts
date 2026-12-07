@@ -18,6 +18,7 @@ import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 import { errorResponse, successResponse } from '@/lib/response';
 import { appointmentReference, findFreeSlots, listBookingOptions } from '@/modules/appointments/booking-slots';
 import { acquireProviderAppointmentLock, writeAppointmentAuditLog } from '@/modules/appointments/appointment.repository';
+import { notifyReceptionOfNewRequest } from '@/modules/appointments/app-requests';
 import { findPatientForAuthUser, type PortalPatientIdentity } from '@/modules/patient-health/patient-health.repository';
 
 /** Owner decision 2026-12-05: the patient may cancel until 2 hours before; requests also need 2 hours. */
@@ -93,6 +94,8 @@ export async function requestAppointment(me: PortalPatientIdentity, raw: unknown
     await client.query(`UPDATE hms.appointments SET metadata = metadata || jsonb_build_object('appointmentReference', $2::text) WHERE id = $1`, [id, appointmentReference(id)]);
     await writeAppointmentAuditLog(client, { organizationId: me.organizationId, appUserId: me.appUserId, appointmentId: id, patientId: me.patientId, action: 'APPOINTMENT_REQUESTED_BY_PATIENT',
       oldValues: null, newValues: { status: 'requested', scheduledStart: slot.start, providerStaffId: data.providerStaffId, source: 'patient_app' } });
+    const clinic = await client.query<{ name: string }>('SELECT name FROM hms.departments WHERE id = $1', [data.departmentId]);
+    await notifyReceptionOfNewRequest(client, { organizationId: me.organizationId, facilityId: dept.rows[0].facility_id, departmentId: data.departmentId, appointmentId: id, start: slot.start, clinic: clinic.rows[0]?.name });
     return { id, reference: appointmentReference(id), status: 'requested', start: slot.start, end: slot.end, doctor: slot.providerName, message: 'Your request was sent. Reception will confirm it.' };
   });
 }

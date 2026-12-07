@@ -10,6 +10,7 @@ import { DateField } from '@/components/ui/date-field';
 //   (medical-gas-validation.ts) so junk like "sgfs" or "aaaa" is refused before saving.
 // This page records assurance and traceability; it does not read alarm panels or control plant.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { GasTypesPanel } from './gas-types-panel';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { AssetSearchField } from '@/components/ui/record-pickers';
 import {
@@ -70,6 +71,7 @@ export function MedicalGasWorkspace() {
   const [facilityId, setFacilityId] = useState('');
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [gasTypes, setGasTypes] = useState<Row[]>([]);
+  const [allGasTypes, setAllGasTypes] = useState<Row[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -140,6 +142,8 @@ export function MedicalGasWorkspace() {
     // Day 3 walk: Facilities / Maintenance (medical_gas.configure, no gas_types.read) saw an empty Gas list and
     // could not add a service. The server gives this list to anyone who may read Medical Gas.
     if (can('gas_types.read') || can('medical_gas.configure') || can('medical_gas.read')) void apiFetch(`/api/v1/medical-gas/gas-types?facilityId=${encodeURIComponent(facilityId)}`).then((response) => read<Row[]>(response, 'Gas types could not be loaded.')).then((data) => { if (live) setGasTypes(data); }).catch(() => {});
+    // FIX-LIST 2: administrators also see switched-off gases, to switch them on again.
+    if (can('gas_types.update')) void apiFetch('/api/v1/gas-types?limit=100').then((response) => read<Row[] | { items?: Row[]; data?: Row[] }>(response, 'Gas types could not be loaded.')).then((data) => { if (live) setAllGasTypes(Array.isArray(data) ? data : (data.items ?? data.data ?? [])); }).catch(() => {});
     if (can('locations.read') && (can('medical_gas.record') || can('medical_gas.report_fault'))) void apiFetch(`/api/v1/locations?${params}`).then((response) => read<Location[] | { data?: Location[] }>(response, 'Facility locations could not be loaded.')).then((data) => { if (live) setLocations(Array.isArray(data) ? data : data.data ?? []); }).catch(() => {});
     return () => { live = false; };
   }, [apiFetch, can, facilityId, read, token, reload]);
@@ -200,7 +204,7 @@ export function MedicalGasWorkspace() {
         {workTabs.map((item) => <button key={item.tab} type="button" aria-current={tab === item.tab ? 'page' : undefined} onClick={() => setTab(item.tab)}>{item.label}{item.badge ? ` (${item.badge})` : ''}</button>)}
       </nav>
 
-      {tab === 'gases' && <GasesStep s={s} gasTypes={gasTypes} can={can} busy={busy} mutate={mutate} />}
+      {tab === 'gases' && <GasesStep s={s} gasTypes={gasTypes} allGasTypes={allGasTypes} can={can} busy={busy} mutate={mutate} />}
       {tab === 'systems' && <SystemsStep s={s} can={can} busy={busy} mutate={mutate} goBack={() => setTab('gases')} />}
       {tab === 'components' && <ComponentsStep s={s} token={token} can={can} busy={busy} mutate={mutate} goBack={() => setTab('systems')} />}
       {tab === 'checklists' && <ChecklistsStep s={s} can={can} busy={busy} mutate={mutate} goBack={() => setTab('gases')} />}
@@ -253,7 +257,7 @@ function Action({ title, fields, onSubmit, busy, tone = 'btn-secondary' }: { tit
 }
 
 // ---- 1. Gases & services ------------------------------------------------------------------
-function GasesStep({ s, gasTypes, can, busy, mutate }: StepProps & { gasTypes: Row[] }) {
+function GasesStep({ s, gasTypes, allGasTypes, can, busy, mutate }: StepProps & { gasTypes: Row[]; allGasTypes: Row[] }) {
   const [kind, setKind] = useState('medical_gas');
   const [gasTypeId, setGasTypeId] = useState('');
   const [code, setCode] = useState('');
@@ -280,6 +284,7 @@ function GasesStep({ s, gasTypes, can, busy, mutate }: StepProps & { gasTypes: R
       {can('gas_types.create') && missing.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2"><span className="text-sm text-slate-600">Add a common gas:</span>
         {missing.map((c) => <button key={c.code} type="button" disabled={busy} onClick={() => void mutate('/api/v1/gas-types', { code: c.code, name: c.name, unit: c.unit, active: true }, 'POST', `${c.name} added.`)} className={`${btn} btn-secondary min-h-9`}>+ {c.name}</button>)}</div>}
     </div>
+    {(can('gas_types.create') || can('gas_types.update')) && <GasTypesPanel all={allGasTypes.length ? allGasTypes : gasTypes} canCreate={can('gas_types.create')} canUpdate={can('gas_types.update')} busy={busy} mutate={mutate} />}
     {can('medical_gas.configure') && <FormCard title="Add a service" onSubmit={submit} error={error} submit="Add service" busy={busy}>
       <Field label="Type of service"><select value={kind} onChange={(e) => { setKind(e.target.value); setCodeEdited(false); }} className={input}>{Object.entries(SERVICE_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
       {kind === 'medical_gas' && <Field label="Gas"><select value={gasTypeId} onChange={(e) => { setGasTypeId(e.target.value); setCodeEdited(false); }} className={input} required><option value="">Choose the gas…</option>{gasTypes.map((g) => <option key={id(g.id)} value={id(g.id)}>{val(g.name)}</option>)}</select></Field>}

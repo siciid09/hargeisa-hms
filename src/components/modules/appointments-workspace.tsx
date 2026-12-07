@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { humanizeLabel } from '@/lib/labels';
 import { APPOINTMENT_TYPES, APPOINTMENT_TYPE_LABELS } from '@/lib/appointment-types';
 import { ClinicalFormDialog } from '@/components/modules/clinical-form-dialog';
+import { WaitingAppRequests } from '@/components/modules/waiting-app-requests';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
 type Envelope<T> = { success: boolean; data?: T; error?: { message?: string; details?: unknown }; meta?: { total: number; page: number; limit: number; totalPages: number } };
@@ -763,6 +764,7 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
       </button>)}
       {!filters.todayStatusCounts.length && <span className="text-slate-500">No appointments scheduled today.</span>}
     </div>
+    <WaitingAppRequests apiFetch={apiFetch} facilityId={facilityFilter} reload={reload} onOpen={(id) => { void apiFetch(`/api/v1/appointments/${encodeURIComponent(id)}`).then((response) => readEnvelope<Appointment>(response, 'Appointment details could not be loaded.')).then((result) => { if (result.data) void openAppointment(result.data); }).catch(() => undefined); }} />
     {filtersError && <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"><span>Organization timezone and status summary could not be refreshed. {filtersError}</span><button onClick={() => setSummaryReload((value) => value + 1)} className="shrink-0 font-semibold underline">Retry</button></div>}
     <div className="grid min-h-[720px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:grid-cols-[260px_minmax(0,1fr)]">
       <aside className="border-b border-slate-200 bg-white p-4 sm:p-5 xl:border-b-0 xl:border-r">

@@ -31,10 +31,15 @@ test('plain-language policy status, policy approval, donor consent, appeal outbo
   if (!existing) await admin('POST', wf('policies'), { policyKey: 'expiry', configuration: { warningWindowHours: 72 } });
   else if (existing.validationStatus === 'LOCALLY_APPROVED') await admin('POST', wf('policies'), { policyKey: 'expiry', configuration: { warningWindowHours: 72 }, expectedVersion: existing.version });
   await page.getByRole('button', { name: 'Refresh' }).click(); await settle(page);
-  // One Actions menu per row (note 69).
-  await page.getByRole('row').filter({ hasText: 'expiry' }).getByRole('button', { name: /^Actions for/ }).click();
-  await page.getByRole('menuitem', { name: 'Approve' }).click();
-  await expect(page.getByRole('row').filter({ hasText: 'expiry' })).toContainText('Approved');
+  // The rules in plain words (FIX-LIST 3, 7 Dec 2026): Approve needs a reason.
+  await page.getByRole('navigation', { name: 'Blood Bank sections' }).getByRole('button', { name: 'Records', exact: true }).click();
+  await page.getByRole('button', { name: 'Facility policy', exact: true }).click(); await settle(page);
+  const expiry = page.getByRole('region', { name: 'Expiry warning' });
+  await expect(expiry).toContainText('Waiting for approval');
+  await expiry.getByRole('button', { name: 'Approve' }).click();
+  await expiry.getByLabel('Reason (kept with the approval)').fill('TEST- rules for hand test');
+  await expiry.getByRole('button', { name: 'Approve rule' }).click();
+  await expect(expiry).toContainText('Approved', { timeout: 30_000 });
 
   // Donor gives SMS consent.
   await page.getByRole('navigation', { name: 'Blood Bank sections' }).getByRole('button', { name: 'Donors', exact: true }).click(); await settle(page);

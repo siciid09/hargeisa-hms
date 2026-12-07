@@ -1,5 +1,6 @@
 // Fixes found while walking hand-test Day 3 (2026-12-07). TEST- data only.
 import { test, expect } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
 import { FACILITY, apiAs, hasCredentials, login, settle, tag, watch } from './roles-lib.mjs';
 
 test('blood bank: the row Actions menu is whole and on top; the unit form speaks plainly', async ({ page }) => {
@@ -42,15 +43,17 @@ test('blood bank: the row Actions menu is whole and on top; the unit form speaks
 });
 
 test('appointments: declining an app request says "Decline request", not "Cancel appointment"', async ({ page }) => {
-  test.skip(!['RECEPTION', 'PATIENTAPP'].every(hasCredentials), 'TEST- logins not configured');
+  test.skip(!['RECEPTION'].every(hasCredentials), 'TEST- logins not configured');
   test.setTimeout(240_000);
   const reception = await apiAs('RECEPTION');
-  const app = await apiAs('PATIENTAPP');
-  const before = await app('GET', '/patients/me/health').catch(() => null);
-  if (before?.patientId) await reception('POST', `/patients/${before.patientId}/app-link/unlink`, { reason: 'TEST- clean start' });
+  // A throwaway TEST- app login made with a reception code: the shared TEST app login is left alone
+  // (the owner's hand test uses it).
   const patient = await reception('POST', '/patients', { first_name: `TEST-DEC${tag()}`, last_name: 'Patient', sex_at_birth: 'female', date_of_birth: '1990-04-04' });
   const { code } = await reception('POST', `/patients/${patient.id}/app-link/code`, {});
-  await app('POST', '/patients/me/link', { code });
+  const secret = `T${randomBytes(9).toString('hex')}a1!`; // never printed
+  const signup = await fetch(`${process.env.HMS_BASE_URL ?? 'http://localhost:3000'}/api/v1/auth/register-with-code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, email: `test-dec-${tag().toLowerCase()}@example.com`, password: secret }) }).then((x) => x.json());
+  const appToken = signup.data.accessToken;
+  const app = async (method, path, body) => { const res = await fetch(`${process.env.HMS_BASE_URL ?? 'http://localhost:3000'}/api/v1${path}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${appToken}` }, body: body ? JSON.stringify(body) : undefined }); const j = await res.json(); if (!res.ok) throw new Error(`${path} -> ${res.status}`); return j.data; };
   try {
     const from = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(new Date(Date.now() + 86400000));
     let asked = null;

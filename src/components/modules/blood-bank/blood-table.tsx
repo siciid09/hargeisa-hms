@@ -26,6 +26,15 @@ const BAD = /^(ineligible|rejected|discarded|expired|incompatible|aborted|cancel
 /** Columns a person can read: no record IDs, no version numbers. */
 export const readableColumns = (columns: string[]) => columns.filter((c) => c !== 'version' && !/Id$/.test(c) && c !== 'supersedesId');
 
+/** FIX-LIST 5: on a narrow screen the last columns scroll under the sticky Actions column, and the status was
+ *  last ("Requ…"). Status columns now come right after the record number, so they are always in view. */
+export function orderedColumns(columns: string[]) {
+  const readable = readableColumns(columns);
+  const status = readable.filter((c) => STATUS_COLUMNS.has(c));
+  const rest = readable.filter((c) => !STATUS_COLUMNS.has(c));
+  return rest.length ? [rest[0], ...status, ...rest.slice(1)] : status;
+}
+
 export function StatusBadge({ value }: { value: unknown }) {
   const text = String(value ?? '');
   if (!text) return <span className="text-slate-500">—</span>;

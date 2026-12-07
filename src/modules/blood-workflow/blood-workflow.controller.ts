@@ -64,6 +64,7 @@ function permissionFor(method: string, path: string[]) {
     if (p[0] === 'transfusions' || p[0] === 'transfusion-observations' || p[0] === 'transfusion-verifications') return PERMISSIONS.BLOOD_TRANSFUSIONS.READ;
     if (p[0] === 'reactions') return PERMISSIONS.BLOOD_REACTIONS.READ;
     if (p[0] === 'policies') return PERMISSIONS.BLOOD_POLICIES.READ;
+    if (p[0] === 'screening-requirements') return PERMISSIONS.BLOOD_SCREENING.READ;
     if (p[0] === 'donation-screening') return PERMISSIONS.BLOOD_SCREENING.READ;
     if (p[0] === 'grouping-results') return PERMISSIONS.BLOOD_GROUPING.READ;
     if (p[0] === 'traceability' && p[1] === 'patients') return PERMISSIONS.BLOOD_TRANSFUSIONS.READ;

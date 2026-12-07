@@ -13,7 +13,8 @@ import { humanizeLabel } from '@/lib/labels';
 import { hospitalToday } from '@/lib/dates';
 import { dateOfBirthFromAge } from '@/lib/somaliland';
 import { donorAgeProblem, donorPhoneProblem } from '@/lib/blood-donor';
-import { ActionsMenu, BLOOD_GROUPS, BloodCell, printUnitLabel, readableColumns } from './blood-bank/blood-table';
+import { ActionsMenu, BLOOD_GROUPS, BloodCell, printUnitLabel, orderedColumns } from './blood-bank/blood-table';
+import { BloodPolicyPanel, COMMON_SCREENING_TESTS, SCREENING_RESULTS } from './blood-bank/blood-policy-panel';
 import { code128Svg } from '@/lib/code128';
 
 type Session = { accessToken?: string | null; refreshToken?: string | null };
@@ -23,7 +24,7 @@ type Facility = { id: string; name: string; code?: string };
 type Section = 'overview' | 'messages' | 'donors' | 'donorHistory' | 'donations' | 'screening' | 'qualificationHistory' | 'units' | 'unitReviewHistory' | 'movements' | 'requests' | 'requestDecisions' | 'crossmatches' | 'reservations' | 'issues' | 'receipts' | 'transfusions' | 'observations' | 'verifications' | 'reactions' | 'groupings' | 'components' | 'traceability' | 'settings';
 type Field = { name: string; label: string; type?: 'text' | 'number' | 'date' | 'datetime-local' | 'textarea' | 'select' | 'checkbox' | 'tel' | 'priority'; required?: boolean; options?: string[]; help?: string; defaultValue?: string };
 // Day 3 walk: "AB" showed as "Ab" and the RhD result as "True" / "False".
-const optionLabel = (field: string, option: string) => field === 'rhD' ? (option === 'true' ? 'Positive' : option === 'false' ? 'Negative' : option) : /^(A|B|AB|O)$/.test(option) ? option : humanizeLabel(option);
+const optionLabel = (field: string, option: string) => field === 'testCode' || field === 'interpretation' ? option : field === 'rhD' ? (option === 'true' ? 'Positive' : option === 'false' ? 'Negative' : option) : /^(A|B|AB|O)$/.test(option) ? option : humanizeLabel(option);
 type Operation = { title: string; path: string; fields: Field[]; row?: Row; policyCorrection?: boolean };
 
 const sections: { id: Section; label: string; permission?: string }[] = [
@@ -75,10 +76,11 @@ const configs: Record<string, { title: string; fields: Field[] }> = {
     { name: 'collectedAt', label: 'Collected at', type: 'datetime-local', required: true }, { name: 'volumeMl', label: 'Volume (mL)', type: 'number' }, { name: 'notes', label: 'Notes', type: 'textarea' },
   ] },
   screening: { title: 'Record screening evidence', fields: [
-    { name: 'testCode', label: 'Test code', required: true }, { name: 'specimenReference', label: 'Specimen reference' },
-    { name: 'laboratoryResultId', label: 'Shared lab result ID' }, { name: 'externalResultReference', label: 'External result reference' },
-    { name: 'result', label: 'Result value / reference' }, { name: 'interpretation', label: 'Recorded interpretation', required: true },
-    { name: 'status', label: 'Evidence status', type: 'select', options: ['pending', 'completed', 'invalidated'], required: true }, { name: 'performedAt', label: 'Performed at', type: 'datetime-local' },
+    // FIX-LIST 4: plain words, no record-ID box; Test and Result are choice lists from the facility's screening rule.
+    { name: 'testCode', label: 'Test', type: 'select', options: COMMON_SCREENING_TESTS, required: true }, { name: 'specimenReference', label: 'Sample number (optional)' },
+    { name: 'externalResultReference', label: 'Lab report number', required: true, help: 'The number on the laboratory report for this test.' },
+    { name: 'result', label: 'Result as written on the report (optional)' }, { name: 'interpretation', label: 'Result', type: 'select', options: SCREENING_RESULTS, required: true },
+    { name: 'status', label: 'Status', type: 'select', options: ['completed', 'pending', 'invalidated'], required: true }, { name: 'performedAt', label: 'Tested on', type: 'datetime-local' },
   ] },
   qualification: { title: 'Record donation qualification', fields: [
     { name: 'decision', label: 'Decision', type: 'select', options: ['qualified', 'deferred', 'rejected'], required: true }, { name: 'reason', label: 'Reason', type: 'textarea' },
@@ -345,6 +347,13 @@ export function BloodBankWorkspace() {
     if (kind === 'reserve' && !has('blood_reservations.create')) return;
     if (kind === 'emergencyIssue' && !has('blood_issues.create')) return;
     setOperationKind(kind); setOperation(value); setFormError(''); setRefPatient(null);
+    // FIX-LIST 4: offer exactly the tests and results of this facility's screening rule.
+    if (kind === 'screening' && facilityId) void apiFetch(`/api/v1/blood-workflow/screening-requirements?${new URLSearchParams({ facilityId })}`).then((response) => read<Row[]>(response, 'Rules could not be loaded.')).then((found) => {
+      const rule = (found ?? [])[0];
+      const tests = Array.isArray(rule?.requiredTestCodes) ? (rule.requiredTestCodes as string[]) : [];
+      if (!tests.length) return;
+      setOperation((current) => current && { ...current, fields: current.fields.map((f) => f.name === 'testCode' ? { ...f, options: tests, help: 'The tests this facility requires for every donation.' } : f) });
+    }).catch(() => undefined);
   };
 
   async function submitOperation(event: FormEvent<HTMLFormElement>) {
@@ -382,6 +391,15 @@ export function BloodBankWorkspace() {
     finally { setFormBusy(false); }
   }
 
+
+  // FIX-LIST 3: the plain rules panel saves and approves through the facility's blood workflow.
+  async function postPolicy(path: string, body: Record<string, unknown>, label: string): Promise<{ error: string | null; data?: Row }> {
+    try {
+      const data = await read<Row>(await apiFetch(`/api/v1/blood-workflow/${path}?${new URLSearchParams({ facilityId })}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': actionKey() }, body: JSON.stringify(body) }), `${label.replace(/ saved.*| approved.*/, '')} could not be saved.`);
+      setReload((count) => count + 1);
+      return { error: null, data };
+    } catch (cause) { return { error: cause instanceof Error ? cause.message : 'The rule could not be saved.' }; }
+  }
 
   async function quickAction(label: string, path: string, body: Record<string, unknown>, workflow = false) {
     setFormError(''); setError('');
@@ -471,7 +489,6 @@ export function BloodBankWorkspace() {
         {section === 'crossmatches' && has('blood_crossmatches.create') && <button onClick={() => begin('crossmatchCreate')} className="rounded-lg bg-rose-800 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-900 btn-tone btn-confirm">Record crossmatch</button>}
         {section === 'components' && has('blood_components.manage') && <button onClick={() => begin('component')} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 btn-tone btn-confirm">Add component</button>}
         {section === 'groupings' && has('blood_grouping.record') && <button onClick={() => begin('grouping')} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 btn-tone btn-confirm">Record ABO/Rh result</button>}
-        {section === 'settings' && has('blood_policies.manage') && <button onClick={() => begin('policy')} className="rounded-lg bg-rose-800 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-900">Configure policy</button>}
       </div>
     </div>
 
@@ -489,11 +506,13 @@ export function BloodBankWorkspace() {
 
     {section === 'messages' && <DonorMessagesPanel apiFetch={apiFetch} canUpdate={has('blood_donors.update')} hospitalName={shell.context.organizationName} />}
 
-    {section !== 'overview' && section !== 'traceability' && section !== 'messages' && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    {section === 'settings' && <BloodPolicyPanel rows={rows} canManage={has('blood_policies.manage')} post={postPolicy} />}
+
+    {section !== 'overview' && section !== 'traceability' && section !== 'messages' && section !== 'settings' && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       {loading ? <div className="animate-pulse space-y-3 p-5" aria-label="Loading Blood Bank records">{Array.from({ length: 5 }, (_, index) => <div key={index} className="h-12 rounded-lg bg-slate-100" />)}</div>
         : error ? <div role="alert" className="m-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>
           : rows.length === 0 ? <div className="p-12 text-center"><div className="mx-auto mb-3 grid size-10 place-items-center rounded-full bg-slate-100 text-lg text-slate-500">—</div><h3 className="text-base font-bold text-slate-900">Nothing here in {facilities.find((facility) => facility.id === facilityId)?.name ?? 'this facility'}</h3><p className="mt-1 text-sm text-slate-700">Change the filters, or choose another facility.</p>{elsewhere.length > 0 && <ul className="mx-auto mt-4 max-w-md space-y-2">{elsewhere.map(({ facility, count }) => <li key={facility.id}><button type="button" onClick={() => { setFacilityId(facility.id); setFacilityChosen(true); setReload((n) => n + 1); }} className="min-h-11 w-full rounded-xl border-2 border-rose-800 px-4 text-sm font-bold text-rose-900 hover:bg-rose-50">{count === 1 ? '1 request' : `${count} requests`} waiting in {facility.name}: open</button></li>)}</ul>}</div>
-            : <div className="overflow-x-auto"><table className="min-w-full divide-y divide-slate-200 text-left text-sm"><thead className="bg-slate-50"><tr>{readableColumns(columns[section]).map((column) => <th key={column} scope="col" className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-slate-700">{COLUMN_LABEL[column] ?? humanizeLabel(column)}</th>)}<th scope="col" className="px-4 py-3 text-sm font-semibold text-slate-700"><span className="sr-only">Actions</span></th></tr></thead><tbody className="divide-y divide-slate-100">{rows.map((item) => <tr key={String(item.id)} className="align-middle hover:bg-slate-50/70">{readableColumns(columns[section]).map((column) => <td key={column} className="max-w-72 px-4 py-3 text-slate-900">{column === 'contactConsent' ? (item[column] === true ? 'SMS: yes' : 'No') : <BloodCell column={column} value={item[column]} />}</td>)}<td className="px-4 py-3 text-right"><ActionsMenu label={String(item.requestNumber ?? item.donorNumber ?? item.unitNumber ?? item.donationNumber ?? item.fullName ?? 'this record')} getItems={() => actionItems(item)} /></td></tr>)}</tbody></table></div>}
+            : <div className="overflow-x-auto"><table className="min-w-full divide-y divide-slate-200 text-left text-sm"><thead className="bg-slate-50"><tr>{orderedColumns(columns[section]).map((column) => <th key={column} scope="col" className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-slate-700">{COLUMN_LABEL[column] ?? humanizeLabel(column)}</th>)}<th scope="col" className="px-4 py-3 text-sm font-semibold text-slate-700"><span className="sr-only">Actions</span></th></tr></thead><tbody className="divide-y divide-slate-100">{rows.map((item) => <tr key={String(item.id)} className="align-middle hover:bg-slate-50/70">{orderedColumns(columns[section]).map((column) => <td key={column} className="max-w-72 px-4 py-3 text-slate-900">{column === 'contactConsent' ? (item[column] === true ? 'SMS: yes' : 'No') : <BloodCell column={column} value={item[column]} />}</td>)}<td className="px-4 py-3 text-right"><ActionsMenu label={String(item.requestNumber ?? item.donorNumber ?? item.unitNumber ?? item.donationNumber ?? item.fullName ?? 'this record')} getItems={() => actionItems(item)} /></td></tr>)}</tbody></table></div>}
     </section>}
 
     {section !== 'messages' && section !== 'overview' && <footer className="flex flex-col gap-2 border-t border-slate-200 pt-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between"><span>{rows.length === 1 ? '1 record' : `${rows.length} records`} in {facilities.find((facility) => facility.id === facilityId)?.name ?? 'this facility'}</span><span>Your name is saved with every change.</span></footer>}

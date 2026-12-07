@@ -35,6 +35,11 @@ export const onRequestError: Instrumentation.onRequestError = (error, request, c
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs' || process.env.HMS_BACKGROUND_JOBS === '0') return;
   const { escalateWaitingEmergencyRequests } = await import('./modules/blood-workflow/blood-escalation');
-  const run = () => { escalateWaitingEmergencyRequests().catch((error) => console.error('[blood-escalation]', error instanceof Error ? error.message : error)); };
+  const { sweepAppRequests } = await import('./modules/appointments/app-requests');
+  const run = () => {
+    escalateWaitingEmergencyRequests().catch((error) => console.error('[blood-escalation]', error instanceof Error ? error.message : error));
+    // FIX-LIST 1: reminders, escalation and the 2-hour automatic cancel for patient-app appointment requests.
+    sweepAppRequests().catch((error) => console.error('[app-requests]', error instanceof Error ? error.message : error));
+  };
   setInterval(run, 60_000).unref?.();
 }
