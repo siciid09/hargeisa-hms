@@ -3,6 +3,7 @@
 // Blood Bank lists in plain words (hand test notes 69-71): formatted dates, labels instead of codes,
 // coloured status badges, short numbers, no record IDs, one Actions menu per row; and the menu in groups.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { formatDate, formatDateTime } from '@/lib/dates';
 import { humanizeLabel } from '@/lib/labels';
 
@@ -63,10 +64,11 @@ export function ActionsMenu({ label, getItems }: { label: string; getItems: () =
     setItems(want ? getItems() : null);
   };
   const box = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLUListElement>(null);
   const id = useId();
   useEffect(() => {
     if (!open) return;
-    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setItems(null); };
+    const away = (e: MouseEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !menu.current?.contains(t)) setItems(null); };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setItems(null); };
     const moved = () => setItems(null); // a floating menu would stay behind when the page scrolls
     document.addEventListener('mousedown', away); document.addEventListener('keydown', esc); window.addEventListener('scroll', moved, true); window.addEventListener('resize', moved);
@@ -74,8 +76,10 @@ export function ActionsMenu({ label, getItems }: { label: string; getItems: () =
   }, [open]);
   return <div ref={box} className="relative inline-block">
     <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={id} aria-label={`Actions for ${label}`} onClick={() => setOpen((v) => !v)} className="min-h-10 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 hover:bg-slate-50">Actions ▾</button>
-    {open && <ul id={id} role="menu" style={place} className="fixed z-[60] min-w-52 rounded-xl border border-slate-200 bg-white py-1 shadow-lg">{items.length === 0 && <li role="none" className="px-4 py-2.5 text-sm text-slate-600">Nothing to do for this record now.</li>}{items.map((item) =>
-      <li key={item.key} role="none"><button type="button" role="menuitem" onClick={() => { setOpen(false); item.onSelect(); }} className={`block w-full px-4 py-2.5 text-left text-sm font-semibold hover:bg-slate-50 ${item.danger ? 'text-rose-800' : 'text-slate-900'}`}>{item.label}</button></li>)}</ul>}
+    {/* Day 3 walk: inside the sticky Actions column the menu sat under the next rows' sticky cells and
+        was cut off on the right. Rendered into the page body it is always on top and whole. */}
+    {open && createPortal(<ul ref={menu} id={id} role="menu" aria-label={`Actions for ${label}`} style={place} className="fixed z-[200] min-w-52 rounded-xl border border-slate-200 bg-white py-1 shadow-lg">{items.length === 0 && <li role="none" className="px-4 py-2.5 text-sm text-slate-600">Nothing to do for this record now.</li>}{items.map((item) =>
+      <li key={item.key} role="none"><button type="button" role="menuitem" onClick={() => { setOpen(false); item.onSelect(); }} className={`block w-full px-4 py-2.5 text-left text-sm font-semibold hover:bg-slate-50 ${item.danger ? 'text-rose-800' : 'text-slate-900'}`}>{item.label}</button></li>)}</ul>, document.body)}
   </div>;
 }
 

@@ -34,6 +34,8 @@ type ClinicalFormDialogProps = {
   fields: ClinicalField[];
   initialValues?: Record<string, unknown>;
   submitLabel: string;
+  /** The close button's words; "Cancel" by default. Use another word when the action itself is a cancel. */
+  cancelLabel?: string;
   busy?: boolean;
   error?: string;
   onClose: () => void;
@@ -57,7 +59,7 @@ function initialInputValue(value: unknown, fieldType: ClinicalField['type']): st
   return text;
 }
 
-export function ClinicalFormDialog({ title, description, alert, fields, initialValues = {}, submitLabel, busy = false, error = '', onClose, onSubmit, token = '' }: ClinicalFormDialogProps) {
+export function ClinicalFormDialog({ title, description, alert, fields, initialValues = {}, submitLabel, cancelLabel = 'Cancel', busy = false, error = '', onClose, onSubmit, token = '' }: ClinicalFormDialogProps) {
   const [values, setValues] = useState<Record<string, string | boolean>>(() => Object.fromEntries(fields.map((field) => [field.name, initialInputValue(initialValues[field.name], field.type)])));
   const [picked, setPicked] = useState<Record<string, PickedStaff | null>>(() => Object.fromEntries(fields.filter((field) => field.type === 'staff').map((field) => {
     const id = initialValues[field.name];
@@ -173,7 +175,7 @@ export function ClinicalFormDialog({ title, description, alert, fields, initialV
         const more = fields.filter((field) => field.more && !field.hidden);
         return <>{fields.filter((field) => !field.more && !field.hidden).map(renderField)}{more.length > 0 && <details className="rounded-lg border border-slate-200 px-3 py-2"><summary className="cursor-pointer text-sm font-semibold text-slate-700">More details</summary><div className="mt-3 space-y-4">{more.map(renderField)}</div></details>}</>; })()}
         {(formError || error) && <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800" role="alert">{formError || error}</p>}
-        <footer className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end"><button type="button" disabled={busy} onClick={onClose} className="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 btn-tone btn-danger">Cancel</button><button disabled={busy} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60">{busy ? 'Saving…' : submitLabel}</button></footer>
+        <footer className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end"><button type="button" disabled={busy} onClick={onClose} className="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 btn-tone btn-danger">{cancelLabel}</button><button disabled={busy} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60">{busy ? 'Saving…' : submitLabel}</button></footer>
       </form>
     </section>
   </div>;

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { patientFullName } from '@/lib/patient-name';
 import { useRouter } from 'next/navigation';
 
 import { DsAlert, DsBadge, DsButton, DsChips, DsEmpty, DsLinkButton, DsPage, DsPageHeader, DsPanel, DsSearch, DsSkeletonRows, DsSubHeader, initialsOf } from '@/components/ui/ds';
@@ -152,7 +153,7 @@ function displayDate(value: string | null) {
 }
 
 function displayName(patient: Patient) {
-  return [patient.preferred_name || patient.first_name, patient.middle_name, patient.last_name].filter(Boolean).join(' ');
+  return patientFullName(patient);
 }
 
 export function PatientManagement({ token }: { token: string }) {

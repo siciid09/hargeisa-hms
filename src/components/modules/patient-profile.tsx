@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { patientFullName } from '@/lib/patient-name';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { PatientAppLinkPanel } from './patient-app-link-panel';
 import { NewbornAlertBanner } from './newborn-alert-banner';
@@ -44,7 +45,7 @@ async function read<T>(response: Response, fallback: string): Promise<T> {
   return body.data;
 }
 
-function patientName(p: Patient) { return [p.preferred_name || p.first_name, p.middle_name, p.last_name].filter(Boolean).join(' '); }
+function patientName(p: Patient) { return patientFullName(p); }
 function nice(value: string | null | undefined) { return value ? humanizeLabel(value, '') : 'Not recorded'; }
 function date(value: string | null | undefined, withTime = false, timeZone = 'UTC') {
   if (!value) return 'Not recorded';

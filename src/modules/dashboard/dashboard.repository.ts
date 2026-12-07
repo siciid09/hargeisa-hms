@@ -1,4 +1,5 @@
 import { query } from '@/lib/database';
+import { patientFullName } from '@/lib/patient-name';
 import { ACTIVE_STAFF_EMPLOYMENT_SQL } from '@/lib/staff-access';
 
 /** Appointments that still count: cancelled ones drop out (rescheduled = moved but still on). */
@@ -46,6 +47,7 @@ interface RecentPatientRow {
   id: string;
   medical_record_number: string;
   first_name: string;
+  middle_name: string | null;
   last_name: string | null;
   preferred_name: string | null;
   status: string;
@@ -233,7 +235,7 @@ export async function getUpcomingAppointments(
 export async function getRecentPatients(organizationId: string) {
   const result = await query<RecentPatientRow>(
     `
-      SELECT id, medical_record_number, first_name, last_name, preferred_name, status, created_at
+      SELECT id, medical_record_number, first_name, middle_name, last_name, preferred_name, status, created_at
       FROM hms.patients
       WHERE organization_id = $1
       ORDER BY created_at DESC, id DESC
@@ -244,9 +246,7 @@ export async function getRecentPatients(organizationId: string) {
   return result.rows.map((row) => ({
     id: row.id,
     medicalRecordNumber: row.medical_record_number,
-    displayName: [row.preferred_name?.trim() || row.first_name, row.last_name]
-      .filter((part): part is string => Boolean(part?.trim()))
-      .join(' '),
+    displayName: patientFullName(row),
     status: row.status,
     registeredAt: toIso(row.created_at),
   }));

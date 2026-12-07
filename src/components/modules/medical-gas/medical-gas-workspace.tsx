@@ -137,7 +137,9 @@ export function MedicalGasWorkspace() {
     if (!facilityId || !token) return;
     let live = true;
     const params = new URLSearchParams({ facilityId, page: '1', limit: '100', active: 'true' });
-    if (can('gas_types.read')) void apiFetch(`/api/v1/medical-gas/gas-types?facilityId=${encodeURIComponent(facilityId)}`).then((response) => read<Row[]>(response, 'Gas types could not be loaded.')).then((data) => { if (live) setGasTypes(data); }).catch(() => {});
+    // Day 3 walk: Facilities / Maintenance (medical_gas.configure, no gas_types.read) saw an empty Gas list and
+    // could not add a service. The server gives this list to anyone who may read Medical Gas.
+    if (can('gas_types.read') || can('medical_gas.configure') || can('medical_gas.read')) void apiFetch(`/api/v1/medical-gas/gas-types?facilityId=${encodeURIComponent(facilityId)}`).then((response) => read<Row[]>(response, 'Gas types could not be loaded.')).then((data) => { if (live) setGasTypes(data); }).catch(() => {});
     if (can('locations.read') && (can('medical_gas.record') || can('medical_gas.report_fault'))) void apiFetch(`/api/v1/locations?${params}`).then((response) => read<Location[] | { data?: Location[] }>(response, 'Facility locations could not be loaded.')).then((data) => { if (live) setLocations(Array.isArray(data) ? data : data.data ?? []); }).catch(() => {});
     return () => { live = false; };
   }, [apiFetch, can, facilityId, read, token, reload]);

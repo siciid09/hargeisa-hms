@@ -7,6 +7,7 @@ import { PricingPanel } from './pricing-panel';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { humanizeLabel } from '@/lib/labels';
+import { formatDate, formatDateTime } from '@/lib/dates';
 import { RevealMarker } from '@/components/ui/use-reveal';
 import { RecordLink, useOpenFromUrl } from '@/components/ui/record-link';
 import { toneClassFor } from '@/lib/button-tone';
@@ -112,7 +113,8 @@ function PaymentMetrics({rows}:{rows:Row[]}) {
 
 // Billing table cells: money with currency, readable dates, whole quantities, patient links.
 const MONEY_KEYS = new Set(['total_amount','balance_amount','unit_price','price','amount','allocated','balance','line_total','discount_amount','tax_amount','calculated_amount','unapplied_amount','default_price','paid_amount','subtotal','requested_value']);
-function fmtDate(value: string, withTime: boolean) { const d = new Date(value); if (Number.isNaN(d.valueOf())) return value; return new Intl.DateTimeFormat('en-GB', withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium', timeZone: 'UTC' }).format(d); }
+// Day 3 walk: dates were shown in UTC, so an invoice dated 7 Dec (00:00 Hargeisa time) read 6 Dec.
+function fmtDate(value: string, withTime: boolean) { return withTime ? formatDateTime(value, value) : formatDate(value, value); }
 function cell(row: Row, key: string): ReactNode {
   const v = row[key];
   if (key === 'status' || key === 'account_status') return <Status value={str(row, key, '—')}/>;

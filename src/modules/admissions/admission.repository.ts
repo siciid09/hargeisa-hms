@@ -13,6 +13,7 @@ import type {
   AdmissionRow,
 } from './admission.mapper';
 import { patientSearchSql } from '@/lib/search-sql';
+import { patientFullNameSql } from '@/lib/patient-name';
 
 export interface AdmissionSearchResult {
   rows: Array<
@@ -576,7 +577,7 @@ const admissionProjection = `
   a.metadata,
   a.created_at,
   a.updated_at,
-  NULLIF(concat_ws(' ', NULLIF(trim(COALESCE(p.preferred_name, p.first_name)), ''), NULLIF(trim(p.middle_name), ''), NULLIF(trim(p.last_name), '')), '') AS patient_name,
+  ${patientFullNameSql('p')} AS patient_name,
   p.medical_record_number,
   p.date_of_birth AS patient_date_of_birth,
   p.sex_at_birth AS patient_sex_at_birth,

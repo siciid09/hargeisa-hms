@@ -251,7 +251,7 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
   const [appointmentType, setAppointmentType] = useState('');
   const [rescheduleReason, setRescheduleReason] = useState('');
   // Reschedule (drag) and cancel ask for a reason first.
-  const [askReason, setAskReason] = useState<{ title: string; label: string; submit: string; run: (reason: string) => Promise<void>; cancel?: () => void } | null>(null);
+  const [askReason, setAskReason] = useState<{ title: string; label: string; submit: string; keep?: string; run: (reason: string) => Promise<void>; cancel?: () => void } | null>(null);
   const [reason, setReason] = useState('');
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   // The booking panel (patient page style): New appointment after the patient is chosen, and Reschedule.
@@ -631,8 +631,9 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
     return () => window.clearTimeout(timer);
   }, [bookingOpen, bookingPatient, bookingStep, rescheduleTarget]);
 
-  async function cancelAppointment(item: Appointment) {
-    setAskReason({ title: 'Cancel appointment', label: 'Reason for cancelling', submit: 'Cancel appointment', run: async (why) => {
+  async function cancelAppointment(item: Appointment, declining = false) {
+    // Day 3 walk: "Decline request" opened "Cancel appointment" with a red Cancel next to it.
+    setAskReason({ ...(declining ? { title: 'Decline request', label: 'Reason for declining', submit: 'Decline request' } : { title: 'Cancel appointment', label: 'Reason for cancelling', submit: 'Cancel appointment' }), keep: 'Go back', run: async (why) => {
       const response = await apiFetch(`/api/v1/appointments/${encodeURIComponent(item.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'cancelled', changeReason: why }) });
       const result = await readEnvelope<Appointment>(response, 'Appointment could not be cancelled.');
       if (result.data) setSelected(result.data);
@@ -886,7 +887,7 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
           </>}
         </div>
         {!detailLoading && canUpdate && <div className="flex justify-end gap-2 border-t border-slate-200 p-4">
-          {selected.status.toLowerCase() === 'requested' && <div className="mr-auto flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-amber-900">Asked for in the patient app. The time is held until you answer.</p><button type="button" onClick={() => void updateAppointmentStatus(selected, 'booked')} className="min-h-10 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white hover:bg-emerald-900">Accept request</button><button type="button" onClick={() => void cancelAppointment(selected)} className="min-h-10 rounded-xl border border-rose-300 bg-white px-4 text-sm font-bold text-rose-800 hover:bg-rose-50">Decline request</button></div>}
+          {selected.status.toLowerCase() === 'requested' && <div className="mr-auto flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-amber-900">Asked for in the patient app. The time is held until you answer.</p><button type="button" onClick={() => void updateAppointmentStatus(selected, 'booked')} className="min-h-10 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white hover:bg-emerald-900">Accept request</button><button type="button" onClick={() => void cancelAppointment(selected, true)} className="min-h-10 rounded-xl border border-rose-300 bg-white px-4 text-sm font-bold text-rose-800 hover:bg-rose-50">Decline request</button></div>}
           {['booked', 'rescheduled', 'confirmed'].includes(selected.status.toLowerCase()) && <ActionMenu label="Appointment actions" menuLabel="Available appointment actions" align="end"
             triggerClassName="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50"
             trigger={<>Actions <span className="inline-block rotate-90"><Icon name="chevron" size={14} /></span></>}
@@ -931,7 +932,7 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
         <div className="flex items-center justify-between gap-3 border-t border-slate-200 p-4 sm:px-7">{bookingSuccess ? <><button onClick={() => { const savedAppointment = bookingSuccess; resetBooking(); void openAppointment(savedAppointment); }} className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 btn-tone btn-view">View appointment</button><button onClick={resetBooking} className="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700">Done</button></> : <><button disabled={bookingStep <= (rescheduleTarget ? 3 : 1) || bookingLoading} onClick={() => { setBookingError(''); const nextStep = Math.max(rescheduleTarget ? 3 : 1, bookingStep - 1); if (nextStep === 3) { setAvailability(null); setAvailabilityLoading(true); setSelectedSlot(null); } setBookingStep(nextStep); }} className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 disabled:opacity-40 btn-tone btn-secondary">Back</button>{bookingStep < 5 ? <button disabled={!canContinue() || bookingLoading} onClick={() => { setBookingError(''); if (bookingStep === 2) { setAvailability(null); setAvailabilityLoading(true); setSelectedSlot(null); } setBookingStep((value) => Math.min(5, value + 1)); }} className="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40">Continue</button> : <button disabled={bookingLoading || !selectedSlot} onClick={() => void submitBooking()} className="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-wait disabled:opacity-50 btn-tone btn-confirm">{bookingLoading ? 'Saving…' : rescheduleTarget ? 'Confirm reschedule' : 'Confirm appointment'}</button>}</>}</div>
       </aside>
     </div>}
-    {askReason && <ClinicalFormDialog title={askReason.title} description="The reason is saved with the appointment history." fields={[{ name: 'reason', label: askReason.label, type: 'textarea', required: true }]} submitLabel={askReason.submit}
+    {askReason && <ClinicalFormDialog title={askReason.title} description="The reason is saved with the appointment history." fields={[{ name: 'reason', label: askReason.label, type: 'textarea', required: true }]} submitLabel={askReason.submit} cancelLabel={askReason.keep}
       onClose={() => { askReason.cancel?.(); setAskReason(null); }}
       onSubmit={async (values) => { const why = String(values.reason ?? '').trim(); if (why.length < 3) throw new Error('Give a reason (at least 3 characters).'); await askReason.run(why); setAskReason(null); }} />}
   </DsPage>;
