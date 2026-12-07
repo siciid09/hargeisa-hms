@@ -38,8 +38,9 @@ export function BloodCell({ column, value }: { column: string; value: unknown })
   if (value === null || value === undefined || value === '') return <span className="text-slate-500">—</span>;
   if (STATUS_COLUMNS.has(column)) return <StatusBadge value={value} />;
   if (NUMBER_COLUMNS.has(column)) { const short = shortBloodNumber(value); return <span className="whitespace-nowrap font-semibold text-slate-950" title={short !== String(value) ? String(value) : undefined}>{short}</span>; }
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  // Day 3 walk: the Rh column read "Yes" because the Yes/No rule came first.
   if (column === 'rhD') return value === true ? 'Positive' : value === false ? 'Negative' : String(value);
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (column === 'configuration') return <code className="block max-w-72 truncate text-xs" title={JSON.stringify(value)}>{JSON.stringify(value)}</code>;
   if (typeof value === 'object') return JSON.stringify(value);
   const text = String(value);

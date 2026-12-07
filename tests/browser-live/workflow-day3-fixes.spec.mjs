@@ -32,7 +32,12 @@ test('blood bank: the row Actions menu is whole and on top; the unit form speaks
     await expect(form.getByLabel('ABO group').locator('option', { hasText: 'AB' })).toHaveText('AB');
     await expect(form.getByLabel('RhD result').locator('option')).toContainText(['Positive', 'Negative']);
     await expect(form.getByText('Storage location ID')).toHaveCount(0);
+    await form.getByRole('button', { name: 'Cancel' }).click();
   }
+  // The Rh column says Positive / Negative, not Yes / No.
+  await page.getByRole('navigation', { name: 'Blood Bank sections' }).getByRole('button', { name: 'Stock', exact: true }).click(); await settle(page);
+  const unitRow = page.getByRole('row').filter({ hasText: /BU-\d{4}-\d{5}/ }).first();
+  if (await unitRow.count()) await expect(unitRow).toContainText(/Positive|Negative/);
   expect(problems.filter((p) => !/favicon/.test(p))).toEqual([]);
 });
 
