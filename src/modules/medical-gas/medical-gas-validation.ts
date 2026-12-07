@@ -46,6 +46,21 @@ export function checkName(value: unknown, label: string, max = 200): string {
   return text;
 }
 
+/** Note 146: a code made only of consonants ("SGSD") and a version without a number or real words ("sdgd") are refused. */
+export function checkChecklistCode(value: unknown): string {
+  const code = checkCode(value, 'Checklist code');
+  const letters = code.replace(/[^A-Z]/g, '');
+  if (!/[0-9]/.test(code) && letters.length >= 4 && !/[AEIOUY]/.test(letters)) throw new GasValidationError('Checklist code: use a short code that means something, for example O2-WEEKLY.');
+  return code;
+}
+export function checkProcedureVersion(value: unknown): string {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (text.length < 1 || text.length > 80) throw new GasValidationError('Version of your procedure: 1 to 80 characters, for example 2026 v1.');
+  if (!/[0-9]/.test(text) && !looksLikeName(text)) throw new GasValidationError('Version of your procedure: write a number or words, for example 2026 v1.');
+  if (!/[0-9]/.test(text) && !/[aeiouy]/i.test(text)) throw new GasValidationError('Version of your procedure: write a number or words, for example 2026 v1.');
+  return text;
+}
+
 export function checkDescription(value: unknown, label: string, max = 4000): string {
   const text = typeof value === 'string' ? value.trim() : '';
   if (text.length < 5 || text.length > max) throw new GasValidationError(`${label} must describe what happened in 5 to ${max} characters.`);

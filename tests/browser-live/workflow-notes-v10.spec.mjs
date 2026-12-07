@@ -67,3 +67,19 @@ test('118: the 80 mm receipt prints on an 80 mm wide page', async ({ page }) => 
   expect(Math.round(Number(box[1]))).toBeGreaterThanOrEqual(224); // 80 mm = 226.8 pt (not A4 = 595 pt)
   expect(Math.round(Number(box[1]))).toBeLessThanOrEqual(230);
 });
+
+test('140: an unusual blood amount for a baby needs a reason; 141: short dispatch numbers', async () => {
+  test.skip(!['DOCTOR', 'RECEPTION'].every(hasCredentials), 'TEST- logins not configured');
+  const doctor = await apiAs('DOCTOR'); const reception = await apiAs('RECEPTION');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(new Date());
+  const baby = await reception('POST', '/patients', { first_name: `TEST-BABY${tag()}`, last_name: 'Patient', sex_at_birth: 'male', date_of_birth: today });
+  const q = `facilityId=${FACILITY}`;
+  const body = { patientId: baby.id, componentType: 'red_cells', quantityUnits: 28, priority: 'emergency', reason: 'TEST- low haemoglobin' };
+  const comps = await doctor('GET', `/blood-workflow/components?${q}&limit=100&offset=0`).catch(() => []);
+  const red = (comps.find?.((c) => /red/i.test(`${c.code} ${c.displayName}`)) ?? {}).code;
+  if (red) body.componentType = red;
+  expect(await refused(doctor('POST', `/blood-workflow/requests?${q}`, body))).toMatch(/Unusual amount: 28 units is a very large amount for a baby/);
+  const made = await doctor('POST', `/blood-workflow/requests?${q}`, { ...body, quantityUnits: 2, highQuantityReason: 'TEST- exchange transfusion planned by the paediatrician' });
+  expect(made.requestNumber).toMatch(/^BR-\d{4}-\d{5}$/);
+  expect((await doctor('POST', `/blood-workflow/requests?${q}`, { ...body, quantityUnits: 1 })).requestNumber).toMatch(/^BR-/);
+});

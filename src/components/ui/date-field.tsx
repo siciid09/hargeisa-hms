@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/icon';
 import { useFloating } from '@/components/ui/use-floating';
-import { formatDateNumeric, parseDayMonthYear } from '@/lib/dates';
+import { formatDate, formatDateNumeric, parseDayMonthYear } from '@/lib/dates';
 
 type Props = {
   value?: string; defaultValue?: string; onChange?: (iso: string) => void; name?: string; required?: boolean;
@@ -73,6 +73,8 @@ export function DateField({ value, defaultValue = '', onChange, name, required, 
     <button type="button" className="ds-date-button" aria-hidden="true" tabIndex={-1} title="Choose a date" disabled={disabled} onClick={() => { setMonth((iso || todayIso()).slice(0, 7)); setOpen((v) => !v); }}><Icon name="calendar" size={17} /></button>
     {name && <input type="hidden" name={name} value={iso} />}
     {error && <span className="ds-date-error" role="alert">{error}</span>}
+    {/* Note 104: the date in words under the box ("1 Mar 2026"), so day and month can never be mixed up. */}
+    {!error && iso && <span className="ds-date-echo" aria-live="polite">{formatDate(iso)}</span>}
     {open && <div className="ds-date-pop" role="dialog" aria-label="Choose a date" data-floating-panel="" style={{ ...floating, top: floating.top ?? 'auto', right: 'auto', overflowY: 'auto' }}>
       <div className="ds-date-head">
         <button type="button" aria-label="Previous month" onClick={() => shift(-1)}><span className="inline-block rotate-180"><Icon name="chevron" size={15} /></span></button>

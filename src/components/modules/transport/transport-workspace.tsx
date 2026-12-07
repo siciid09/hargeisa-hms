@@ -1,5 +1,8 @@
 'use client';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { shortNumber } from '@/lib/short-number';
+// Note 142: plain counts instead of "Loaded 1 of 1 dispatches."
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
@@ -368,7 +371,7 @@ export function TransportWorkspace() {
           <Stat label="Active dispatches" value={dispatches.data.filter((row) => row.status === 'assigned' || row.status === 'dispatched').length}/>
           <Stat label="Active trips" value={activeTripRows.length}/>
         </section>
-        <Panel title="Current operational work" description="Counts show the current page of records. Use the list controls below to move through larger facilities.">
+        <Panel title="Current operational work" description="What is happening now.">
           <div className="grid gap-4 xl:grid-cols-2">
             <section><h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Requests awaiting dispatch</h3>{requested.length ? <div className="space-y-2">{requested.slice(0,5).map((request) => <RequestCard key={request.id} request={request} ambulances={fleet.data} canUpdate={canUpdate} pending={pending} selectedAmbulanceId={dispatchAmbulance[request.id] ?? ''} setSelectedAmbulance={(id) => setDispatchAmbulance((previous) => ({ ...previous,[request.id]:id }))} onDispatch={() => void runMutation('Dispatch', () => dispatchSelected(request))} onCancel={(reason) => void runMutation('Request cancellation', () => cancelSelected(request, reason))}/>)}</div> : <Empty label="No request is awaiting dispatch."/>}</section>
             <section><h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Active trips</h3>{activeTripRows.length ? <div className="space-y-2">{activeTripRows.slice(0,5).map((trip) => <TripCard key={trip.id} trip={trip} canUpdate={canTrip} pending={pending} onAction={(action) => void runMutation('Trip update', () => updateTrip(trip, action))} onOpenHandover={() => setHandoverTripId(trip.id)}/>)}</div> : <Empty label="No active trip is loaded."/>}</section>
@@ -391,14 +394,14 @@ export function TransportWorkspace() {
       </Panel>}
 
       {tab === 'active' && <div className="grid gap-4 xl:grid-cols-2">
-        <Panel title="Assigned and active dispatches" description={`Loaded ${dispatches.data.length} of ${dispatches.total} dispatches.`}>
+        <Panel title="Assigned and active dispatches" description={plural(dispatches.total, 'dispatch', 'dispatches')}>
           <StateMessage resource={dispatches} label="dispatches" retry={refresh}/>
           {dispatches.data.filter((dispatch)=>dispatch.status==='assigned'||dispatch.status==='dispatched').length > 0
             ? <div className="space-y-3">{dispatches.data.filter((dispatch)=>dispatch.status==='assigned'||dispatch.status==='dispatched').map((dispatch)=><DispatchCard key={dispatch.id} dispatch={dispatch}/>)}</div>
             : dispatches.state==='ready' && <Empty label="No active dispatch is loaded."/>}
           <Pager resource={dispatches} onOffset={(offset)=>setOffsets((state)=>({...state,dispatches:offset}))}/>
         </Panel>
-        <Panel title="Active trips" description={`Loaded ${activeTripRows.length} active trips from ${trips.data.length} trip records.`}>
+        <Panel title="Active trips" description={plural(activeTripRows.length, 'active trip', 'active trips')}>
           <StateMessage resource={trips} label="transport trips" retry={refresh}/>
           {activeTripRows.length > 0
             ? <div className="space-y-3">{activeTripRows.map((trip)=><TripCard key={trip.id} trip={trip} canUpdate={canTrip} pending={pending} onAction={(action)=>void runMutation('Trip update',()=>updateTrip(trip,action))} onOpenHandover={()=>setHandoverTripId(trip.id)}/>)}</div>
@@ -407,7 +410,7 @@ export function TransportWorkspace() {
         </Panel>
       </div>}
 
-      {tab === 'history' && <Panel title="Completed and cancelled work" description={`Showing completed trips from the current page of ${trips.total} records.`}><StateMessage resource={trips} label="trip history" retry={refresh}/>{historyTripRows.length?<div className="grid gap-3 xl:grid-cols-2">{historyTripRows.map((trip)=><TripCard key={trip.id} trip={trip} canUpdate={canTrip} pending={pending} onAction={()=>{}} onOpenHandover={()=>setHandoverTripId(trip.id)}/>)}</div>:trips.state==='ready'&&<Empty label="No completed trip is loaded."/>}<Pager resource={trips} onOffset={(offset)=>setOffsets((state)=>({...state,trips:offset}))}/></Panel>}
+      {tab === 'history' && <Panel title="Completed and cancelled work" description={plural(trips.total, 'trip', 'trips')}><StateMessage resource={trips} label="trip history" retry={refresh}/>{historyTripRows.length?<div className="grid gap-3 xl:grid-cols-2">{historyTripRows.map((trip)=><TripCard key={trip.id} trip={trip} canUpdate={canTrip} pending={pending} onAction={()=>{}} onOpenHandover={()=>setHandoverTripId(trip.id)}/>)}</div>:trips.state==='ready'&&<Empty label="No completed trip is loaded."/>}<Pager resource={trips} onOffset={(offset)=>setOffsets((state)=>({...state,trips:offset}))}/></Panel>}
     </>}
 
     {crewAmbulanceId && canUpdate && <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-0 sm:items-center sm:p-4" role="presentation" onMouseDown={(event)=>{if(event.target===event.currentTarget)setCrewAmbulanceId('');}}><section role="dialog" aria-modal="true" aria-labelledby="crew-dialog-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-white p-4 shadow-2xl sm:rounded-2xl sm:p-6"><header className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-sky-700">Fleet assignment</p><h2 id="crew-dialog-title" className="mt-1 text-lg font-semibold text-slate-950">Ambulance crew</h2><p className="mt-1 text-xs text-slate-500">{fleet.data.find((item)=>item.id===crewAmbulanceId)?.ambulanceCode}</p></div><button type="button" onClick={()=>setCrewAmbulanceId('')} className="rounded-lg border border-slate-200 px-3 py-2 text-sm btn-tone btn-secondary">Close</button></header>
@@ -455,7 +458,7 @@ function RequestCard({ request, ambulances, canUpdate, pending, selectedAmbulanc
 function Tag({ children }: { children: ReactNode }) { return <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">{children}</span>; }
 
 function FleetBoard({ resource, canUpdate, canRecordCheck = canUpdate, onRetry, onOpenCrew, onSetStatus, onRecordCheck, onOffset }: { resource: Resource<Ambulance>; canUpdate: boolean; canRecordCheck?: boolean; onRetry: () => void; onOpenCrew: (id: string) => void; onSetStatus: (ambulance: Ambulance, status: string) => void; onRecordCheck: (ambulance: Ambulance) => void; onOffset: (offset: number) => void }) {
-  return <Panel title="Ambulance fleet" description={`Loaded ${resource.data.length} of ${resource.total} fleet records.`} action={<button type="button" onClick={onRetry} className="min-h-8 rounded border border-slate-300 px-2.5 text-xs font-semibold text-slate-700 btn-tone btn-secondary">Refresh</button>}>
+  return <Panel title="Ambulance fleet" description={plural(resource.total, 'ambulance', 'ambulances')} action={<button type="button" onClick={onRetry} className="min-h-8 rounded border border-slate-300 px-2.5 text-xs font-semibold text-slate-700 btn-tone btn-secondary">Refresh</button>}>
     <StateMessage resource={resource} label="the ambulance fleet" retry={onRetry}/>
     {resource.data.length > 0 ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{resource.data.map((ambulance) => <article key={ambulance.id} className="min-w-0 rounded-lg border border-slate-200 p-4">
       <div className="flex items-start justify-between gap-2"><div><h3 className="font-semibold text-slate-900">{ambulance.ambulanceCode}</h3><p className="mt-0.5 text-xs text-slate-500">{ambulance.registrationNumber ?? 'Registration not recorded'} · {ambulance.vehicleType ?? 'Vehicle type not recorded'}</p></div><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${ambulance.status === 'available' && ambulance.isActive ? 'bg-emerald-50 text-emerald-800' : ambulance.status === 'dispatched' ? 'bg-sky-50 text-sky-800' : 'bg-amber-50 text-amber-900'}`}>{ambulance.isActive ? humanize(ambulance.status) : 'Inactive'}</span></div>
@@ -468,7 +471,7 @@ function FleetBoard({ resource, canUpdate, canRecordCheck = canUpdate, onRetry, 
   </Panel>;
 }
 
-function DispatchCard({ dispatch }: { dispatch: Dispatch }) { return <article className="rounded-lg border border-slate-200 p-3"><div className="flex flex-wrap justify-between gap-2"><p className="font-semibold text-slate-900">{dispatch.dispatchNumber}</p><Tag>{humanize(dispatch.status)}</Tag></div><p className="mt-1 text-sm text-slate-700">{dispatch.patientName??'Patient not linked'} · {dispatch.ambulanceCode}</p><p className="mt-1 text-xs text-slate-500">Request {dispatch.requestNumber} · trip {humanize(dispatch.tripStatus)}</p></article>; }
+function DispatchCard({ dispatch }: { dispatch: Dispatch }) { return <article className="rounded-lg border border-slate-200 p-3"><div className="flex flex-wrap justify-between gap-2"><p className="font-semibold text-slate-900">{shortNumber(dispatch.dispatchNumber)}</p><Tag>{humanize(dispatch.status)}</Tag></div><p className="mt-1 text-sm text-slate-700">{dispatch.patientName??'Patient not linked'} · {dispatch.ambulanceCode}</p><p className="mt-1 text-xs text-slate-500">Request {dispatch.requestNumber} · trip {humanize(dispatch.tripStatus)}</p></article>; }
 
 function TripCard({ trip, canUpdate, pending, onAction, onOpenHandover }: { trip: Trip; canUpdate: boolean; pending: boolean; onAction: (action: string) => void; onOpenHandover: () => void }) {
   const action=nextTripAction[trip.status];

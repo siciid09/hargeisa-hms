@@ -115,16 +115,16 @@ export function printUnitLabel(row: Row, facilityName: string, barcodeSvg: (text
   const day = (v: unknown) => (v ? formatDate(String(v)) : '—');
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Label ${esc(number)}</title><style>
     @page { size: 100mm 62mm; margin: 3mm; } body { font-family: Arial, sans-serif; margin: 0; color: #000; }
-    .label { width: 94mm; height: 56mm; border: 1.5px solid #000; border-radius: 3mm; padding: 2.5mm 3mm; box-sizing: border-box; display: grid; grid-template-rows: auto auto 1fr auto; gap: 1mm; }
-    .top { display: flex; justify-content: space-between; font-size: 9pt; } .num { font-size: 17pt; font-weight: 700; letter-spacing: .5px; }
-    .bar svg { width: 100%; height: 13mm; } .grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5mm 4mm; font-size: 9.5pt; }
-    .group { font-size: 26pt; font-weight: 800; line-height: 1; } .k { color: #333; font-size: 7.5pt; display: block; } button { margin: 4mm; font-size: 12pt; }
+    .label { width: 94mm; height: 56mm; border: 1.5px solid #000; border-radius: 3mm; padding: 2mm 3mm 2.5mm; box-sizing: border-box; display: grid; grid-template-rows: auto auto 1fr auto; gap: .6mm; overflow: hidden; } /* note 137: everything inside the frame */
+    .top { display: flex; justify-content: space-between; font-size: 9pt; } .num { font-size: 15pt; font-weight: 700; letter-spacing: .5px; line-height: 1.1; }
+    .bar svg { width: 100%; height: 10mm; display: block; } .grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5mm 4mm; font-size: 9.5pt; }
+    .group { font-size: 22pt; font-weight: 800; line-height: 1; } .k { color: #333; font-size: 7.5pt; display: block; } button { margin: 4mm; font-size: 12pt; }
     @media print { button { display: none; } }</style></head><body><div class="label">
     <div class="top"><span>${esc(facilityName)}</span><span>Blood bank</span></div>
     <div class="bar">${barcodeSvg(number)}<div class="num">${esc(number)}</div></div>
     <div class="grid"><div><span class="k">Blood group</span><span class="group">${esc(group)}</span></div><div><span class="k">Product</span>${esc(humanizeLabel(String(row.componentType ?? ''), '—'))}${row.volumeMl ? ` · ${esc(row.volumeMl)} mL` : ''}</div>
       <div><span class="k">Collected</span>${esc(day(row.collectedAt))}</div><div><span class="k">Expires</span><b>${esc(day(row.expiresAt))}</b></div></div>
-    <div style="font-size:7.5pt">Check the patient, the unit number and the blood group at the bedside before transfusion.</div>
+    <div style="font-size:7pt;line-height:1.2">Check the patient, the unit number and the blood group at the bedside before transfusion.</div>
   </div><button onclick="window.print()">Print label</button></body></html>`;
   const win = window.open('', '_blank', 'width=520,height=420');
   if (!win) return false;

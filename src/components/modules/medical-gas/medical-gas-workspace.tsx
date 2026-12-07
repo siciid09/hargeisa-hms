@@ -14,7 +14,7 @@ import { GasTypesPanel } from './gas-types-panel';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { AssetSearchField } from '@/components/ui/record-pickers';
 import {
-  GasValidationError, asChecklist, checkChecklist, checkCode, checkDescription, checkName, checkObservedValues, checkOptionalCode, outOfRange,
+  GasValidationError, asChecklist, checkChecklist, checkChecklistCode, checkCode, checkDescription, checkProcedureVersion, checkName, checkObservedValues, checkOptionalCode, outOfRange,
   type CheckKind, type Checklist,
 } from '@/modules/medical-gas/medical-gas-validation';
 
@@ -376,7 +376,7 @@ function ChecklistsStep({ s, can, busy, mutate, goBack }: StepProps & { goBack: 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = event.currentTarget; const v = formValues(form);
     const configuration = { checks: checks.map((c) => ({ label: c.label, kind: c.kind, unit: c.kind === 'number' ? c.unit : undefined, min: c.kind === 'number' ? c.min : undefined, max: c.kind === 'number' ? c.max : undefined, required: c.required })) };
-    const issue = problem(() => checkName(v.templateName, 'Checklist name')) ?? problem(() => checkCode(v.templateCode, 'Checklist code')) ?? problem(() => checkChecklist(configuration));
+    const issue = problem(() => checkName(v.templateName, 'Checklist name')) ?? problem(() => checkChecklistCode(v.templateCode)) ?? problem(() => checkProcedureVersion(v.revision)) ?? problem(() => checkChecklist(configuration)); // note 146
     if (issue) { setError(issue); return; }
     setError('');
     void mutate('templates', { serviceId: v.serviceId, templateCode: v.templateCode, templateName: v.templateName, revision: v.revision, configuration }, 'POST', 'Checklist saved.').then((r) => { if (r) { form.reset(); setChecks([blankCheck()]); } });
@@ -388,14 +388,15 @@ function ChecklistsStep({ s, can, busy, mutate, goBack }: StepProps & { goBack: 
       <Field label="Checklist code"><input name="templateCode" required maxLength={40} placeholder="e.g. O2-WEEKLY" className={input} /></Field>
       <Field label="Version of your procedure"><input name="revision" required maxLength={80} placeholder="e.g. 2025 v1" className={input} /></Field>
       <fieldset className="space-y-2 sm:col-span-2"><legend className="text-sm font-bold text-slate-800">Checks</legend>
-        {checks.map((check, index) => <div key={index} className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]" aria-label={`Check ${index + 1}`}>
-          <input aria-label={`Check ${index + 1} name`} value={check.label} onChange={(e) => update(index, { label: e.target.value })} placeholder="e.g. Pipeline pressure" className={input} />
-          <select aria-label={`Check ${index + 1} kind`} value={check.kind} onChange={(e) => update(index, { kind: e.target.value as CheckKind })} className={input}><option value="number">Number</option><option value="yes_no">Yes / No</option><option value="text">Short text</option></select>
+        {/* Note 145: every box of a check has a visible label on the same row; the unit is marked required. */}
+        {checks.map((check, index) => <div key={index} className="grid items-end gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]" aria-label={`Check ${index + 1}`}>
+          <label className="grid gap-1 text-xs font-semibold text-slate-700">Check {index + 1} *<input aria-label={`Check ${index + 1} name`} value={check.label} onChange={(e) => update(index, { label: e.target.value })} placeholder="e.g. Pipeline pressure" className={input} /></label>
+          <label className="grid gap-1 text-xs font-semibold text-slate-700">Kind<select aria-label={`Check ${index + 1} kind`} value={check.kind} onChange={(e) => update(index, { kind: e.target.value as CheckKind })} className={input}><option value="number">Number</option><option value="yes_no">Yes / No</option><option value="text">Short text</option></select></label>
           {check.kind === 'number' ? <>
-            <input aria-label={`Check ${index + 1} unit`} value={check.unit} onChange={(e) => update(index, { unit: e.target.value })} placeholder="Unit, e.g. kPa" className={input} />
-            <input aria-label={`Check ${index + 1} lowest`} type="number" step="any" value={check.min} onChange={(e) => update(index, { min: e.target.value })} placeholder="Lowest OK" className={input} />
-            <input aria-label={`Check ${index + 1} highest`} type="number" step="any" value={check.max} onChange={(e) => update(index, { max: e.target.value })} placeholder="Highest OK" className={input} />
-          </> : <span className="text-sm text-slate-500 sm:col-span-3">{check.kind === 'yes_no' ? 'Answered yes or no.' : 'Up to 200 characters.'}</span>}
+            <label className="grid gap-1 text-xs font-semibold text-slate-700">Unit *<input aria-label={`Check ${index + 1} unit`} value={check.unit} onChange={(e) => update(index, { unit: e.target.value })} placeholder="e.g. kPa" className={input} /></label>
+            <label className="grid gap-1 text-xs font-semibold text-slate-700">Lowest OK<input aria-label={`Check ${index + 1} lowest`} type="number" step="any" value={check.min} onChange={(e) => update(index, { min: e.target.value })} placeholder="e.g. 380" className={input} /></label>
+            <label className="grid gap-1 text-xs font-semibold text-slate-700">Highest OK<input aria-label={`Check ${index + 1} highest`} type="number" step="any" value={check.max} onChange={(e) => update(index, { max: e.target.value })} placeholder="e.g. 420" className={input} /></label>
+          </> : <span className="self-center text-sm text-slate-500 sm:col-span-3">{check.kind === 'yes_no' ? 'Answered yes or no.' : 'Up to 200 characters.'}</span>}
           <div className="flex items-center gap-2"><label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={check.required} onChange={(e) => update(index, { required: e.target.checked })} />Required</label>
             {checks.length > 1 && <button type="button" onClick={() => setChecks((list) => list.filter((_, i) => i !== index))} className={`${btn} btn-secondary min-h-9`} aria-label={`Remove check ${index + 1}`}>✕</button>}</div>
         </div>)}

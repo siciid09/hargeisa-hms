@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
-import { GasValidationError, asChecklist, checkChecklist, checkCode, checkDescription, checkName, checkObservedValues, checkOptionalCode } from './medical-gas-validation';
+import { GasValidationError, asChecklist, checkChecklist, checkChecklistCode, checkCode, checkProcedureVersion, checkDescription, checkName, checkObservedValues, checkOptionalCode } from './medical-gas-validation';
 import { query, transaction } from '@/lib/database';
 import type { AuthContext } from '@/lib/auth';
 import { writeAuditEvent } from '@/modules/audit/audit.writer';
@@ -361,9 +361,9 @@ export async function transitionComponent(scope: Scope, facilityId: string, id: 
 export async function createTemplate(scope: Scope, facilityId: string, key: string, raw: unknown) {
   const body = obj(raw); keys(body, ['serviceId','templateCode','templateName','revision','configuration']);
   const serviceId = uuid(body.serviceId, 'serviceId', true)!;
-  const templateCode = rule(() => checkCode(body.templateCode, 'Checklist code'));
+  const templateCode = rule(() => checkChecklistCode(body.templateCode));
   const templateName = rule(() => checkName(body.templateName, 'Checklist name'));
-  const revision = text(body.revision, 'revision', 80, true)!;
+  const revision = rule(() => checkProcedureVersion(body.revision));
   const configuration = rule(() => checkChecklist(body.configuration));
   return mutate(scope, facilityId, key, 'medical_gas.template.create', { serviceId, templateCode, templateName, revision, configuration }, async (client, actor, actionId) => {
     const inserted = await client.query<Row>(`INSERT INTO hms.medical_gas_inspection_templates

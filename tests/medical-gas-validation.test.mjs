@@ -40,3 +40,14 @@ test('readings must match the checklist; required checks are needed to finalize;
   assert.throws(() => checkObservedValues({ zz: 1 }, null), /not a reading name/);
   assert.throws(() => checkObservedValues([1, 2], null), /list of readings/);
 });
+
+// Note 146: junk checklist code and version are refused.
+test('checklist code and version must mean something', async () => {
+  const { checkChecklistCode, checkProcedureVersion } = await import('../src/modules/medical-gas/medical-gas-validation.ts');
+  assert.throws(() => checkChecklistCode('SGSD'), /means something/);
+  assert.equal(checkChecklistCode('O2-WEEKLY'), 'O2-WEEKLY');
+  assert.equal(checkChecklistCode('MRI'), 'MRI');
+  assert.throws(() => checkProcedureVersion('sdgd'), /number or words/);
+  assert.equal(checkProcedureVersion('2026 v1'), '2026 v1');
+  assert.equal(checkProcedureVersion('First edition'), 'First edition');
+});

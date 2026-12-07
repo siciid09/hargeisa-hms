@@ -757,7 +757,9 @@ export async function dispatchRequest(scope: Scope, requestId: string, facilityI
     if (request.medical_escort_required && escortRoles.length && !crewResult.rows.some((row) => escortRoles.includes(row.role.trim().toLocaleLowerCase()))) {
       throw new ConflictError('The active crew does not include a configured medical escort role.');
     }
-    const dispatchNumber = await nextNumber(client, scope.organizationId, facilityId, 'AMBULANCE-DISPATCH', `DSP-${facilityId.toUpperCase()}-`);
+    // Note 141: short yearly number for the whole hospital (DSP-2026-00001), not DSP-<facility id>-000001.
+    const dispatchYear = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(new Date()).slice(0, 4);
+    const dispatchNumber = await nextOrganizationNumber(client, scope.organizationId, `AMBULANCE-DISPATCH-${dispatchYear}`, `DSP-${dispatchYear}-`, 5);
     const dispatch = await client.query<{ id: string }>(`
       INSERT INTO hms.ambulance_dispatches(ambulance_request_id,ambulance_id,dispatch_number,dispatch_staff_id,crew_notes,status)
       VALUES ($1::uuid,$2::uuid,$3,$4::uuid,$5,'assigned') RETURNING id
