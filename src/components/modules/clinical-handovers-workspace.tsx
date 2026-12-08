@@ -1,4 +1,5 @@
 'use client';
+import { formatMrn } from '@/lib/mrn';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import Link from 'next/link';
@@ -133,7 +134,7 @@ export function ClinicalHandoversWorkspace() {
           : rows.length === 0 ? <p className="p-6 text-sm text-slate-500">{TABS[tab].pending ? 'Nothing waiting for your acknowledgement.' : 'No handovers match these filters.'}</p>
           : <ul className="divide-y divide-slate-100">{rows.map((row) => <li key={row.id}>
               <button type="button" onClick={() => { setSelectedId(row.id); setActionError(''); }} className={`flex w-full flex-col gap-1.5 px-5 py-4 text-left transition hover:bg-slate-50 ${row.id === selectedId ? 'bg-blue-50/60' : ''}`}>
-                <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-950">{row.patientName || 'Patient name not recorded'}</span><span className="text-xs text-slate-500">MRN {row.patientMrn || '—'}</span><AckBadge handover={row} /></span>
+                <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-950">{row.patientName || 'Patient name not recorded'}</span><span className="text-xs text-slate-500">{formatMrn(row.patientMrn)}</span><AckBadge handover={row} /></span>
                 <span className="line-clamp-2 text-sm text-slate-700">{human(row.handoverType)}{row.situation ? ` — ${row.situation}` : ''}</span>
                 <span className="text-xs text-slate-500">{row.fromStaffName || 'Unknown'} → {row.toStaffName || 'Unknown'} · {when(row.handedOverAt)}</span>
               </button>
@@ -145,7 +146,7 @@ export function ClinicalHandoversWorkspace() {
       </section>
       <aside aria-label="Handover details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
         {!selected ? <p className="text-sm text-slate-500">Select a handover to read it in SBAR form.</p> : <div className="space-y-4">
-          <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-950"><RecordLink kind="patient" id={selected.patientId}>{selected.patientName}</RecordLink></h2><p className="text-sm text-slate-600">MRN <RecordLink kind="patient" id={selected.patientId}>{selected.patientMrn || '—'}</RecordLink> · {human(selected.handoverType)}</p></div><AckBadge handover={selected} /></div>
+          <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-950"><RecordLink kind="patient" id={selected.patientId}>{selected.patientName}</RecordLink></h2><p className="text-sm text-slate-600"><RecordLink kind="patient" id={selected.patientId}>{formatMrn(selected.patientMrn)}</RecordLink> · {human(selected.handoverType)}</p></div><AckBadge handover={selected} /></div>
           <dl className="grid grid-cols-[100px_1fr] gap-x-3 gap-y-2 text-sm">
             <dt className="text-slate-500">From</dt><dd className="text-slate-900">{selected.fromStaffName || '—'}</dd>
             <dt className="text-slate-500">To</dt><dd className="text-slate-900">{selected.toStaffName || '—'}</dd>
@@ -216,9 +217,9 @@ function SendHandoverDialog({ api, token, onClose, onSent }: { api: Api; token: 
       <form onSubmit={submit} className="mt-5 space-y-4">
         {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800">{error}</p>}
         <Field label="Patient">
-          {patient ? <div className="flex items-center justify-between rounded-xl border border-slate-300 px-3 py-2.5 text-sm"><span><span className="font-semibold">{patientLabel(patient)}</span> <span className="text-slate-500">MRN {patient.medical_record_number}</span></span><button type="button" onClick={() => { setPatient(null); setPatientQuery(''); }} className="text-sm font-semibold text-blue-700">Change</button></div>
+          {patient ? <div className="flex items-center justify-between rounded-xl border border-slate-300 px-3 py-2.5 text-sm"><span><span className="font-semibold">{patientLabel(patient)}</span> <span className="text-slate-500">{formatMrn(patient.medical_record_number)}</span></span><button type="button" onClick={() => { setPatient(null); setPatientQuery(''); }} className="text-sm font-semibold text-blue-700">Change</button></div>
             : <><input className={inputClass} value={patientQuery} onChange={(event) => setPatientQuery(event.target.value)} placeholder="Search by name, phone or MRN" autoFocus />
-              {visibleMatches.length > 0 && <ul className="mt-2 max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">{visibleMatches.map((match) => <li key={match.id}><button type="button" onClick={() => setPatient(match)} className="w-full px-3 py-2.5 text-left text-sm hover:bg-slate-50"><span className="font-medium">{patientLabel(match)}</span> <span className="text-slate-500">MRN {match.medical_record_number}</span></button></li>)}</ul>}</>}
+              {visibleMatches.length > 0 && <ul className="mt-2 max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">{visibleMatches.map((match) => <li key={match.id}><button type="button" onClick={() => setPatient(match)} className="w-full px-3 py-2.5 text-left text-sm hover:bg-slate-50"><span className="font-medium">{patientLabel(match)}</span> <span className="text-slate-500">{formatMrn(match.medical_record_number)}</span></button></li>)}</ul>}</>}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <StaffPicker token={token} label="Receiving staff" required recent="handover" emptyLabel="Choose recipient: type a name, title or department" value={recipient} onChange={(person) => { setRecipient(person); setForm((current) => ({ ...current, toStaffId: person?.id ?? '' })); }} />

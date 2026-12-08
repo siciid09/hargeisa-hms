@@ -1,4 +1,5 @@
 'use client';
+import { formatMrn } from '@/lib/mrn';
 import { connectionProblem, readAnswer } from '@/lib/answer-problem';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { LengthHint } from '@/components/ui/length-hint';
@@ -327,7 +328,7 @@ function EntryCard({ entry, now, closed, children }: { entry: Entry; now: number
       <span className="min-w-16 rounded-lg bg-slate-900 px-2 py-1 text-center font-mono text-lg font-bold text-white">{entry.ticketNumber ?? <span className="text-xs">No ticket</span>}</span>
       <div className="min-w-0 flex-1">
         <p className="text-base font-semibold text-slate-900 [overflow-wrap:anywhere]"><RecordLink kind="patient" id={entry.patientId}>{entry.patientName?.trim() || `Patient ${entry.patientMrn ?? ''}`}</RecordLink></p>
-        <p className="text-xs text-slate-500">MRN {entry.patientMrn || '—'}{entry.assignedStaffName ? ` · ${entry.assignedStaffName}` : ''}</p>
+        <p className="text-xs text-slate-500">{formatMrn(entry.patientMrn)}{entry.assignedStaffName ? ` · ${entry.assignedStaffName}` : ''}</p>
         <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
           <span className={`rounded px-1.5 py-0.5 text-xs font-bold uppercase ${PRIORITY_STYLE[entry.priority]}`}>{entry.priority}</span>
           {closed
@@ -406,7 +407,7 @@ function FinishConsult({ api, entry, onCancel, onDone }: { api: Api; entry: Entr
   return <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="finish-title">
     <form onSubmit={submit} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6">
       <h2 id="finish-title" className="text-xl font-bold text-slate-950">Finish consultation</h2>
-      <p className="mt-1 text-sm text-slate-600"><span className="font-semibold">{entry.ticketNumber}</span> · {entry.patientName} · MRN {entry.patientMrn}</p>
+      <p className="mt-1 text-sm text-slate-600"><span className="font-semibold">{entry.ticketNumber}</span> · {entry.patientName} · {formatMrn(entry.patientMrn)}</p>
       <fieldset className="mt-4 space-y-2">
         <legend className="text-sm font-semibold text-slate-800">Where does the patient go next? (choose one or more)</legend>
         {CONSULT_OUTCOMES.map((outcome) => {
@@ -523,10 +524,10 @@ function CheckIn({ api, token, queue, onDone }: { api: Api; token: string; queue
       </li>)}</ul>
     </section>}
     {patient
-      ? <p className="rounded-lg bg-white p-3 text-base"><span className="font-semibold">{patientLabel(patient)}</span> <span className="text-slate-500">MRN {patient.medical_record_number}</span> <button type="button" onClick={() => { setPatient(null); setTerm(''); }} className="ml-2 font-semibold text-blue-700">Change</button></p>
+      ? <p className="rounded-lg bg-white p-3 text-base"><span className="font-semibold">{patientLabel(patient)}</span> <span className="text-slate-500">{formatMrn(patient.medical_record_number)}</span> <button type="button" onClick={() => { setPatient(null); setTerm(''); }} className="ml-2 font-semibold text-blue-700">Change</button></p>
       : <div><label className="block text-sm font-semibold text-slate-800" htmlFor="checkin-search">Patient</label>
         <input id="checkin-search" className={`${input} mt-1`} value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Name, part of a phone number, or MRN" autoFocus /><LengthHint value={term} min={2} />
-        {visible.length > 0 && <ul className="mt-1 max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 bg-white">{visible.map((match) => <li key={match.id}><button type="button" onClick={() => setPatient(match)} className="w-full px-3 py-3 text-left text-base hover:bg-slate-50">{patientLabel(match)} <span className="text-sm text-slate-500">MRN {match.medical_record_number}</span></button></li>)}</ul>}
+        {visible.length > 0 && <ul className="mt-1 max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 bg-white">{visible.map((match) => <li key={match.id}><button type="button" onClick={() => setPatient(match)} className="w-full px-3 py-3 text-left text-base hover:bg-slate-50">{patientLabel(match)} <span className="text-sm text-slate-500">{formatMrn(match.medical_record_number)}</span></button></li>)}</ul>}
       </div>}
     <div className="grid gap-3 sm:grid-cols-3">
       {CONSULT_POINTS.has(queue.servicePoint ?? '') && <div><StaffPicker token={token} label="Doctor" roles={[...CLINICIAN_ROLES]} departmentId={queue.departmentId ?? null} recent="queue-doctor" emptyLabel="Next available doctor: or type a name" value={doctor} onChange={setDoctor} /></div>}

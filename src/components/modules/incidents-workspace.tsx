@@ -1,4 +1,5 @@
 'use client';
+import { formatMrn } from '@/lib/mrn';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateTimeField } from '@/components/ui/date-field';
 
@@ -169,7 +170,7 @@ function IncidentDetail({ incident, api, permissions, onChanged }: { incident: I
       <dt className="text-slate-500">Where</dt><dd className="text-slate-900">{[incident.facilityName, incident.departmentName].filter(Boolean).join(' · ') || '—'}</dd>
       <dt className="text-slate-500">Occurred</dt><dd className="text-slate-900">{when(incident.occurredAt)}</dd>
       <dt className="text-slate-500">Reported</dt><dd className="text-slate-900">{when(incident.reportedAt)}{incident.reporterName ? ` by ${incident.reporterName}` : ''}</dd>
-      <dt className="text-slate-500">Patient</dt><dd className="text-slate-900">{incident.patientName ? <><RecordLink kind="patient" id={incident.patientId}>{incident.patientName}</RecordLink> · MRN <RecordLink kind="patient" id={incident.patientId}>{incident.patientMrn ?? '—'}</RecordLink></> : 'None recorded'}</dd>
+      <dt className="text-slate-500">Patient</dt><dd className="text-slate-900">{incident.patientName ? <><RecordLink kind="patient" id={incident.patientId}>{incident.patientName}</RecordLink> · <RecordLink kind="patient" id={incident.patientId}>{formatMrn(incident.patientMrn)}</RecordLink></> : 'None recorded'}</dd>
       <dt className="text-slate-500">Investigator</dt><dd className="text-slate-900">{incident.assigneeName || 'Not assigned'}</dd>
     </dl>
     <div><h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">What happened</h3><p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">{incident.description}</p></div>

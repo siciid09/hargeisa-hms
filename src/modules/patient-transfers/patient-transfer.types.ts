@@ -52,7 +52,7 @@ export interface CreatePatientTransferDTO {
   patientId: string;
   encounterId: string;
   admissionId?: string | null;
-  transferNumber: string;
+  transferNumber?: string;
   transferType: string;
   priority?: string | null;
 

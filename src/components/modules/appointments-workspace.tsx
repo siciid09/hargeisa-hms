@@ -784,7 +784,7 @@ export function AppointmentsWorkspace({ token }: { token: string }) {
           <select value={statusFilter} onChange={(event) => { setPage(1); setStatusFilter(event.target.value); }} aria-label="Filter by status" className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-blue-500"><option value="">All statuses</option>{filters.statuses.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}</select>
           <select value={typeFilter} onChange={(event) => { setPage(1); setTypeFilter(event.target.value); }} aria-label="Filter by appointment type" className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-blue-500"><option value="">All appointment types</option>{filters.appointmentTypes.map((type) => <option key={type} value={type}>{humanizeLabel(type)}</option>)}</select>
         </div></div>
-        <div className="mt-5 rounded-xl bg-slate-50 p-3"><div className="flex items-center gap-2 text-xs font-semibold text-slate-700"><Icon name="clock" size={15}/>{total.toLocaleString()} appointment{total === 1 ? '' : 's'}</div><p className="mt-1 text-xs text-slate-500">{calendarCaption} · organization scoped</p></div>
+        <div className="mt-5 rounded-xl bg-slate-50 p-3"><div className="flex items-center gap-2 text-xs font-semibold text-slate-700"><Icon name="clock" size={15}/>{total.toLocaleString()} appointment{total === 1 ? '' : 's'}</div><p className="mt-1 text-xs text-slate-500">{calendarCaption}</p></div>
       </aside>
 
           <div className="min-w-0 bg-slate-50/80">

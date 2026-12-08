@@ -3,6 +3,7 @@
 // Fix notes 2026-11-24 C4/C7: one step to order imaging. Patient -> study (common studies fill in
 // the modality and body site) -> priority -> reason -> Create order. The imaging request and the
 // order are created together; the patient's open visit and the facility are filled in for you.
+import { formatMrn } from '@/lib/mrn';
 import { useEffect, useState } from 'react';
 import { COMMON_IMAGING_STUDIES, IMAGING_BODY_SITES, IMAGING_MODALITIES } from '@/lib/imaging-catalog';
 
@@ -112,7 +113,7 @@ export function NewImagingOrder({ api, onCreated }: { api: Api; onCreated: (orde
       <input id="nio-patient" autoComplete="off" value={patient ? `${patientName(patient)} · ${patient.medical_record_number ?? ''}` : search} aria-invalid={Boolean(errors.patient)} aria-describedby={errors.patient ? 'nio-patient-error' : undefined}
         onChange={(e) => { setPatient(null); setSearch(e.target.value); setErrors((x) => ({ ...x, patient: '' })); }} placeholder="Name, phone or MRN (at least 3 characters)" className={field} />
       {!patient && results.length > 0 && <ul role="listbox" aria-label="Matching patients" className="mt-1 max-h-60 w-full overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg">
-        {results.map((p) => <li key={p.id}><button type="button" role="option" aria-selected={false} onClick={() => { setPatient(p); setResults([]); }} className="block w-full px-3 py-2 text-left hover:bg-blue-50"><span className="font-semibold text-slate-900">{patientName(p)}</span> <span className="text-sm text-slate-500">MRN {p.medical_record_number || '—'}</span></button></li>)}
+        {results.map((p) => <li key={p.id}><button type="button" role="option" aria-selected={false} onClick={() => { setPatient(p); setResults([]); }} className="block w-full px-3 py-2 text-left hover:bg-blue-50"><span className="font-semibold text-slate-900">{patientName(p)}</span> <span className="text-sm text-slate-500">{formatMrn(p.medical_record_number)}</span></button></li>)}
       </ul>}
       {err('patient')}
       {patient && <p className="mt-1 text-sm text-slate-600">{visit ? `Linked to the open visit ${visit.encounterNumber ?? ''}.` : 'No open visit — the order is saved without one.'}</p>}

@@ -1,0 +1,21 @@
+// One colour per status for the whole system (design spec A9).
+export type StatusTone = 'good' | 'warn' | 'bad' | 'info' | 'neutral';
+
+const TONES: Record<Exclude<StatusTone, 'neutral'>, string[]> = {
+  good: ['done', 'paid', 'active', 'completed', 'admitted'],
+  warn: ['requested', 'draft', 'waiting', 'not paid', 'unpaid', 'pending'],
+  bad: ['emergency', 'overdue', 'cancelled', 'rejected'],
+  info: ['in progress', 'issued', 'in transit', 'departed', 'accepted'],
+};
+
+const words = (status: unknown) => String(status ?? '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+
+export function statusTone(status: unknown): StatusTone {
+  const text = words(status);
+  return (Object.keys(TONES) as Array<keyof typeof TONES>).find((tone) => TONES[tone].includes(text)) ?? 'neutral';
+}
+
+export function statusLabel(status: unknown): string {
+  const text = words(status);
+  return text ? text[0].toUpperCase() + text.slice(1) : '—';
+}

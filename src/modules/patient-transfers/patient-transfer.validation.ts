@@ -50,7 +50,8 @@ export const createPatientTransferSchema =
           .string()
           .trim()
           .min(1)
-          .max(100),
+          .max(100)
+          .optional(),
 
       transferType:
         z

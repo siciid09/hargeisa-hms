@@ -2,11 +2,12 @@
 
 // Hargeisa Group Hospital design system components (backlog 2026-11-22c item 4). Styles: src/app/ds.css.
 // Wrap a page in <DsPage area="…"> and build it from these pieces so every module looks the same.
-import { useEffect, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { hospitalNavigation } from '@/components/shell/navigation-config';
 import { Icon } from '@/components/ui/icon';
+import { statusLabel, statusTone } from '@/lib/status-tone';
 
 export type DsArea = 'overview' | 'clinical' | 'finance' | 'operations' | 'people' | 'organization' | 'system';
 
@@ -101,6 +102,11 @@ export function DsBadge({ tone = 'neutral', dot, children }: { tone?: DsTone; do
   return <span className={`ds-badge ds-badge-${tone}${dot ? ' ds-badge-dot' : ''}`}>{children}</span>;
 }
 
+/** The status badge: the colour follows the status word (A9). */
+export function DsStatusBadge({ status, children }: { status: string | null | undefined; children?: ReactNode }) {
+  return <DsBadge tone={statusTone(status)}>{children ?? statusLabel(status)}</DsBadge>;
+}
+
 export function DsAlert({ tone, title, children }: { tone: 'error' | 'warning' | 'info' | 'success'; title?: string; children?: ReactNode }) {
   return <div role={tone === 'error' || tone === 'warning' ? 'alert' : 'status'} className={`ds-alert ds-alert-${tone}`}><div>{title && <strong>{title}</strong>}{children}</div></div>;
 }
@@ -121,7 +127,7 @@ export function DsStats({ items, label }: { items: { label: string; value: React
 }
 
 /** Details over the page from the right (render inside DsPage). Esc or a click outside closes it. */
-export function DsDrawer({ title, subtitle, onClose, children, label }: { title: string; subtitle?: ReactNode; onClose: () => void; children: ReactNode; label?: string }) {
+export function DsDrawer({ title, subtitle, onClose, children, label, footer }: { title: string; subtitle?: ReactNode; onClose: () => void; children: ReactNode; label?: string; /** Action buttons, kept at the bottom. */ footer?: ReactNode }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
@@ -132,8 +138,60 @@ export function DsDrawer({ title, subtitle, onClose, children, label }: { title:
       <div className="ds-drawer-head"><div className="min-w-0"><h2>{title}</h2>{subtitle && <div className="mt-1 text-sm text-[var(--ds-ink-3)]">{subtitle}</div>}</div>
         <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--ds-line)] hover:bg-[var(--ds-paper)]"><Icon name="close" size={18} /></button></div>
       <div className="ds-drawer-body">{children}</div>
+      {footer && <div className="ds-drawer-foot">{footer}</div>}
     </aside>
   </div>;
+}
+
+/** Details inside a drawer, in two columns (A8). */
+export function DsDetailGrid({ items }: { items: { label: string; value: ReactNode; wide?: boolean }[] }) {
+  return <dl className="ds-detail-grid">{items.map((item) => <div key={item.label} data-wide={item.wide ? '' : undefined}><dt>{item.label}</dt><dd>{item.value ?? '—'}</dd></div>)}</dl>;
+}
+
+/** Filter card (A4, A5): the search applies 300 ms after typing stops; other filters apply on change. */
+export function DsFilterBar({ search, onSearch, searchLabel = 'Search', placeholder, children, count, onClear }: {
+  search?: string; onSearch?: (value: string) => void; searchLabel?: string; placeholder?: string; children?: ReactNode; count?: number; onClear: () => void;
+}) {
+  const [text, setText] = useState(search ?? '');
+  const [seen, setSeen] = useState(search ?? '');
+  // The page changed the search itself (Clear filters, a tile): show that value.
+  if ((search ?? '') !== seen) { setSeen(search ?? ''); setText(search ?? ''); }
+  const apply = useRef(onSearch);
+  useEffect(() => { apply.current = onSearch; });
+  useEffect(() => {
+    if (text === (search ?? '')) return;
+    const timer = setTimeout(() => apply.current?.(text), 300);
+    return () => clearTimeout(timer);
+  }, [text, search]);
+  return <section className="ds-filterbar" aria-label="Filters">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
+      {onSearch && <label className="ds-field sm:col-span-2"><span>{searchLabel}</span><input type="search" className="ds-input" value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} /></label>}
+      {children}
+    </div>
+    <div className="ds-filterbar-foot">
+      {count !== undefined && <span role="status">{count} {count === 1 ? 'record' : 'records'}</span>}
+      <button type="button" className="ds-filterbar-clear" onClick={() => { setText(''); onClear(); }}>Clear filters</button>
+    </div>
+  </section>;
+}
+
+/** Summary tiles (A6): a click sets the matching filter. */
+export function DsKpiTiles({ items, label }: { items: { label: string; value: ReactNode; tone: 'bad' | 'warn' | 'info' | 'good'; onClick?: () => void; active?: boolean }[]; label: string }) {
+  return <section className="ds-kpis" aria-label={label}>{items.map((item) => <button key={item.label} type="button" className="ds-kpi" data-tone={item.tone} aria-pressed={item.onClick ? Boolean(item.active) : undefined} disabled={!item.onClick} onClick={item.onClick}>
+    <strong>{item.value}</strong><span>{item.label}</span>
+  </button>)}</section>;
+}
+
+/** List row (A7): coloured left edge, name and badge, one line of details, main action on the right. */
+export function DsListRow({ tone = 'neutral', title, badge, meta = [], action, onOpen }: { tone?: DsRail; title: ReactNode; badge?: ReactNode; meta?: ReactNode[]; action?: ReactNode; onOpen?: () => void }) {
+  const details = meta.filter(Boolean);
+  return <article className="ds-listrow" data-rail={tone}>
+    <div className="min-w-0">
+      <div className="ds-listrow-head">{onOpen ? <button type="button" className="ds-listrow-title ds-listrow-open" onClick={onOpen}>{title}</button> : <p className="ds-listrow-title">{title}</p>}{badge}</div>
+      {details.length > 0 && <p className="ds-listrow-meta">{details.map((detail, i) => <span key={i}>{i > 0 && ' · '}{detail}</span>)}</p>}
+    </div>
+    {action && <div className="ds-listrow-action">{action}</div>}
+  </article>;
 }
 
 export function initialsOf(name: string) {

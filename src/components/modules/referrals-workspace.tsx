@@ -1,4 +1,5 @@
 'use client';
+import { formatMrn } from '@/lib/mrn';
 import { DsPage, DsPageHeader, DsFlow } from '@/components/ui/ds';
 
 import Link from 'next/link';
@@ -177,7 +178,7 @@ export function ReferralsWorkspace() {
               <button type="button" onClick={() => { setSelectedId(row.id); setPending(null); setReason(''); setActionError(''); }}
                 data-status={row.status} data-urgent={row.priority === 'urgent' || row.priority === 'emergency' ? '' : undefined} aria-current={row.id === selectedId ? 'true' : undefined}
                 className="referral-row flex w-full flex-col gap-1.5 px-5 py-4 text-left hover:bg-slate-50">
-                <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-950">{row.patientName || 'Patient name not recorded'}</span><span className="text-xs text-slate-500">MRN {row.patientMrn || '—'}</span><PriorityBadge priority={row.priority} /></span>
+                <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-950">{row.patientName || 'Patient name not recorded'}</span><span className="text-xs text-slate-500">{formatMrn(row.patientMrn)}</span><PriorityBadge priority={row.priority} /></span>
                 <span className="line-clamp-2 text-sm text-slate-700">{row.reason}</span>
                 <span className="flex flex-wrap items-center gap-2 text-xs text-slate-500"><StatusBadge status={row.status} /><span>To {destination(row)}</span><span>· {when(row.referredAt)}</span></span>
               </button>
@@ -191,7 +192,7 @@ export function ReferralsWorkspace() {
       <aside aria-label="Referral details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
         {!selected ? <p className="text-sm text-slate-500">Select a referral to see details and actions.</p> : <div className="space-y-4">
           <div className="flex items-start justify-between gap-3">
-            <div><h2 className="text-lg font-semibold text-slate-950"><RecordLink kind="patient" id={selected.patientId}>{selected.patientName || 'Patient'}</RecordLink></h2><p className="text-xs text-slate-500">MRN <RecordLink kind="patient" id={selected.patientId}>{selected.patientMrn || '—'}</RecordLink></p></div>
+            <div><h2 className="text-lg font-semibold text-slate-950"><RecordLink kind="patient" id={selected.patientId}>{selected.patientName || 'Patient'}</RecordLink></h2><p className="text-xs text-slate-500"><RecordLink kind="patient" id={selected.patientId}>{formatMrn(selected.patientMrn)}</RecordLink></p></div>
             <StatusBadge status={selected.status} />
           </div>
           <DsFlow label="Referral progress" steps={selected.status === 'declined' || selected.status === 'cancelled'
@@ -299,9 +300,9 @@ function CreateReferralDialog({ api, canReadDepartments, onClose, onCreated }: {
       <form onSubmit={submit} className="mt-5 space-y-4">
         {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800">{error}</p>}
         <Field label="Patient">
-          {patient ? <div className="flex items-center justify-between rounded-xl border border-slate-300 px-3 py-2.5 text-sm"><span><span className="font-semibold">{patientLabel(patient)}</span> <span className="text-slate-500">MRN {patient.medical_record_number}</span></span><button type="button" onClick={() => { setPatient(null); setPatientQuery(''); }} className="text-sm font-semibold text-blue-700">Change</button></div>
+          {patient ? <div className="flex items-center justify-between rounded-xl border border-slate-300 px-3 py-2.5 text-sm"><span><span className="font-semibold">{patientLabel(patient)}</span> <span className="text-slate-500">{formatMrn(patient.medical_record_number)}</span></span><button type="button" onClick={() => { setPatient(null); setPatientQuery(''); }} className="text-sm font-semibold text-blue-700">Change</button></div>
             : <><input className={inputClass} value={patientQuery} onChange={(event) => setPatientQuery(event.target.value)} placeholder="Search by name, phone or MRN" autoFocus />
-              {visibleMatches.length > 0 && <ul className="mt-2 max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">{visibleMatches.map((match) => <li key={match.id}><button type="button" onClick={() => { setPatient(match); setMatches([]); }} className="w-full px-3 py-2.5 text-left text-sm hover:bg-slate-50"><span className="font-medium">{patientLabel(match)}</span> <span className="text-slate-500">MRN {match.medical_record_number}</span></button></li>)}</ul>}</>}
+              {visibleMatches.length > 0 && <ul className="mt-2 max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">{visibleMatches.map((match) => <li key={match.id}><button type="button" onClick={() => { setPatient(match); setMatches([]); }} className="w-full px-3 py-2.5 text-left text-sm hover:bg-slate-50"><span className="font-medium">{patientLabel(match)}</span> <span className="text-slate-500">{formatMrn(match.medical_record_number)}</span></button></li>)}</ul>}</>}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Refer to"><select className={inputClass} value={form.destinationKind} onChange={(event) => { const kind = event.target.value; setForm((c) => ({ ...c, destinationKind: kind, referralType: !c.referralType || c.referralType === 'internal' || c.referralType === 'external' ? (kind === 'department' ? 'internal' : 'external') : c.referralType })); }}><option value="department">A department in this hospital</option><option value="external">An external facility</option></select></Field>

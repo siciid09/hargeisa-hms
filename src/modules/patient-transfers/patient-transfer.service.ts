@@ -360,7 +360,7 @@ export async function createPatientTransferService(
       error.code === '23505'
     ) {
       throw new ConflictError(
-        `Transfer number '${data.transferNumber}' already exists in this facility.`
+        data.transferNumber ? `Transfer number '${data.transferNumber}' already exists in this facility.` : 'The transfer number is already used. Please try again.'
       );
     }
 

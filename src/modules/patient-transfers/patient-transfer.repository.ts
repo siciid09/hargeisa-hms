@@ -1,3 +1,4 @@
+import { nextOrganizationNumber } from '@/lib/org-number';
 import { markBedsForCleaning } from '@/modules/beds/bed-cleaning';
 import {
   query,
@@ -295,6 +296,9 @@ export async function createPatientTransfer(
   data: CreatePatientTransferDTO
 ): Promise<PatientTransferRow> {
   return transaction(async (client) => {
+    // Short yearly number for the whole hospital (TRF-2026-00001) unless the caller gives one.
+    const year = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(new Date()).slice(0, 4);
+    const transferNumber = data.transferNumber || await nextOrganizationNumber(client, organizationId, `PATIENT-TRANSFER-${year}`, `TRF-${year}-`, 5);
     const result = await client.query<PatientTransferRow>(
       `
         INSERT INTO hms.patient_transfers (
@@ -401,7 +405,7 @@ export async function createPatientTransfer(
         data.patientId,
         data.encounterId,
         data.admissionId ?? null,
-        data.transferNumber,
+        transferNumber,
         data.transferType,
         data.priority ?? null,
         data.fromFacilityId ?? null,

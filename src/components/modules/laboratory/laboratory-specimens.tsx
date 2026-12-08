@@ -3,6 +3,7 @@
 // Specimens (backlog 2026-11-21 item 2): every specimen gets a short tube code such as KMU755,
 // shown big next to the patient; the lab picks the specimen type from a list; a tube label with a
 // barcode can be printed; typing a full code in the search opens that specimen and its results.
+import { formatMrn } from '@/lib/mrn';
 import { useEffect, useState } from 'react';
 import { code39Bars } from '@/lib/code39';
 import { SPECIMEN_TYPES, knownSpecimenType } from '@/lib/specimen-types';
@@ -23,7 +24,7 @@ type Order = Row & { id: string; patientId?: string; status?: string; testNames?
 const statuses = ['', 'pending', 'collected', 'received', 'processing', 'processed', 'rejected'];
 const v = (row: Row, ...keys: string[]) => fieldText(row, ...keys);
 const codeOf = (row: Row) => v(row, 'accessionNumber', 'accession_number');
-const mrnText = (row: Row) => { const mrn = v(row, 'mrn', 'medicalRecordNumber'); return !mrn ? 'MRN —' : /^mrn/i.test(mrn) ? mrn : `MRN ${mrn}`; };
+const mrnText = (row: Row) => formatMrn(v(row, 'mrn', 'medicalRecordNumber'));
 /** Same rule as the server: three safe letters then three digits 2-9. */
 const FULL_CODE = /^[ABCDEFGHJKMNPQRSTUVWXYZ]{3}[2-9]{3}$/;
 const cleanCode = (value: string) => value.toUpperCase().replace(/[\s-]+/g, '');

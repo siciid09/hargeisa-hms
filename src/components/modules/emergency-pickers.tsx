@@ -1,6 +1,7 @@
 'use client';
 
 // Emergency / Triage pickers: staff never type encounter, staff or owner-record IDs.
+import { shortNumber } from '@/lib/short-number';
 import { useEffect, useState } from 'react';
 import { PatientSearchField, StaffSearchField, VisitSelect, type PickedPatient, type PickedStaff } from '@/components/ui/record-pickers';
 
@@ -91,7 +92,7 @@ export function OwnerRecordSelect({ token, patientId, encounterId, disposition }
   const rows = (state.key === path ? state.rows : []).filter((r) => s(r, 'encounterId', 'encounter_id') === encounterId);
   const label = (r: Row) => disposition === 'discharged'
     ? ['Discharge', s(r, 'disposition'), when(s(r, 'dischargedAt', 'discharged_at'))].filter(Boolean).join(' · ')
-    : [s(r, 'transferNumber', 'transfer_number') || 'Transfer', s(r, 'status'), when(s(r, 'requestedAt', 'requested_at', 'createdAt'))].filter(Boolean).join(' · ');
+    : [shortNumber(s(r, 'transferNumber', 'transfer_number')) || 'Transfer', s(r, 'status'), when(s(r, 'requestedAt', 'requested_at', 'createdAt'))].filter(Boolean).join(' · ');
   return <label className="grid min-w-56 flex-1 gap-1 text-xs font-medium text-slate-700"><span>{disposition === 'discharged' ? 'Discharge record' : 'Transfer record'}</span>
     <select name="resourceId" required className="min-h-9 rounded-md border border-slate-300 bg-white px-2 text-sm" disabled={state.key !== path} defaultValue="">
       <option value="">{state.key !== path ? 'Loading…' : rows.length ? 'Choose the record' : `No ${disposition === 'discharged' ? 'discharge' : 'transfer'} recorded for this visit yet`}</option>

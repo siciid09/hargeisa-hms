@@ -1,4 +1,5 @@
 'use client';
+import { formatMrn } from '@/lib/mrn';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateTimeField } from '@/components/ui/date-field';
 import { hospitalToday } from '@/lib/dates';
@@ -230,9 +231,9 @@ function RequestDialog({ api, onClose, onDone }: { api: Api; onClose: () => void
   const visible = patient || term.trim().length < 2 ? [] : matches;
   return <Modal title="Request surgery" onClose={onClose} busy={busy}><form onSubmit={submit} className="space-y-3">
     {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
-    <Field label="Patient">{patient ? <p>{patientLabel(patient)} <span className="text-slate-500">MRN {patient.medical_record_number}</span> <button type="button" className="ml-2 font-semibold text-blue-700" onClick={() => { setPatient(null); setTerm(''); setEncounters([]); }}>Change</button></p>
+    <Field label="Patient">{patient ? <p>{patientLabel(patient)} <span className="text-slate-500">{formatMrn(patient.medical_record_number)}</span> <button type="button" className="ml-2 font-semibold text-blue-700" onClick={() => { setPatient(null); setTerm(''); setEncounters([]); }}>Change</button></p>
       : <><input className={inputClass} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search by name, phone or MRN" autoFocus />
-        {visible.length > 0 && <ul className="mt-1 max-h-44 divide-y overflow-y-auto rounded-lg border">{visible.map((m) => <li key={m.id}><button type="button" className="w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => setPatient(m)}>{patientLabel(m)} <span className="text-slate-500">MRN {m.medical_record_number}</span></button></li>)}</ul>}</>}</Field>
+        {visible.length > 0 && <ul className="mt-1 max-h-44 divide-y overflow-y-auto rounded-lg border">{visible.map((m) => <li key={m.id}><button type="button" className="w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => setPatient(m)}>{patientLabel(m)} <span className="text-slate-500">{formatMrn(m.medical_record_number)}</span></button></li>)}</ul>}</>}</Field>
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label="Visit"><select className={inputClass} value={form.encounterId} onChange={set('encounterId')} disabled={!patient}><option value="">Choose the visit</option>{encounters.map((e) => <option key={e.id} value={e.id}>{e.encounterNumber ?? 'Visit'} · {human(e.encounterType)} · {human(e.status)}</option>)}</select></Field>
       <Field label="Urgency"><select className={inputClass} value={form.urgency} onChange={set('urgency')}>{URGENCIES.map((u) => <option key={u} value={u}>{human(u)}</option>)}</select></Field>
@@ -277,7 +278,7 @@ function ScheduleDialog({ token, api, team, request, theatres, onClose, onDone }
   const pick = (k: 'leadSurgeonStaffId' | 'anesthetistStaffId' | 'scrubNurseStaffId' | 'circulatingNurseStaffId', label: string, list: Member[], optional: boolean, none: string) => spot(k, <><StaffPicker token={token} label={label} required={!optional} roles={[...ROLES[k]]} recent={k} value={picked[k] ?? null} onChange={(person) => { setPicked((c) => ({ ...c, [k]: person })); put(k, person?.id ?? ''); }} emptyLabel={optional ? 'Not assigned yet' : 'Type a name'} />{list.length === 0 && <p className="mt-1 text-sm text-amber-900">{none}</p>}</>);
   return <Modal title={`Schedule: ${request.procedureName}`} onClose={onClose} busy={busy}><form onSubmit={submit} noValidate className="space-y-4">
     <p className="rounded-xl bg-emerald-50 px-4 py-3 text-base font-semibold text-emerald-950">Choose the theatre, time and team. The surgery then appears on the theatre board.</p>
-    <p className="text-sm text-slate-700"><RecordLink kind="patient" id={request.patientId}>{request.patientName}</RecordLink> · MRN <RecordLink kind="patient" id={request.patientId}>{request.patientMrn}</RecordLink> · {request.requestNumber}</p>
+    <p className="text-sm text-slate-700"><RecordLink kind="patient" id={request.patientId}>{request.patientName}</RecordLink> · <RecordLink kind="patient" id={request.patientId}>{formatMrn(request.patientMrn)}</RecordLink> · {request.requestNumber}</p>
     {!request.hasEncounter && <p className="text-sm text-rose-800">This request has no visit and cannot be scheduled.</p>}
     {errors.form && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-900">{errors.form}</p>}
     <div className="grid gap-4 sm:grid-cols-2">

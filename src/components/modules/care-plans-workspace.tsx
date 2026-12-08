@@ -1,4 +1,5 @@
 'use client';
+import { formatMrn } from '@/lib/mrn';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
@@ -143,7 +144,7 @@ export function CarePlansWorkspace() {
           : <ul className="divide-y divide-slate-100">{rows.map((row) => <li key={row.id}>
               <button type="button" onClick={() => setSelectedId(row.id)} className={`flex w-full flex-col gap-1.5 px-5 py-4 text-left transition hover:bg-slate-50 ${row.id === selectedId ? 'bg-blue-50/60' : ''}`}>
                 <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-950">{row.title}</span><StatusBadge status={row.status} /></span>
-                <span className="text-sm text-slate-700">{row.patientName || 'Patient name not recorded'} <span className="text-xs text-slate-500">MRN {row.patientMrn || '—'}</span></span>
+                <span className="text-sm text-slate-700">{row.patientName || 'Patient name not recorded'} <span className="text-xs text-slate-500">{formatMrn(row.patientMrn)}</span></span>
                 <span className="flex flex-wrap items-center gap-2 text-xs text-slate-500"><ReviewBadge plan={row} /><span>· Goals {row.openGoalCount}/{row.goalCount} open</span>{row.ownerName && <span>· Owner {row.ownerName}</span>}</span>
               </button>
             </li>)}</ul>}
@@ -223,7 +224,7 @@ function PlanDetail({ plan, api, canUpdate, canRevise, canReadGoals, canAddGoal,
   ];
 
   return <div className="space-y-4">
-    <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-950">{plan.title}</h2><p className="text-sm text-slate-600"><RecordLink kind="patient" id={plan.patientId}>{plan.patientName}</RecordLink> · MRN <RecordLink kind="patient" id={plan.patientId}>{plan.patientMrn || '—'}</RecordLink></p></div><StatusBadge status={plan.status} /></div>
+    <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-950">{plan.title}</h2><p className="text-sm text-slate-600"><RecordLink kind="patient" id={plan.patientId}>{plan.patientName}</RecordLink> · <RecordLink kind="patient" id={plan.patientId}>{formatMrn(plan.patientMrn)}</RecordLink></p></div><StatusBadge status={plan.status} /></div>
     <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-sm">
       <dt className="text-slate-500">Review due</dt><dd><ReviewBadge plan={plan} />{plan.reviewState === 'none' && !open ? '—' : null}</dd>
       <dt className="text-slate-500">Owner</dt><dd className="text-slate-900">{plan.ownerName || '—'}</dd>
@@ -303,9 +304,9 @@ function CreatePlanDialog({ api, onClose, onCreated }: { api: Api; onClose: () =
       <form onSubmit={submit} className="mt-5 space-y-4">
         {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800">{error}</p>}
         <Field label="Patient">
-          {patient ? <div className="flex items-center justify-between rounded-xl border border-slate-300 px-3 py-2.5 text-sm"><span><span className="font-semibold">{patientLabel(patient)}</span> <span className="text-slate-500">MRN {patient.medical_record_number}</span></span><button type="button" onClick={() => { setPatient(null); setPatientQuery(''); }} className="text-sm font-semibold text-blue-700">Change</button></div>
+          {patient ? <div className="flex items-center justify-between rounded-xl border border-slate-300 px-3 py-2.5 text-sm"><span><span className="font-semibold">{patientLabel(patient)}</span> <span className="text-slate-500">{formatMrn(patient.medical_record_number)}</span></span><button type="button" onClick={() => { setPatient(null); setPatientQuery(''); }} className="text-sm font-semibold text-blue-700">Change</button></div>
             : <><input className={inputClass} value={patientQuery} onChange={(event) => setPatientQuery(event.target.value)} placeholder="Search by name, phone or MRN" autoFocus />
-              {visibleMatches.length > 0 && <ul className="mt-2 max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">{visibleMatches.map((match) => <li key={match.id}><button type="button" onClick={() => setPatient(match)} className="w-full px-3 py-2.5 text-left text-sm hover:bg-slate-50"><span className="font-medium">{patientLabel(match)}</span> <span className="text-slate-500">MRN {match.medical_record_number}</span></button></li>)}</ul>}</>}
+              {visibleMatches.length > 0 && <ul className="mt-2 max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">{visibleMatches.map((match) => <li key={match.id}><button type="button" onClick={() => setPatient(match)} className="w-full px-3 py-2.5 text-left text-sm hover:bg-slate-50"><span className="font-medium">{patientLabel(match)}</span> <span className="text-slate-500">{formatMrn(match.medical_record_number)}</span></button></li>)}</ul>}</>}
         </Field>
         <Field label="Title"><input className={inputClass} maxLength={255} value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} /></Field>
         <Field label="Description"><textarea className={`${inputClass} min-h-24 py-2`} maxLength={2000} value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} /></Field>

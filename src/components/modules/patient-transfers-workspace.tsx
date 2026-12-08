@@ -1,4 +1,6 @@
 'use client';
+import { shortNumber } from '@/lib/short-number';
+import { formatMrn } from '@/lib/mrn';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 
 import Link from 'next/link';
@@ -128,7 +130,7 @@ export function PatientTransfersWorkspace() {
           : rows.length === 0 ? <p className="p-6 text-sm text-slate-500">No transfers match these filters.</p>
           : <ul className="divide-y divide-slate-100">{rows.map((row) => <li key={row.id}>
               <button type="button" onClick={() => setSelectedId(row.id)} className={`flex w-full flex-col gap-1.5 px-5 py-4 text-left transition hover:bg-slate-50 ${row.id === selectedId ? 'bg-blue-50/60' : ''}`}>
-                <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-950">{row.patientName || 'Patient name not recorded'}</span><span className="text-xs text-slate-500">MRN {row.patientMrn || '—'} · {row.transferNumber}</span><StatusBadge status={row.status} />{row.priority && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold uppercase text-slate-600">{row.priority}</span>}</span>
+                <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-950">{row.patientName || 'Patient name not recorded'}</span><span className="text-xs text-slate-500">{formatMrn(row.patientMrn)} · {shortNumber(row.transferNumber)}</span><StatusBadge status={row.status} />{row.priority && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold uppercase text-slate-600">{row.priority}</span>}</span>
                 <span className="text-sm text-slate-700">{from(row)} → {to(row)}</span>
                 <span className="text-xs text-slate-500">Requested {when(row.requestedAt)}{row.requestedByName ? ` by ${row.requestedByName}` : ''}</span>
               </button>
@@ -163,14 +165,14 @@ function TransferDetail({ transfer, api, permissions, onChanged }: { transfer: T
       await api(`/api/v1/patient-transfers/${encodeURIComponent(transfer.id)}`, {
         method: 'PATCH', body: JSON.stringify(status === 'cancelled' ? { status, cancellationReason: reason.trim() } : { status }),
       }, 'The transfer could not be updated.');
-      onChanged(`${transfer.transferNumber}: ${status === 'departed' ? 'in transit' : human(status).toLowerCase()}.`);
+      onChanged(`${shortNumber(transfer.transferNumber)}: ${status === 'departed' ? 'in transit' : human(status).toLowerCase()}.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The transfer could not be updated.'); setBusy(false); }
   }
 
   const timeline: Array<[string, string | null]> = [['Requested', transfer.requestedAt], ['Accepted', transfer.acceptedAt], ['Departed', transfer.departedAt], ['Arrived', transfer.arrivedAt], ['Completed', transfer.completedAt], ['Cancelled', transfer.cancelledAt]];
 
   return <div className="space-y-4">
-    <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-950"><RecordLink kind="patient" id={transfer.patientId}>{transfer.patientName}</RecordLink></h2><p className="text-sm text-slate-600">MRN <RecordLink kind="patient" id={transfer.patientId}>{transfer.patientMrn || '—'}</RecordLink> · {transfer.transferNumber}</p></div><StatusBadge status={transfer.status} /></div>
+    <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-950"><RecordLink kind="patient" id={transfer.patientId}>{transfer.patientName}</RecordLink></h2><p className="text-sm text-slate-600"><RecordLink kind="patient" id={transfer.patientId}>{formatMrn(transfer.patientMrn)}</RecordLink> · {shortNumber(transfer.transferNumber)}</p></div><StatusBadge status={transfer.status} /></div>
     <dl className="grid grid-cols-[100px_1fr] gap-x-3 gap-y-2 text-sm">
       <dt className="text-slate-500">From</dt><dd className="text-slate-900">{from(transfer)}</dd>
       <dt className="text-slate-500">To</dt><dd className="text-slate-900">{to(transfer)}</dd>

@@ -1,4 +1,5 @@
 'use client';
+import { formatMrn } from '@/lib/mrn';
 import { nowLocalInput } from '@/lib/dates';
 import { DsPage, DsPageHeader } from '@/components/ui/ds';
 import { DateField, DateTimeField } from '@/components/ui/date-field';
@@ -140,8 +141,8 @@ function RegisterDialog({ api, onClose, onDone }: { api: Api; onClose: () => voi
   const visible = patient || term.trim().length < 2 ? [] : matches;
   return <Modal title="Register pregnancy" onClose={onClose} busy={busy}><form onSubmit={submit} className="space-y-3">
     {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
-    <Field label="Patient">{patient ? <p>{patientLabel(patient)} <span className="text-slate-500">MRN {patient.medical_record_number}</span> <button type="button" className="ml-2 font-semibold text-blue-700" onClick={() => setPatient(null)}>Change</button></p>
-      : <><input className={inputClass} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search by name, phone or MRN" autoFocus />{visible.length > 0 && <ul className="mt-1 max-h-40 divide-y overflow-y-auto rounded-lg border">{visible.map((m) => <li key={m.id}><button type="button" className="w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => setPatient(m)}>{patientLabel(m)} <span className="text-slate-500">MRN {m.medical_record_number}</span></button></li>)}</ul>}</>}</Field>
+    <Field label="Patient">{patient ? <p>{patientLabel(patient)} <span className="text-slate-500">{formatMrn(patient.medical_record_number)}</span> <button type="button" className="ml-2 font-semibold text-blue-700" onClick={() => setPatient(null)}>Change</button></p>
+      : <><input className={inputClass} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search by name, phone or MRN" autoFocus />{visible.length > 0 && <ul className="mt-1 max-h-40 divide-y overflow-y-auto rounded-lg border">{visible.map((m) => <li key={m.id}><button type="button" className="w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => setPatient(m)}>{patientLabel(m)} <span className="text-slate-500">{formatMrn(m.medical_record_number)}</span></button></li>)}</ul>}</>}</Field>
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label="Last menstrual period"><DateField value={f.lmpDate} onChange={(nextDate) => setF({ ...f, lmpDate: nextDate })} /></Field>
       <Field label="…or expected delivery date"><DateField value={f.eddDate} onChange={(nextDate) => setF({ ...f, eddDate: nextDate })} /></Field>
