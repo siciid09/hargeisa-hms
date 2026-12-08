@@ -1,14 +1,13 @@
 'use client';
 import { shortNumber } from '@/lib/short-number';
 import { formatMrn } from '@/lib/mrn';
-import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { DsBadge, DsButton, DsDrawer, DsEmpty, DsFilterBar, DsListRow, DsPage, DsPageHeader, type DsRail } from '@/components/ui/ds';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { canPerformPatientTransferTransition } from '@/modules/patient-transfers/patient-transfer-action-permission';
 import { humanizeLabel } from '@/lib/labels';
-import { RevealMarker } from '@/components/ui/use-reveal';
 import { useOpenFromUrl, RecordLink } from '@/components/ui/record-link';
 
 type Transfer = {
@@ -46,6 +45,13 @@ async function read<T>(response: Response, fallback: string): Promise<Envelope<T
   return result;
 }
 function human(value: string | null | undefined) { return value ? humanizeLabel(value, '') : 'Not recorded'; }
+// One tone per status, used for the badge and the coloured left edge.
+const TONES: Record<string, DsRail> = { requested: 'warn', accepted: 'info', departed: 'info', arrived: 'good', completed: 'good', cancelled: 'neutral' };
+const isUrgent = (priority: string | null) => /urgent|emergency|stat\b/i.test(priority ?? '');
+function day(value: string | null | undefined) {
+  const parsed = new Date(value ?? '');
+  return value && !Number.isNaN(parsed.valueOf()) ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(parsed) : '—';
+}
 function when(value: string | null | undefined) {
   if (!value) return '—';
   const parsed = new Date(value);
@@ -54,12 +60,7 @@ function when(value: string | null | undefined) {
 function from(t: Transfer) { return [t.fromDepartmentName, t.fromBedLabel].filter(Boolean).join(' · ') || t.fromFacilityName || 'Source not recorded'; }
 function to(t: Transfer) { return t.externalDestinationName || [t.toDepartmentName, t.toBedLabel].filter(Boolean).join(' · ') || t.toFacilityName || 'Destination not recorded'; }
 function StatusBadge({ status }: { status: string }) {
-  const tone: Record<string, string> = {
-    requested: 'border-amber-200 bg-amber-50 text-amber-900', accepted: 'border-blue-200 bg-blue-50 text-blue-900',
-    departed: 'border-violet-200 bg-violet-50 text-violet-900', arrived: 'border-cyan-200 bg-cyan-50 text-cyan-900',
-    completed: 'border-emerald-200 bg-emerald-50 text-emerald-900', cancelled: 'border-slate-200 bg-slate-100 text-slate-700',
-  };
-  return <span className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${tone[status] ?? tone.cancelled}`}>{status === 'departed' ? 'In transit' : human(status)}</span>;
+  return <DsBadge tone={TONES[status] ?? 'neutral'}>{status === 'departed' ? 'In transit' : human(status)}</DsBadge>;
 }
 
 export function PatientTransfersWorkspace() {
@@ -70,7 +71,6 @@ export function PatientTransfersWorkspace() {
 
   const [tab, setTab] = useState(0);
   const [q, setQ] = useState('');
-  const [appliedQ, setAppliedQ] = useState('');
   const [page, setPage] = useState(1);
   const [rows, setRows] = useState<Transfer[]>([]);
   const [meta, setMeta] = useState({ total: 0, totalPages: 0 });
@@ -87,20 +87,20 @@ export function PatientTransfersWorkspace() {
     return read<T>(await fetch(path, { ...init, headers, cache: 'no-store' }), fallback);
   }, [token]);
 
-  const requestKey = `${tab}|${appliedQ}|${page}|${reload}`;
+  const requestKey = `${tab}|${q}|${page}|${reload}`;
   const loading = loadedKey !== requestKey;
   useEffect(() => {
     if (!token || !canRead) return;
     const controller = new AbortController();
     const params = new URLSearchParams({ page: String(page), limit: '20' });
     if (TABS[tab].status) params.set('status', TABS[tab].status);
-    if (appliedQ) params.set('q', appliedQ);
+    if (q.trim()) params.set('q', q.trim());
     api<Transfer[]>(`/api/v1/patient-transfers?${params}`, { signal: controller.signal })
       .then((result) => { setRows(result.data ?? []); setMeta({ total: result.meta?.total ?? 0, totalPages: result.meta?.totalPages ?? 0 }); setError(''); })
       .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Transfers could not be loaded.'); })
       .finally(() => { if (!controller.signal.aborted) setLoadedKey(requestKey); });
     return () => controller.abort();
-  }, [api, token, canRead, tab, appliedQ, page, reload, requestKey]);
+  }, [api, token, canRead, tab, q, page, reload, requestKey]);
 
   // Deep link from another page (?open=<id>): open that record even if it is not on this page of the list.
   const [opened, setOpened] = useState<Transfer | null>(null);
@@ -119,33 +119,27 @@ export function PatientTransfersWorkspace() {
       {TABS.map((item, index) => <button key={item.label} type="button" role="tab" aria-selected={tab === index} onClick={() => { setTab(index); setPage(1); setSelectedId(null); }}
         className={`whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold transition ${tab === index ? 'bg-blue-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{item.label}</button>)}
     </div>
-    <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_auto]" onSubmit={(event) => { event.preventDefault(); setAppliedQ(q.trim()); setPage(1); }}>
-      <label className="block min-w-0"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Search</span><input className={inputClass} value={q} onChange={(event) => setQ(event.target.value)} placeholder="Patient, MRN, transfer number or reason" /></label>
-      <div className="flex items-end"><button type="submit" className={`${buttonClass} w-full border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 btn-tone btn-view`}>Search</button></div>
-    </form>
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
-      <section aria-label="Transfer list" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {loading ? <p className="p-6 text-sm text-slate-500">Loading transfers…</p>
-          : error ? <div className="p-6"><p role="alert" className="text-sm text-rose-800">{error}</p><button type="button" onClick={() => setReload((value) => value + 1)} className="mt-3 text-sm font-semibold text-blue-700">Try again</button></div>
-          : rows.length === 0 ? <p className="p-6 text-sm text-slate-500">No transfers match these filters.</p>
-          : <ul className="divide-y divide-slate-100">{rows.map((row) => <li key={row.id}>
-              <button type="button" onClick={() => setSelectedId(row.id)} className={`flex w-full flex-col gap-1.5 px-5 py-4 text-left transition hover:bg-slate-50 ${row.id === selectedId ? 'bg-blue-50/60' : ''}`}>
-                <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-950">{row.patientName || 'Patient name not recorded'}</span><span className="text-xs text-slate-500">{formatMrn(row.patientMrn)} · {shortNumber(row.transferNumber)}</span><StatusBadge status={row.status} />{row.priority && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold uppercase text-slate-600">{row.priority}</span>}</span>
-                <span className="text-sm text-slate-700">{from(row)} → {to(row)}</span>
-                <span className="text-xs text-slate-500">Requested {when(row.requestedAt)}{row.requestedByName ? ` by ${row.requestedByName}` : ''}</span>
-              </button>
-            </li>)}</ul>}
-        {meta.totalPages > 1 && <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm">
-          <span className="text-slate-500">{meta.total} transfers · page {page} of {meta.totalPages}</span>
-          <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Next</button></span>
-        </div>}
-      </section>
-      <aside aria-label="Transfer details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
-        {selected ? <TransferDetail key={`${selected.id}:${selected.status}`} transfer={selected} api={api} permissions={permissions}
-          onChanged={(message) => { setNotice(message); setReload((value) => value + 1); }} />
-          : <p className="text-sm text-slate-500">Select a transfer to see details and the next step.</p>}
-      </aside>
-    </div>
+    <DsFilterBar search={q} onSearch={(value) => { setQ(value); setPage(1); }} searchLabel="Search" placeholder="Patient, MRN, transfer number or reason" count={loading ? undefined : meta.total} onClear={() => { setQ(''); setTab(0); setPage(1); }} />
+    <section aria-label="Transfer list" className="grid gap-2">
+      {loading ? <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Loading transfers…</p>
+        : error ? <div className="rounded-xl border border-slate-200 bg-white p-6"><p role="alert" className="text-sm text-rose-800">{error}</p><button type="button" onClick={() => setReload((value) => value + 1)} className="mt-3 text-sm font-semibold text-blue-700">Try again</button></div>
+        : rows.length === 0 ? <div className="rounded-xl border border-slate-200 bg-white"><DsEmpty title="No transfers">No transfers match these filters.</DsEmpty></div>
+        : rows.map((row) => <DsListRow key={row.id} tone={TONES[row.status] ?? 'neutral'} onOpen={() => setSelectedId(row.id)}
+          title={`${row.patientName || 'Patient name not recorded'} · ${formatMrn(row.patientMrn)}`}
+          badge={<><StatusBadge status={row.status} />{isUrgent(row.priority) && <DsBadge tone="bad">URGENT</DsBadge>}</>}
+          meta={[<span key="lines">
+            <strong className="block text-slate-900">{from(row)} → {to(row)}</strong>
+            <span className="block">{shortNumber(row.transferNumber)} · Requested {day(row.requestedAt)}{row.requestedByName ? ` by ${row.requestedByName}` : ''}</span>
+          </span>]} />)}
+      {meta.totalPages > 1 && <div className="flex items-center justify-between py-2 text-sm">
+        <span className="text-slate-600">Page {page} of {meta.totalPages}</span>
+        <span className="flex gap-2"><DsButton size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</DsButton><DsButton size="sm" variant="secondary" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)}>Next</DsButton></span>
+      </div>}
+    </section>
+    {selected && <DsDrawer title="Transfer" label="Transfer details" onClose={() => setSelectedId(null)}>
+      <TransferDetail key={`${selected.id}:${selected.status}`} transfer={selected} api={api} permissions={permissions}
+        onChanged={(message) => { setNotice(message); setReload((value) => value + 1); }} />
+    </DsDrawer>}
   </DsPage>;
 }
 
@@ -176,6 +170,7 @@ function TransferDetail({ transfer, api, permissions, onChanged }: { transfer: T
     <dl className="grid grid-cols-[100px_1fr] gap-x-3 gap-y-2 text-sm">
       <dt className="text-slate-500">From</dt><dd className="text-slate-900">{from(transfer)}</dd>
       <dt className="text-slate-500">To</dt><dd className="text-slate-900">{to(transfer)}</dd>
+      <dt className="text-slate-500">Priority</dt><dd className="text-slate-900">{transfer.priority ? human(transfer.priority) : '—'}</dd>
       <dt className="text-slate-500">Type</dt><dd className="text-slate-900">{human(transfer.transferType)}</dd>
       <dt className="text-slate-500">Transport</dt><dd className="text-slate-900">{transfer.transportRequirements || '—'}</dd>
     </dl>
@@ -184,7 +179,7 @@ function TransferDetail({ transfer, api, permissions, onChanged }: { transfer: T
     <ol className="space-y-1 text-sm">{timeline.filter(([, at]) => at).map(([label, at]) => <li key={label} className="flex justify-between gap-3"><span className="text-slate-500">{label}</span><span className="text-slate-900">{when(at)}</span></li>)}</ol>
     {transfer.cancellationReason && <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">Cancelled: {transfer.cancellationReason}</p>}
     {transfer.admissionId && <Link href={`/admissions/${encodeURIComponent(transfer.admissionId)}`} className="inline-block text-sm font-semibold text-blue-700 hover:text-blue-900">Open admission →</Link>}
-    {steps.length > 0 && <div className="space-y-3 border-t border-slate-100 pt-4">
+    {steps.length > 0 && <div className="sticky bottom-0 space-y-3 border-t border-slate-200 bg-white py-3">
       {cancelling ? <>
         <label className="block"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">Reason for cancellation (required)</span><textarea className={`${inputClass} min-h-20 py-2`} maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
         {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
