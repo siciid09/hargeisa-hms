@@ -183,7 +183,7 @@ export function MedicalGasWorkspace() {
     { tab: 'cylinders', label: 'Cylinders' }, { tab: 'maintenance', label: 'Maintenance' },
   ];
 
-  return <DsPage area="clinical" className="mx-auto max-w-[1400px] space-y-5 p-4 text-slate-800 sm:p-7">
+  return <DsPage area="clinical" className="space-y-5 text-slate-800">
     <DsPageHeader title="Medical Gas" description="Record this site&rsquo;s piped gases, check them regularly, and report faults. This page keeps the records only: it does not read alarm panels or control any equipment, so always follow the alarms on the wall and your local procedures." icon="cylinder" actions={<><label className="grid min-w-64 gap-1 text-sm font-semibold text-slate-700">Facility<select value={facilityId} onChange={(event) => { setFacilityId(event.target.value); setSnapshot(null); }} className={input}><option value="">Choose a facility</option>{facilities.map((facility) => <option key={facility.id} value={facility.id}>{facility.name}{facility.code ? ` · ${facility.code}` : ''}</option>)}</select></label></>} />
 
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-base font-medium text-emerald-900">{notice}</p>}
@@ -314,7 +314,7 @@ function SystemsStep({ s, can, busy, mutate, goBack }: StepProps & { goBack: () 
       <Field label="Where is it?"><input name="locationLabel" maxLength={200} placeholder="e.g. Plant room behind theatre" className={input} /></Field>
       <Field label="Drawing or commissioning reference (optional)"><input name="documentationReference" maxLength={1000} placeholder="e.g. Commissioning report 2024-07" className={input} /></Field>
     </FormCard>}
-    {s.systems.length ? <ul className="grid gap-3 lg:grid-cols-2">{s.systems.map((system) => <li key={id(system.id)} className="rounded-xl border border-slate-200 p-4">
+    {s.systems.length ? <ul className="grid items-start gap-2 lg:grid-cols-2">{s.systems.map((system) => <li key={id(system.id)} className="rounded-xl border border-slate-200 bg-white px-4 py-3">
       <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-base font-bold text-slate-900">{val(system.systemName)}</p><p className="text-sm text-slate-600">{val(system.serviceName)}{system.systemRole ? ` · ${val(system.systemRole)}` : ''}{system.locationLabel ? ` · ${val(system.locationLabel)}` : ''}{system.engineeringIdentifier ? ` · tag ${val(system.engineeringIdentifier)}` : ''}</p>
         <p className="mt-1 text-sm text-slate-500">Last inspection: {system.lastFinalizedAt ? `${when(system.lastFinalizedAt)} · ${OUTCOMES[String(system.lastOutcome)] ?? val(system.lastOutcome)}` : 'none yet'}</p></div><StateChip state={system.operationalState} /></div>
       {can('medical_gas.approve') && system.operationalState !== 'decommissioned' && <div className="mt-2"><StateAction busy={busy} onSubmit={(v) => mutate(`systems/${id(system.id)}/actions/${v.action}`, { expectedVersion: Number(system.version), reason: v.reason, documentationReference: v.reference || null }, 'POST', 'System status updated.')} /></div>}
@@ -350,7 +350,7 @@ function ComponentsStep({ s, token, can, busy, mutate, goBack }: StepProps & { t
       <div className="sm:col-span-2"><AssetSearchField token={token} label="Linked equipment record (optional)" /></div>
       <Field label="Drawing reference (optional)" wide><input name="documentationReference" maxLength={1000} placeholder="e.g. Drawing 12, zone 3" className={input} /></Field>
     </FormCard>}
-    {s.components.length ? <ul className="grid gap-3 lg:grid-cols-2">{s.components.map((component) => <li key={id(component.id)} className="rounded-xl border border-slate-200 p-4">
+    {s.components.length ? <ul className="grid items-start gap-2 lg:grid-cols-2">{s.components.map((component) => <li key={id(component.id)} className="rounded-xl border border-slate-200 bg-white px-4 py-3">
       <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-base font-bold text-slate-900">{COMPONENT_TYPES[String(component.componentType)] ?? val(component.componentType)}</p><p className="text-sm text-slate-600">{val(s.systems.find((system) => system.id === component.systemId)?.systemName)} · {val(component.locationLabel)}{component.engineeringIdentifier ? ` · tag ${val(component.engineeringIdentifier)}` : ''}</p></div><StateChip state={component.operationalState} /></div>
       {can('medical_gas.approve') && component.operationalState !== 'decommissioned' && <div className="mt-2"><StateAction busy={busy} onSubmit={(v) => mutate(`components/${id(component.id)}/actions/${v.action}`, { expectedVersion: Number(component.version), reason: v.reason, documentationReference: v.reference || null }, 'POST', 'Component status updated.')} /></div>}
     </li>)}</ul> : <Empty>No components yet.</Empty>}
@@ -568,7 +568,7 @@ function ServiceList({ services, allGasTypes, canApprove, busy, mutate }: { serv
   const shown = groups[show].filter((x) => matches(query, x.serviceName, x.serviceCode, x.engineeringReference));
   return <div className="space-y-3">
     <ListFilters label="services" query={query} setQuery={setQuery} value={show} setValue={setShow} options={[{ value: 'unverified', label: 'Not confirmed', count: groups.unverified.length }, { value: 'verified', label: 'Confirmed', count: groups.verified.length }, { value: 'off', label: 'Switched off', count: groups.off.length }]} />
-    {shown.length ? <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">{shown.map((service) => <li key={id(service.id)} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+    {shown.length ? <ul className="grid items-start gap-2 lg:grid-cols-2">{shown.map((service) => <li key={id(service.id)} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-slate-200 bg-white px-4 py-3">
       <div className="min-w-0"><p className="font-bold text-slate-900">{val(service.serviceName)}</p><p className="text-sm text-slate-600">{SERVICE_KINDS[String(service.serviceKind)] ?? val(service.serviceKind)}, code {val(service.serviceCode)}{service.engineeringReference ? `, drawing ${val(service.engineeringReference)}` : ''}</p></div>
       <div className="flex flex-wrap items-center gap-2">{off(service) ? <span className="ds-badge ds-badge-neutral">Gas switched off</span> : <StateChip state={service.verificationState} labels={{ verified: 'Confirmed on site', unverified: 'Not yet confirmed' }} tones={{ verified: 'bg-emerald-100 text-emerald-900', unverified: 'bg-amber-100 text-amber-900' }} />}
         {canApprove && service.verificationState !== 'verified' && !off(service) && <Action title="Confirm this service exists" busy={busy} tone="btn-confirm" onSubmit={(v) => mutate(`services/${id(service.id)}/actions/verify`, { expectedVersion: Number(service.version), verificationReference: v.reference, reason: v.reason }, 'POST', 'Service confirmed.')}
@@ -585,9 +585,9 @@ function ChecklistList({ templates, services }: { templates: Row[]; services: Ro
   const shown = (show === 'on' ? on : offList).filter((x) => matches(query, x.templateName, x.templateCode, x.revision, serviceName(x)));
   return <div className="space-y-3">
     <ListFilters label="checklists" query={query} setQuery={setQuery} value={show} setValue={setShow} options={[{ value: 'on', label: 'In use', count: on.length }, { value: 'off', label: 'Switched off', count: offList.length }]} />
-    {shown.length ? <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">{shown.map((template) => {
+    {shown.length ? <ul className="grid items-start gap-2 lg:grid-cols-2">{shown.map((template) => {
       const checklist = asChecklist(template.configuration);
-      return <li key={id(template.id)}><details className="group px-4 py-3">
+      return <li key={id(template.id)} className="rounded-xl border border-slate-200 bg-white px-4 py-3"><details className="group">
         <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2"><span className="min-w-0"><span className="block font-bold text-slate-900">{val(template.templateName)}</span><span className="block text-sm text-slate-600">{serviceName(template)}, code {val(template.templateCode)}, version {val(template.revision)}</span></span>
           <span className="text-sm font-semibold text-sky-800">{checklist ? `${checklist.checks.length} check${checklist.checks.length === 1 ? '' : 's'}` : 'Older checklist'} <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">›</span></span></summary>
         {checklist ? <ul className="mt-2 list-inside list-disc text-sm text-slate-700">{checklist.checks.map((check) => <li key={check.key}>{check.label}{check.kind === 'number' ? ` (${check.unit}${check.min !== null && check.min !== undefined ? `, from ${check.min}` : ''}${check.max !== null && check.max !== undefined ? ` to ${check.max}` : ''})` : check.kind === 'yes_no' ? ' (yes/no)' : ''}{check.required ? '' : ', optional'}</li>)}</ul>
