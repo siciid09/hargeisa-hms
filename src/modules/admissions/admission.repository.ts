@@ -267,6 +267,8 @@ export async function searchAdmissions(
     facilityName?: string;
     departmentName?: string;
     wardName?: string;
+    noBed?: string;
+    dischargedFrom?: string;
     q?: string;
     limit: number;
     offset: number;
@@ -380,6 +382,16 @@ export async function searchAdmissions(
 
   if (options.wardName) {
     addCondition(`current_bed.ward_name ILIKE $INDEX`, `%${options.wardName}%`);
+  }
+
+  if (options.noBed) {
+    where += `
+      AND a.status = 'admitted' AND current_bed.bed_id IS NULL
+    `;
+  }
+
+  if (options.dischargedFrom) {
+    addCondition(`a.discharged_at >= $INDEX`, options.dischargedFrom);
   }
 
   if (options.q) {

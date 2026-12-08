@@ -47,6 +47,9 @@ export const admissionSearchSchema = z.object({
   facilityName: z.string().trim().max(255).optional(),
   departmentName: z.string().trim().max(255).optional(),
   wardName: z.string().trim().max(255).optional(),
+  // Admissions tiles: admitted patients with no current bed; discharges since a time.
+  noBed: z.enum(['true']).optional(),
+  dischargedFrom: dateTimeSchema.optional(),
   q: z.string().trim().max(255).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),

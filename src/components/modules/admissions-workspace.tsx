@@ -1,7 +1,7 @@
 'use client';
 import { formatMrn } from '@/lib/mrn';
 import { nowLocalInput } from '@/lib/dates';
-import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { DsBadge, DsButton, DsEmpty, DsFilterBar, DsKpiTiles, DsListRow, DsPage, DsPageHeader, DsStatusBadge } from '@/components/ui/ds';
 import { DateField, DateTimeField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
@@ -27,8 +27,10 @@ type Encounter = { departmentId?: string | null; id: string; encounterNumber: st
 const NEW_VISIT = '__new_visit__';
 const OPEN_VISIT = new Set(['planned', 'in_progress']);
 type Envelope<T> = { success: boolean; data?: T; meta?: { total: number; page: number; limit: number; totalPages: number }; error?: { message?: string } };
-type Filters = { q: string; status: string; admissionType: string; admissionSource: string; facilityName: string; departmentName: string; wardName: string; admittedFrom: string; admittedTo: string };
-const initialFilters: Filters = { q: '', status: '', admissionType: '', admissionSource: '', facilityName: '', departmentName: '', wardName: '', admittedFrom: '', admittedTo: '' };
+type Filters = { q: string; status: string; admissionType: string; admissionSource: string; facilityName: string; departmentName: string; wardName: string; admittedFrom: string; admittedTo: string; view: '' | 'noBed' | 'dischargedToday' };
+const initialFilters: Filters = { q: '', status: '', admissionType: '', admissionSource: '', facilityName: '', departmentName: '', wardName: '', admittedFrom: '', admittedTo: '', view: '' };
+const localDay = () => new Intl.DateTimeFormat('en-CA').format(new Date());
+const bedName = (row: Admission) => row.currentBedNumber ? `Bed ${row.currentBedNumber}` : '';
 
 async function read<T>(response: Response, fallback: string): Promise<Envelope<T>> {
   let result: Envelope<T>;
@@ -50,19 +52,15 @@ function dateInputToIso(value: string, end = false) { return value ? new Date(`$
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block min-w-0"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</span>{children}</label>; }
 const inputClass = 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
 
-function StatusBadge({ status }: { status: string }) {
-  const active = status === 'admitted';
-  return <span className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${active ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-100 text-slate-700'}`}>{human(status)}</span>;
-}
-
 export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admissions' | 'discharges' }) {
   const isDischargeView = mode === 'discharges';
   const viewFilters = { ...initialFilters, status: isDischargeView ? 'admitted' : '' };
   const shell = useHospitalContext();
   const token = shell?.token;
   const permissions = useMemo(() => new Set(shell?.context.permissions ?? []), [shell?.context.permissions]);
-  const [filters, setFilters] = useState(viewFilters);
-  const [applied, setApplied] = useState(viewFilters);
+  const [filters, setFilters] = useState<Filters>(viewFilters as Filters);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const latest = useRef(0);
   const [rows, setRows] = useState<Admission[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
@@ -110,31 +108,49 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
 
   const loadAdmissions = useCallback(async () => {
     if (!token) return;
+    const request = ++latest.current;
     setLoading(true);
     setError('');
     try {
       const params = new URLSearchParams({ page: String(page), limit: '20' });
-      if (applied.q.trim()) params.set('q', applied.q.trim());
-      if (applied.status) params.set('status', applied.status);
-      if (applied.admissionType.trim()) params.set('admissionType', applied.admissionType.trim());
-      if (applied.admissionSource.trim()) params.set('admissionSource', applied.admissionSource.trim());
-      if (applied.facilityName.trim()) params.set('facilityName', applied.facilityName.trim());
-      if (applied.departmentName.trim()) params.set('departmentName', applied.departmentName.trim());
-      if (applied.wardName.trim()) params.set('wardName', applied.wardName.trim());
-      if (applied.admittedFrom) params.set('admittedFrom', dateInputToIso(applied.admittedFrom));
-      if (applied.admittedTo) params.set('admittedTo', dateInputToIso(applied.admittedTo, true));
+      if (filters.q.trim()) params.set('q', filters.q.trim());
+      if (filters.status) params.set('status', filters.status);
+      if (filters.admissionType.trim()) params.set('admissionType', filters.admissionType.trim());
+      if (filters.admissionSource.trim()) params.set('admissionSource', filters.admissionSource.trim());
+      if (filters.facilityName.trim()) params.set('facilityName', filters.facilityName.trim());
+      if (filters.departmentName.trim()) params.set('departmentName', filters.departmentName.trim());
+      if (filters.wardName.trim()) params.set('wardName', filters.wardName.trim());
+      if (filters.admittedFrom) params.set('admittedFrom', dateInputToIso(filters.admittedFrom));
+      if (filters.admittedTo) params.set('admittedTo', dateInputToIso(filters.admittedTo, true));
+      if (filters.view === 'noBed') params.set('noBed', 'true');
+      if (filters.view === 'dischargedToday') params.set('dischargedFrom', dateInputToIso(localDay()));
       const envelope = await fetchApi<Admission[]>(`/api/v1/admissions?${params}`);
+      if (request !== latest.current) return;
       setRows(envelope.data ?? []);
       setTotal(envelope.meta?.total ?? 0);
       setTotalPages(envelope.meta?.totalPages ?? 0);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Admissions could not be loaded.'); }
-    finally { setLoading(false); }
-  }, [applied, fetchApi, page, token]);
+    } catch (cause) { if (request === latest.current) setError(cause instanceof Error ? cause.message : 'Admissions could not be loaded.'); }
+    finally { if (request === latest.current) setLoading(false); }
+  }, [filters, fetchApi, page, token]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void loadAdmissions(); }, 0);
     return () => window.clearTimeout(timer);
   }, [loadAdmissions, retry]);
+
+  // The four tiles count the whole hospital, whatever the filters show.
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    const today = dateInputToIso(localDay());
+    const tiles: [string, Record<string, string>][] = [
+      ['admitted', { status: 'admitted' }], ['noBed', { noBed: 'true' }], ['discharged', { dischargedFrom: today }], ['admittedToday', { admittedFrom: today }],
+    ];
+    void Promise.all(tiles.map(async ([key, query]) => [key, (await fetchApi<Admission[]>(`/api/v1/admissions?${new URLSearchParams({ page: '1', limit: '1', ...query })}`, { signal: controller.signal })).meta?.total ?? 0] as const))
+      .then((entries) => setCounts(Object.fromEntries(entries)))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [fetchApi, retry, token]);
 
   useEffect(() => {
     if (!createOpen || !selectedPatient || !token || !permissions.has('encounters.read')) return;
@@ -231,8 +247,9 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
   const departmentId = formDepartments.some((d) => d.id === form.departmentId) ? form.departmentId : suggestedDepartment;
   const admissionSource = form.admissionSource || (/emergency|^er$/.test(chosenVisit?.encounterType ?? '') ? 'emergency' : /outpatient|clinic/.test(chosenVisit?.encounterType ?? '') ? 'outpatient' : '');
 
-  function updateFilter(key: keyof Filters, value: string) { setFilters((current) => ({ ...current, [key]: value })); }
-  function applyFilters(event: React.FormEvent) { event.preventDefault(); setPage(1); setApplied({ ...filters }); }
+  function updateFilters(patch: Partial<Filters>) { setFilters((current) => ({ ...current, ...patch })); setPage(1); }
+  function updateFilter(key: keyof Filters, value: string) { updateFilters({ [key]: value }); }
+  function showOnly(patch: Partial<Filters>) { setFilters({ ...initialFilters, ...patch }); setPage(1); }
   function resetCreate() {
     admissionCreateAttemptRef.current = null; newVisitRef.current = null;
     setSelectedPatient(null); setPatientQuery(''); setPatientMatches([]); setEncounters([]); setFormError('');
@@ -274,33 +291,43 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
     finally { createInFlightRef.current = false; setSaving(false); }
   }
 
-  return <DsPage area="clinical" className="mx-auto w-full max-w-[1500px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+  return <DsPage area="clinical" className="space-y-5">
     <DsPageHeader title={isDischargeView ? 'Discharge management' : 'Admissions'} description={isDischargeView ? 'Review admitted patients and open an admission record to complete its discharge workflow.' : 'Manage inpatient stays, bed assignments, transfers and discharge records linked to each patient encounter.'} icon={isDischargeView ? 'door-exit' : 'bed'} actions={<>{!isDischargeView && canCreate && <button type="button" onClick={() => { resetCreate(); setCreateOpen(true); }} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 btn-tone btn-confirm"><Icon name="plus"/>New admission</button>}</>} />
 
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
 
-    <form onSubmit={applyFilters} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="Search patient, MRN or location"><input className={inputClass} value={filters.q} onChange={(event) => updateFilter('q', event.target.value)} placeholder="Name, MRN, bed…" /></Field>
-        <Field label="Status"><select className={inputClass} value={filters.status} onChange={(event) => updateFilter('status', event.target.value)}><option value="">All statuses</option><option value="admitted">Admitted</option><option value="discharged">Discharged</option></select></Field>
-        <Field label="Admission type"><ChoiceSelect className={inputClass} options={ADMISSION_TYPES} value={filters.admissionType} emptyLabel="Any" onChange={(value) => updateFilter('admissionType', value)} /></Field>
-        <Field label="Admission source"><ChoiceSelect className={inputClass} options={ADMISSION_SOURCES} value={filters.admissionSource} emptyLabel="Any" onChange={(value) => updateFilter('admissionSource', value)} /></Field>
-        <SearchSelect label="Facility" emptyLabel="All facilities" options={places.facilities} loading={places.loading} error={places.error} value={filters.facilityName} onChange={(value) => setFilters((current) => ({ ...current, facilityName: value, departmentName: '', wardName: '' }))} />
-        <SearchSelect label="Department" emptyLabel="All departments" options={inFacility(places.departments)} loading={places.loading} error={places.error} value={filters.departmentName} onChange={(value) => updateFilter('departmentName', value)} />
-        <SearchSelect label="Ward" emptyLabel="All wards" options={inFacility(places.wards)} loading={places.loading} error={places.error} value={filters.wardName} onChange={(value) => updateFilter('wardName', value)} />
-        <div className="grid grid-cols-2 gap-2 sm:col-span-2"><Field label="Admitted from"><DateField value={filters.admittedFrom} onChange={(nextDate) => updateFilter('admittedFrom', nextDate)} /></Field><Field label="Admitted to"><DateField value={filters.admittedTo} onChange={(nextDate) => updateFilter('admittedTo', nextDate)} /></Field></div>
-      </div>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-500">{loading ? 'Loading admissions…' : `${total.toLocaleString()} ${total === 1 ? 'record' : 'records'}`}</p><div className="flex gap-2"><button type="button" className="min-h-10 rounded-xl border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 btn-tone btn-secondary" onClick={() => { setFilters(viewFilters); setApplied(viewFilters); setPage(1); }}>Clear filters</button><button type="submit" className="min-h-10 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800 btn-tone btn-secondary">Apply filters</button></div></div>
-    </form>
+    <DsKpiTiles label="Admissions summary" items={[
+      { label: 'Admitted now', value: counts.admitted ?? '—', tone: 'good', onClick: () => showOnly({ status: 'admitted' }), active: filters.status === 'admitted' && !filters.view },
+      { label: 'No bed yet', value: counts.noBed ?? '—', tone: 'warn', onClick: () => showOnly({ status: 'admitted', view: 'noBed' }), active: filters.view === 'noBed' },
+      { label: 'Discharges today', value: counts.discharged ?? '—', tone: 'info', onClick: () => showOnly({ view: 'dischargedToday' }), active: filters.view === 'dischargedToday' },
+      { label: 'Admitted today', value: counts.admittedToday ?? '—', tone: 'neutral', onClick: () => showOnly({ admittedFrom: localDay(), admittedTo: localDay() }), active: filters.admittedFrom === localDay() && filters.admittedTo === localDay() },
+    ]} />
 
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Admission records">
-      {loading ? <div className="space-y-3 p-5" aria-label="Loading admission records">{Array.from({ length: 6 }, (_, index) => <div key={index} className="h-14 animate-pulse rounded-xl bg-slate-100" />)}</div>
+    <DsFilterBar search={filters.q} onSearch={(q) => updateFilter('q', q)} searchLabel="Search patient, MRN or location" placeholder="Name, MRN, bed…" count={loading ? undefined : total} onClear={() => showOnly(viewFilters as Filters)}>
+      <Field label="Status"><select className={inputClass} value={filters.status} onChange={(event) => updateFilters({ status: event.target.value, view: '' })}><option value="">All statuses</option><option value="admitted">Admitted</option><option value="discharged">Discharged</option></select></Field>
+      <Field label="Admission type"><ChoiceSelect className={inputClass} options={ADMISSION_TYPES} value={filters.admissionType} emptyLabel="Any" onChange={(value) => updateFilter('admissionType', value)} /></Field>
+      <Field label="Admission source"><ChoiceSelect className={inputClass} options={ADMISSION_SOURCES} value={filters.admissionSource} emptyLabel="Any" onChange={(value) => updateFilter('admissionSource', value)} /></Field>
+      <SearchSelect label="Facility" emptyLabel="All facilities" options={places.facilities} loading={places.loading} error={places.error} value={filters.facilityName} onChange={(value) => updateFilters({ facilityName: value, departmentName: '', wardName: '' })} />
+      <SearchSelect label="Department" emptyLabel="All departments" options={inFacility(places.departments)} loading={places.loading} error={places.error} value={filters.departmentName} onChange={(value) => updateFilter('departmentName', value)} />
+      <SearchSelect label="Ward" emptyLabel="All wards" options={inFacility(places.wards)} loading={places.loading} error={places.error} value={filters.wardName} onChange={(value) => updateFilter('wardName', value)} />
+      <Field label="Admitted from"><DateField value={filters.admittedFrom} onChange={(nextDate) => updateFilter('admittedFrom', nextDate)} /></Field>
+      <Field label="Admitted to"><DateField value={filters.admittedTo} onChange={(nextDate) => updateFilter('admittedTo', nextDate)} /></Field>
+    </DsFilterBar>
+
+    <section className="grid gap-2" aria-label="Admission records">
+      {loading ? <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5" aria-label="Loading admission records">{Array.from({ length: 6 }, (_, index) => <div key={index} className="h-14 animate-pulse rounded-xl bg-slate-100" />)}</div>
         : error ? <div className="p-8 text-center"><p role="alert" className="text-sm text-rose-800">{error}</p><button type="button" onClick={() => setRetry((value) => value + 1)} className="mt-4 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 btn-tone btn-secondary">Try again</button></div>
-          : rows.length === 0 ? <div className="px-5 py-14 text-center"><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-blue-700"><Icon name="hospital" size={24}/></span><h2 className="mt-4 text-base font-semibold text-slate-900">{isDischargeView ? 'No admitted patients found' : 'No admissions found'}</h2><p className="mx-auto mt-1 max-w-md text-sm leading-6 text-slate-500">{total === 0 && Object.values(applied).every((value) => !value) ? 'Admissions will appear here when an existing patient encounter is admitted.' : 'Try changing the filters or search terms.'}</p>{!isDischargeView && canCreate && permissions.has('patients.read') && <button type="button" onClick={() => setCreateOpen(true)} className="mt-4 text-sm font-semibold text-blue-700 hover:text-blue-900">Create an admission</button>}</div>
+          : rows.length === 0 ? <div className="rounded-xl border border-slate-200 bg-white"><DsEmpty icon="hospital" title={isDischargeView ? 'No admitted patients found' : 'No admissions found'} action={!isDischargeView && canCreate && permissions.has('patients.read') ? <button type="button" onClick={() => setCreateOpen(true)} className="text-sm font-semibold text-blue-700 hover:text-blue-900">Create an admission</button> : undefined}>{Object.values(filters).every((value) => !value) ? 'Admissions will appear here when an existing patient encounter is admitted.' : 'Try changing the filters or search terms.'}</DsEmpty></div>
             : <>
-              <div className="hidden overflow-x-auto md:block"><table className="w-full min-w-[1000px] border-collapse text-left"><thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr>{['Admission / patient', 'Care team and location', 'Admitted', 'Expected discharge', 'Status'].map((heading) => <th key={heading} className="px-5 py-3.5">{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows.map((row) => <tr key={row.id} className="align-top hover:bg-slate-50/70"><td className="px-5 py-4"><Link href={`/admissions/${encodeURIComponent(row.id)}`} className="font-semibold text-blue-800 hover:text-blue-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">{row.admissionNumber}</Link><p className="mt-1 text-sm font-medium text-slate-900"><RecordLink kind="patient" id={row.patientId}>{row.patientName || 'Patient name not recorded'}</RecordLink></p><p className="mt-1 text-xs text-slate-500">{formatMrn(row.medicalRecordNumber)}{row.encounterNumber ? ` · ${row.encounterNumber}` : ''}</p></td><td className="px-5 py-4"><p className="text-sm font-medium text-slate-800">{[row.facilityName, row.departmentName].filter(Boolean).join(' · ') || 'Care location not recorded'}</p><p className="mt-1 text-xs text-slate-500">{[row.currentWardName, row.currentRoomNumber && `Room ${row.currentRoomNumber}`, row.currentBedNumber && `Bed ${row.currentBedNumber}`].filter(Boolean).join(' · ') || row.currentLocationName || 'No current bed assignment'}</p><p className="mt-1 text-xs text-slate-500">{[human(row.admissionType), human(row.admissionSource)].filter((value) => value !== 'Not recorded').join(' · ')}</p></td><td className="px-5 py-4 text-sm text-slate-700">{date(row.admittedAt, true)}</td><td className="px-5 py-4 text-sm text-slate-700">{date(row.expectedDischargeAt, true)}</td><td className="px-5 py-4"><StatusBadge status={row.status}/></td></tr>)}</tbody></table></div>
-              <div className="divide-y divide-slate-100 md:hidden">{rows.map((row) => <Link key={row.id} href={`/admissions/${encodeURIComponent(row.id)}`} className="block p-4 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-blue-600"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="font-semibold text-blue-800">{row.admissionNumber}</p><p className="mt-1 break-words text-sm font-semibold text-slate-900">{row.patientName || 'Patient name not recorded'}</p><p className="mt-1 text-xs text-slate-500">{formatMrn(row.medicalRecordNumber)}</p></div><StatusBadge status={row.status}/></div><p className="mt-3 text-sm text-slate-700">{[row.currentWardName, row.currentRoomNumber && `Room ${row.currentRoomNumber}`, row.currentBedNumber && `Bed ${row.currentBedNumber}`].filter(Boolean).join(' · ') || row.currentLocationName || row.facilityName || 'Location not recorded'}</p><p className="mt-1 text-xs text-slate-500">Admitted {date(row.admittedAt, true)}</p></Link>)}</div>
-              <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:px-5"><p className="text-xs text-slate-500">Page {page}{totalPages ? ` of ${totalPages}` : ''}</p><div className="flex gap-2"><button type="button" disabled={page <= 1 || loading} onClick={() => setPage((value) => Math.max(1, value - 1))} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 disabled:opacity-40 btn-tone btn-secondary">Previous</button><button type="button" disabled={page >= totalPages || loading} onClick={() => setPage((value) => value + 1)} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 disabled:opacity-40 btn-tone btn-secondary">Next</button></div></div>
+              {rows.map((row) => {
+                const admitted = row.status === 'admitted';
+                return <DsListRow key={row.id} tone={!admitted ? 'neutral' : bedName(row) ? 'good' : 'warn'}
+                  title={<><Link href={`/admissions/${encodeURIComponent(row.id)}`} className="text-blue-800 hover:underline">{row.admissionNumber}</Link> · <RecordLink kind="patient" id={row.patientId}>{row.patientName || 'Patient name not recorded'}</RecordLink></>}
+                  badge={<DsStatusBadge status={row.status} />}
+                  meta={[formatMrn(row.medicalRecordNumber), row.encounterNumber, row.facilityName, row.departmentName, row.expectedDischargeAt ? `Expected discharge ${date(row.expectedDischargeAt, true)}` : '']}
+                  action={<div className="grid justify-items-end gap-1">{bedName(row) ? <DsBadge tone="info">{bedName(row)}</DsBadge> : admitted ? <DsBadge tone="warn">No bed</DsBadge> : null}<span className="text-sm text-slate-600">Admitted {date(row.admittedAt, true)}</span></div>} />;
+              })}
+              <div className="flex items-center justify-between gap-3 py-2"><p className="text-sm text-slate-600">Page {page}{totalPages ? ` of ${totalPages}` : ''}</p><div className="flex gap-2"><DsButton size="sm" variant="secondary" disabled={page <= 1 || loading} onClick={() => setPage((value) => Math.max(1, value - 1))}>Previous</DsButton><DsButton size="sm" variant="secondary" disabled={page >= totalPages || loading} onClick={() => setPage((value) => value + 1)}>Next</DsButton></div></div>
             </>}
     </section>
 

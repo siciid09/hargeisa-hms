@@ -176,7 +176,7 @@ export function DsFilterBar({ search, onSearch, searchLabel = 'Search', placehol
 }
 
 /** Summary tiles (A6): a click sets the matching filter. */
-export function DsKpiTiles({ items, label }: { items: { label: string; value: ReactNode; tone: 'bad' | 'warn' | 'info' | 'good'; onClick?: () => void; active?: boolean }[]; label: string }) {
+export function DsKpiTiles({ items, label }: { items: { label: string; value: ReactNode; tone: 'bad' | 'warn' | 'info' | 'good' | 'neutral'; onClick?: () => void; active?: boolean }[]; label: string }) {
   return <section className="ds-kpis" aria-label={label}>{items.map((item) => <button key={item.label} type="button" className="ds-kpi" data-tone={item.tone} aria-pressed={item.onClick ? Boolean(item.active) : undefined} disabled={!item.onClick} onClick={item.onClick}>
     <strong>{item.value}</strong><span>{item.label}</span>
   </button>)}</section>;
