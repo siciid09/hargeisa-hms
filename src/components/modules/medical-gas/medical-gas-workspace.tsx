@@ -1,5 +1,5 @@
 'use client';
-import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { DsPage, DsPageHeader, DsSteps } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
 // Medical Gas (backlog 2026-11-21 item 10): redesigned after a professional review.
@@ -79,6 +79,7 @@ export function MedicalGasWorkspace() {
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
   const [tab, setTab] = useState<Tab>('gases');
+  const stepBody = useRef<HTMLDivElement>(null);
   const idempotencyKeysRef = useRef(new Map<string, string>());
 
   useEffect(() => { sessionRef.current = { ...sessionRef.current, ...shell?.session, accessToken: token }; }, [shell?.session, token]);
@@ -191,19 +192,16 @@ export function MedicalGasWorkspace() {
     {loading && facilityId && !s && <div className="space-y-3" aria-label="Loading Medical Gas records">{[0, 1, 2].map((n) => <div key={n} className="h-24 animate-pulse rounded-xl bg-slate-100" />)}</div>}
 
     {s && <>
-      {can('medical_gas.configure') && <section aria-label="Setup steps" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {steps.map((step) => <button key={step.tab} type="button" onClick={() => setTab(step.tab)} aria-current={tab === step.tab ? 'step' : undefined}
-          className={`flex items-start gap-3 rounded-2xl border-2 p-4 text-left transition ${tab === step.tab ? 'border-sky-700 bg-sky-50' : 'border-slate-200 bg-white hover:border-slate-400'}`}>
-          <span className={`grid size-10 shrink-0 place-items-center rounded-full text-lg font-extrabold ${step.done ? 'bg-emerald-600 text-white' : step === nextStep ? 'bg-sky-700 text-white' : 'bg-slate-200 text-slate-600'}`}>{step.done ? '✓' : step.n}</span>
-          <span><span className="block text-base font-bold text-slate-900">{step.n}. {step.title}</span><span className="block text-sm text-slate-600">{step.hint}</span>
-            <span className="mt-1 block text-xs font-bold uppercase tracking-wide text-slate-500">{step.done ? `${counts[step.tab as keyof typeof counts]} recorded` : step === nextStep ? 'Next step' : 'Not started'}</span></span>
-        </button>)}
-      </section>}
+      {/* Notes 128 and 143: the four steps are buttons that look like buttons; opening one scrolls to it. */}
+      {can('medical_gas.configure') && <DsSteps label="Setup steps" value={tab} onChange={(next) => { setTab(next); window.setTimeout(() => stepBody.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}
+        steps={steps.map((step, i) => ({ value: step.tab, title: step.title, detail: step.done ? `${step.hint}. ${counts[step.tab as keyof typeof counts]} recorded` : step.hint,
+          state: step.done ? 'done' : step === nextStep ? (i > 0 && !steps[i - 1].done && step.tab !== 'checklists' ? 'locked' : 'next') : 'todo' }))} />}
 
       <nav aria-label="Medical gas sections" className="flex flex-wrap gap-2">
         {workTabs.map((item) => <button key={item.tab} type="button" aria-current={tab === item.tab ? 'page' : undefined} onClick={() => setTab(item.tab)}>{item.label}{item.badge ? ` (${item.badge})` : ''}</button>)}
       </nav>
 
+      <div ref={stepBody} className="scroll-mt-20" />
       {tab === 'gases' && <GasesStep s={s} gasTypes={gasTypes} allGasTypes={allGasTypes} can={can} busy={busy} mutate={mutate} />}
       {tab === 'systems' && <SystemsStep s={s} can={can} busy={busy} mutate={mutate} goBack={() => setTab('gases')} />}
       {tab === 'components' && <ComponentsStep s={s} token={token} can={can} busy={busy} mutate={mutate} goBack={() => setTab('systems')} />}
@@ -292,12 +290,7 @@ function GasesStep({ s, gasTypes, allGasTypes, can, busy, mutate }: StepProps & 
       <Field label="Service code" hint="Short and unique. Suggested from the gas; you can change it."><input value={codeValue} onChange={(e) => { setCode(e.target.value.toUpperCase()); setCodeEdited(true); }} maxLength={40} placeholder="e.g. O2-MAIN" className={input} required /></Field>
       <Field label="Drawing or document reference (optional)" wide><input name="engineeringReference" maxLength={500} placeholder="e.g. MGPS drawing 12, rev C" className={input} /></Field>
     </FormCard>}
-    {s.services.length ? <ul className="grid gap-3 lg:grid-cols-2">{s.services.map((service) => <li key={id(service.id)} className="rounded-xl border border-slate-200 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-base font-bold text-slate-900">{val(service.serviceName)}</p><p className="text-sm text-slate-600">{SERVICE_KINDS[String(service.serviceKind)] ?? val(service.serviceKind)} · code {val(service.serviceCode)}{service.engineeringReference ? ` · ${val(service.engineeringReference)}` : ''}</p></div>
-        <StateChip state={service.verificationState} labels={{ verified: 'Confirmed on site', unverified: 'Not yet confirmed' }} tones={{ verified: 'bg-emerald-100 text-emerald-900', unverified: 'bg-amber-100 text-amber-900' }} /></div>
-      {can('medical_gas.approve') && service.verificationState !== 'verified' && <div className="mt-2"><Action title="Confirm this service exists" busy={busy} tone="btn-confirm" onSubmit={(v) => mutate(`services/${id(service.id)}/actions/verify`, { expectedVersion: Number(service.version), verificationReference: v.reference, reason: v.reason }, 'POST', 'Service confirmed.')}
-        fields={[{ name: 'reference', label: 'Evidence', hint: 'Commissioning certificate or inspection report number.', required: true }, { name: 'reason', label: 'Who checked it and when', required: true }]} /></div>}
-    </li>)}</ul> : <Empty>No services yet. Add the first one above.</Empty>}
+    {s.services.length ? <ServiceList services={s.services} allGasTypes={allGasTypes.length ? allGasTypes : gasTypes} canApprove={can('medical_gas.approve')} busy={busy} mutate={mutate} /> : <Empty>No services yet. Add the first one above.</Empty>}
   </Panel>;
 }
 
@@ -403,15 +396,7 @@ function ChecklistsStep({ s, can, busy, mutate, goBack }: StepProps & { goBack: 
         <button type="button" onClick={() => setChecks((list) => [...list, blankCheck()])} className={`${btn} btn-secondary min-h-9`}>+ Add a check</button>
       </fieldset>
     </FormCard>}
-    {s.templates.length ? <ul className="grid gap-3 lg:grid-cols-2">{s.templates.map((template) => {
-      const checklist = asChecklist(template.configuration);
-      return <li key={id(template.id)} className="rounded-xl border border-slate-200 p-4">
-        <p className="text-base font-bold text-slate-900">{val(template.templateName)} <span className="text-sm font-normal text-slate-500">· {val(template.templateCode)} · version {val(template.revision)}{template.active ? '' : ' · not in use'}</span></p>
-        <p className="text-sm text-slate-600">{val(s.services.find((service) => service.id === template.serviceId)?.serviceName)}</p>
-        {checklist ? <ul className="mt-2 list-inside list-disc text-sm text-slate-700">{checklist.checks.map((check) => <li key={check.key}>{check.label}{check.kind === 'number' ? ` (${check.unit}${check.min !== null && check.min !== undefined ? `, from ${check.min}` : ''}${check.max !== null && check.max !== undefined ? ` to ${check.max}` : ''})` : check.kind === 'yes_no' ? ' (yes/no)' : ''}{check.required ? '' : ' — optional'}</li>)}</ul>
-          : <p className="mt-2 text-sm text-amber-800">Older checklist without structured checks.</p>}
-      </li>;
-    })}</ul> : <Empty>No checklists yet.</Empty>}
+    {s.templates.length ? <ChecklistList templates={s.templates} services={s.services} /> : <Empty>No checklists yet.</Empty>}
   </Panel>;
 }
 
@@ -563,4 +548,51 @@ function MaintenanceTab({ s, token, can, busy, mutate }: StepProps & { token: st
       {can('medical_gas.approve') && item.requirementState === 'reported' && <div className="mt-2"><Action title="Approve the work" busy={busy} tone="btn-confirm" onSubmit={(v) => mutate(`maintenance-requirements/${id(item.id)}/actions/authorize`, { expectedVersion: Number(item.version), authorizationReason: v.authorizationReason }, 'POST', 'Maintenance approved.')} fields={[{ name: 'authorizationReason', label: 'Reason for approval', required: true }]} /></div>}
     </li>)}</ul> : <Empty>No maintenance needs reported.</Empty>}
   </Panel>;
+}
+
+// ---- Notes 144 and 147: compact lists with search and filters ---------------------------------
+const listInput = 'min-h-10 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-100';
+function ListFilters<T extends string>({ label, query, setQuery, value, setValue, options }: { label: string; query: string; setQuery: (v: string) => void; value: T; setValue: (v: T) => void; options: { value: T; label: string; count: number }[] }) {
+  return <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <div role="group" aria-label={`Show ${label}`} className="ds-chips">{options.map((o) => <button key={o.value} type="button" className="ds-chip" aria-pressed={value === o.value} onClick={() => setValue(o.value)}>{o.label} ({o.count})</button>)}</div>
+    <label className="sm:w-72"><span className="sr-only">Search {label}</span><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${label}`} className={listInput} /></label>
+  </div>;
+}
+const matches = (q: string, ...parts: unknown[]) => !q.trim() || parts.some((x) => String(x ?? '').toLowerCase().includes(q.trim().toLowerCase()));
+
+function ServiceList({ services, allGasTypes, canApprove, busy, mutate }: { services: Row[]; allGasTypes: Row[]; canApprove: boolean; busy: boolean; mutate: StepProps['mutate'] }) {
+  const off = (service: Row) => Boolean(service.gasTypeId && allGasTypes.some((g) => g.id === service.gasTypeId && g.active === false));
+  const groups = { unverified: services.filter((x) => x.verificationState !== 'verified' && !off(x)), verified: services.filter((x) => x.verificationState === 'verified' && !off(x)), off: services.filter(off) };
+  const [show, setShow] = useState<'unverified' | 'verified' | 'off'>(groups.unverified.length ? 'unverified' : 'verified');
+  const [query, setQuery] = useState('');
+  const shown = groups[show].filter((x) => matches(query, x.serviceName, x.serviceCode, x.engineeringReference));
+  return <div className="space-y-3">
+    <ListFilters label="services" query={query} setQuery={setQuery} value={show} setValue={setShow} options={[{ value: 'unverified', label: 'Not confirmed', count: groups.unverified.length }, { value: 'verified', label: 'Confirmed', count: groups.verified.length }, { value: 'off', label: 'Switched off', count: groups.off.length }]} />
+    {shown.length ? <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">{shown.map((service) => <li key={id(service.id)} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+      <div className="min-w-0"><p className="font-bold text-slate-900">{val(service.serviceName)}</p><p className="text-sm text-slate-600">{SERVICE_KINDS[String(service.serviceKind)] ?? val(service.serviceKind)}, code {val(service.serviceCode)}{service.engineeringReference ? `, drawing ${val(service.engineeringReference)}` : ''}</p></div>
+      <div className="flex flex-wrap items-center gap-2">{off(service) ? <span className="ds-badge ds-badge-neutral">Gas switched off</span> : <StateChip state={service.verificationState} labels={{ verified: 'Confirmed on site', unverified: 'Not yet confirmed' }} tones={{ verified: 'bg-emerald-100 text-emerald-900', unverified: 'bg-amber-100 text-amber-900' }} />}
+        {canApprove && service.verificationState !== 'verified' && !off(service) && <Action title="Confirm this service exists" busy={busy} tone="btn-confirm" onSubmit={(v) => mutate(`services/${id(service.id)}/actions/verify`, { expectedVersion: Number(service.version), verificationReference: v.reference, reason: v.reason }, 'POST', 'Service confirmed.')}
+          fields={[{ name: 'reference', label: 'Evidence', hint: 'Commissioning certificate or inspection report number.', required: true }, { name: 'reason', label: 'Who checked it and when', required: true }]} />}</div>
+    </li>)}</ul> : <Empty>{query ? 'No service matches the search.' : show === 'unverified' ? 'Every service is confirmed.' : show === 'off' ? 'No service is switched off.' : 'No confirmed service yet.'}</Empty>}
+  </div>;
+}
+
+function ChecklistList({ templates, services }: { templates: Row[]; services: Row[] }) {
+  const [show, setShow] = useState<'on' | 'off'>('on');
+  const [query, setQuery] = useState('');
+  const serviceName = (template: Row) => val(services.find((service) => service.id === template.serviceId)?.serviceName);
+  const on = templates.filter((x) => x.active !== false); const offList = templates.filter((x) => x.active === false);
+  const shown = (show === 'on' ? on : offList).filter((x) => matches(query, x.templateName, x.templateCode, x.revision, serviceName(x)));
+  return <div className="space-y-3">
+    <ListFilters label="checklists" query={query} setQuery={setQuery} value={show} setValue={setShow} options={[{ value: 'on', label: 'In use', count: on.length }, { value: 'off', label: 'Switched off', count: offList.length }]} />
+    {shown.length ? <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">{shown.map((template) => {
+      const checklist = asChecklist(template.configuration);
+      return <li key={id(template.id)}><details className="group px-4 py-3">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2"><span className="min-w-0"><span className="block font-bold text-slate-900">{val(template.templateName)}</span><span className="block text-sm text-slate-600">{serviceName(template)}, code {val(template.templateCode)}, version {val(template.revision)}</span></span>
+          <span className="text-sm font-semibold text-sky-800">{checklist ? `${checklist.checks.length} check${checklist.checks.length === 1 ? '' : 's'}` : 'Older checklist'} <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">›</span></span></summary>
+        {checklist ? <ul className="mt-2 list-inside list-disc text-sm text-slate-700">{checklist.checks.map((check) => <li key={check.key}>{check.label}{check.kind === 'number' ? ` (${check.unit}${check.min !== null && check.min !== undefined ? `, from ${check.min}` : ''}${check.max !== null && check.max !== undefined ? ` to ${check.max}` : ''})` : check.kind === 'yes_no' ? ' (yes/no)' : ''}{check.required ? '' : ', optional'}</li>)}</ul>
+          : <p className="mt-2 text-sm text-amber-800">Older checklist without structured checks.</p>}
+      </details></li>;
+    })}</ul> : <Empty>{query ? 'No checklist matches the search.' : show === 'off' ? 'No checklist is switched off.' : 'No checklist in use.'}</Empty>}
+  </div>;
 }

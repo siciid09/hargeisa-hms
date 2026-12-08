@@ -1,5 +1,5 @@
 'use client';
-import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { DsPage, DsPageHeader, DsFlow } from '@/components/ui/ds';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -55,7 +55,7 @@ function patientLabel(patient: Patient) { return patient.preferred_name?.trim() 
 function destination(row: Referral) { return row.toDepartmentName || row.toOrganizationName || 'Destination not recorded'; }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="block min-w-0"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</span>{children}</label>;
+  return <label className="block min-w-0"><span className="mb-1.5 block text-sm font-semibold text-slate-700">{label}</span>{children}</label>;
 }
 function StatusBadge({ status }: { status: string }) {
   const tone: Record<string, string> = {
@@ -68,7 +68,7 @@ function StatusBadge({ status }: { status: string }) {
 function PriorityBadge({ priority }: { priority: string | null }) {
   if (!priority) return null;
   const urgent = priority === 'urgent' || priority === 'emergency';
-  return <span className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${urgent ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'}`}>{priority}</span>;
+  return <span className={`inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${urgent ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'}`}>{human(priority)}</span>;
 }
 
 export function ReferralsWorkspace() {
@@ -175,7 +175,8 @@ export function ReferralsWorkspace() {
           : rows.length === 0 ? <p className="p-6 text-sm text-slate-500">No referrals match these filters.</p>
           : <ul className="divide-y divide-slate-100">{rows.map((row) => <li key={row.id}>
               <button type="button" onClick={() => { setSelectedId(row.id); setPending(null); setReason(''); setActionError(''); }}
-                className={`flex w-full flex-col gap-1.5 px-5 py-4 text-left transition hover:bg-slate-50 ${row.id === selectedId ? 'bg-blue-50/60' : ''}`}>
+                data-status={row.status} data-urgent={row.priority === 'urgent' || row.priority === 'emergency' ? '' : undefined} aria-current={row.id === selectedId ? 'true' : undefined}
+                className="referral-row flex w-full flex-col gap-1.5 px-5 py-4 text-left hover:bg-slate-50">
                 <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-950">{row.patientName || 'Patient name not recorded'}</span><span className="text-xs text-slate-500">MRN {row.patientMrn || '—'}</span><PriorityBadge priority={row.priority} /></span>
                 <span className="line-clamp-2 text-sm text-slate-700">{row.reason}</span>
                 <span className="flex flex-wrap items-center gap-2 text-xs text-slate-500"><StatusBadge status={row.status} /><span>To {destination(row)}</span><span>· {when(row.referredAt)}</span></span>
@@ -193,6 +194,9 @@ export function ReferralsWorkspace() {
             <div><h2 className="text-lg font-semibold text-slate-950"><RecordLink kind="patient" id={selected.patientId}>{selected.patientName || 'Patient'}</RecordLink></h2><p className="text-xs text-slate-500">MRN <RecordLink kind="patient" id={selected.patientId}>{selected.patientMrn || '—'}</RecordLink></p></div>
             <StatusBadge status={selected.status} />
           </div>
+          <DsFlow label="Referral progress" steps={selected.status === 'declined' || selected.status === 'cancelled'
+            ? [{ title: 'Referred', when: when(selected.referredAt), done: true }, { title: human(selected.status), done: true, current: true }]
+            : [{ title: 'Referred', when: when(selected.referredAt), done: true }, { title: 'Accepted', when: selected.acceptedAt ? when(selected.acceptedAt) : null, done: Boolean(selected.acceptedAt), current: !selected.acceptedAt }, { title: 'Completed', when: selected.completedAt ? when(selected.completedAt) : null, done: Boolean(selected.completedAt), current: Boolean(selected.acceptedAt) && !selected.completedAt }]} />
           <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-sm">
             <dt className="text-slate-500">From</dt><dd className="text-slate-900">{selected.fromDepartmentName || '—'}</dd>
             <dt className="text-slate-500">To</dt><dd className="text-slate-900">{destination(selected)}</dd>
@@ -202,8 +206,8 @@ export function ReferralsWorkspace() {
             <dt className="text-slate-500">Accepted</dt><dd className="text-slate-900">{when(selected.acceptedAt)}</dd>
             <dt className="text-slate-500">Completed</dt><dd className="text-slate-900">{when(selected.completedAt)}</dd>
           </dl>
-          <div><h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Reason</h3><p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">{selected.reason}</p></div>
-          {selected.notes && <div><h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Notes and decisions</h3><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{selected.notes}</p></div>}
+          <div><h3 className="text-sm font-semibold text-slate-700">Reason</h3><p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">{selected.reason}</p></div>
+          {selected.notes && <div><h3 className="text-sm font-semibold text-slate-700">Notes and decisions</h3><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{selected.notes}</p></div>}
           <Link href={`/patients/${encodeURIComponent(selected.patientId)}`} className="inline-block text-sm font-semibold text-blue-700 hover:text-blue-900">Open patient record →</Link>
 
           {availableReferralActions(selected.status).length > 0 && <div className="space-y-3 border-t border-slate-100 pt-4">

@@ -371,7 +371,8 @@ const ambulanceSelect = `
     a.cardiac_monitor_available AS "cardiacMonitorAvailable",a.defibrillator_available AS "defibrillatorAvailable",
     a.notes,a.created_at AS "createdAt",a.updated_at AS "updatedAt",
     active.dispatch_id AS "currentDispatchId",active.request_number AS "currentRequestNumber",
-    active.transport_status AS "currentTripStatus",active.patient_name AS "currentPatientName"
+    active.transport_status AS "currentTripStatus",active.patient_name AS "currentPatientName",
+    (SELECT count(*)::int FROM hms.ambulance_crew_assignments c WHERE c.ambulance_id=a.id AND c.assigned_until IS NULL) AS "activeCrewCount"
   FROM hms.ambulances a JOIN hms.facilities f ON f.id=a.facility_id
   LEFT JOIN hms.locations l ON l.id=a.base_location_id
   LEFT JOIN LATERAL (
@@ -751,7 +752,8 @@ export async function dispatchRequest(scope: Scope, requestId: string, facilityI
       ORDER BY c.is_lead DESC,c.assigned_from,c.id FOR UPDATE OF c
     `, [ambulanceId,scope.organizationId]);
     const selectedStaffId = crewResult.rows.find((row) => row.is_lead)?.staff_id ?? (crewResult.rows.length === 1 ? crewResult.rows[0].staff_id : null);
-    if (!selectedStaffId) throw new ValidationError('Assign a lead or sole active crew member before dispatch.');
+    // Note 110: say how to fix it.
+    if (!selectedStaffId) throw new ValidationError(crewResult.rows.length ? 'This ambulance has more than one crew member and no lead. Open Fleet, Manage crew on this ambulance, and tick Lead crew member for one of them.' : 'This ambulance has no crew yet. Open Fleet, Manage crew on this ambulance, add the driver as lead crew member, then press Assign & prepare trip again.');
     if (request.medical_escort_required && crewResult.rows.length < 2) throw new ConflictError('This request requires a medical escort and the ambulance needs at least two active crew members.');
     const escortRoles = configuredEscortRoles();
     if (request.medical_escort_required && escortRoles.length && !crewResult.rows.some((row) => escortRoles.includes(row.role.trim().toLocaleLowerCase()))) {

@@ -75,8 +75,8 @@ export function MaternityWorkspace() {
   // M7: the baby gets their own patient record (own MRN), linked to the mother.
   async function registerBaby(newbornId: string, pregnancyId: string) {
     try {
-      const r = await api<{ medicalRecordNumber: string; newbornNumber: string }>(`/api/v1/newborns/${encodeURIComponent(newbornId)}/register-patient`, { method: 'POST', body: '{}' }, 'The baby could not be registered.');
-      setNotice(`${r.newbornNumber} registered as a patient (${r.medicalRecordNumber}), linked to the mother.`); await open(pregnancyId);
+      const r = await api<{ medicalRecordNumber: string; newbornNumber: string; visitNumber?: string | null }>(`/api/v1/newborns/${encodeURIComponent(newbornId)}/register-patient`, { method: 'POST', body: '{}' }, 'The baby could not be registered.');
+      setNotice(`${r.newbornNumber} registered as a patient (${r.medicalRecordNumber}), linked to the mother.${r.visitNumber ? ` Visit ${r.visitNumber} is open for the baby.` : ''}`); await open(pregnancyId);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The baby could not be registered.'); }
   }
   async function afterAction(message: string, alerts: string[], id: string) { setNotice(message); setStepAlerts(alerts); setActing(null); setReload((v) => v + 1); await open(id); }

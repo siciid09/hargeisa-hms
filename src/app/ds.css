@@ -400,3 +400,66 @@
 .hms-page-container .ds.lab-workspace nav.lab-tabs > button:not([aria-current="page"]) { color: var(--ds-ink-2) !important; }
 .hms-page-container .ds.lab-workspace, .hms-page-container .ds.lab-workspace :is(.lab-section, .lab-overview) { grid-template-columns: minmax(0, 1fr); }
 .hms-page-container .ds .ds-tabs > button[role="tab"]:not([aria-selected="true"]) { color: var(--ds-ink-2); }
+
+/* ---- Day 3 design: case cards, step cards, flows (one style for every work list) ---- */
+.hms-page-container .ds .ds-case { position: relative; display: grid; gap: 8px; padding: 14px 16px 14px 20px; border: 1px solid var(--ds-line); border-radius: 12px; background: var(--ds-surface); }
+.hms-page-container .ds .ds-case::before { content: ""; position: absolute; inset: 10px auto 10px 0; width: 5px; border-radius: 0 4px 4px 0; background: #b9c9bf; }
+.hms-page-container .ds .ds-case[data-rail="bad"]::before { background: var(--ds-red); }
+.hms-page-container .ds .ds-case[data-rail="warn"]::before { background: #d48806; }
+.hms-page-container .ds .ds-case[data-rail="good"]::before { background: var(--ds-brand); }
+.hms-page-container .ds .ds-case[data-rail="info"]::before { background: var(--ds-info); }
+.hms-page-container .ds .ds-case[data-rail="bad"] { border-color: #f0c4c9; }
+.hms-page-container .ds .ds-case-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
+.hms-page-container .ds .ds-case-title { margin: 0; font-size: 16px; font-weight: 750; color: var(--ds-ink); text-align: left; }
+.hms-page-container .ds .ds-case-open { padding: 0; border: 0; background: none; cursor: pointer; }
+.hms-page-container .ds .ds-case-open:hover { color: var(--ds-area); text-decoration: underline; }
+.hms-page-container .ds .ds-case-sub { margin: 2px 0 0; font-size: 14px; color: var(--ds-ink-2); }
+.hms-page-container .ds .ds-case-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.hms-page-container .ds .ds-case-meta { margin: 0; font-size: 14px; color: var(--ds-ink-2); }
+.hms-page-container .ds .ds-case-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 4px; }
+.hms-page-container .ds .ds-steps { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.hms-page-container .ds .ds-step { display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 10px; padding: 14px; border: 1.5px solid var(--ds-line); border-radius: 12px; background: var(--ds-surface); text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.hms-page-container .ds .ds-step:hover { border-color: var(--ds-area); background: var(--ds-area-tint); }
+.hms-page-container .ds .ds-step[aria-current="step"] { border-color: var(--ds-area); background: var(--ds-area-tint); box-shadow: inset 0 0 0 1px var(--ds-area); }
+.hms-page-container .ds .ds-step-no { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #edf1ef; color: var(--ds-ink-2); font-weight: 800; }
+.hms-page-container .ds .ds-step[data-state="done"] .ds-step-no { background: var(--ds-brand); color: #fff; }
+.hms-page-container .ds .ds-step[data-state="next"] .ds-step-no { background: #d48806; color: #fff; }
+.hms-page-container .ds .ds-step-title { display: block; font-size: 15px; font-weight: 750; color: var(--ds-ink); }
+.hms-page-container .ds .ds-step-detail { display: block; margin-top: 2px; font-size: 13px; color: var(--ds-ink-3); }
+.hms-page-container .ds .ds-step-state { display: block; margin-top: 6px; font-size: 12.5px; font-weight: 700; color: var(--ds-ink-2); }
+.hms-page-container .ds .ds-step[data-state="next"] .ds-step-state { color: #8a4b00; }
+.hms-page-container .ds .ds-step-open { font-size: 13px; font-weight: 700; color: var(--ds-area); white-space: nowrap; }
+.hms-page-container .ds .ds-flow { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 0; padding: 0; list-style: none; }
+.hms-page-container .ds .ds-flow li { position: relative; display: grid; justify-items: center; min-width: 92px; flex: 1 1 92px; padding-top: 2px; text-align: center; }
+.hms-page-container .ds .ds-flow li::before { content: ""; position: absolute; top: 9px; left: -50%; right: 50%; height: 3px; background: #d6e1da; }
+.hms-page-container .ds .ds-flow li:first-child::before { display: none; }
+.hms-page-container .ds .ds-flow li[data-done]::before { background: var(--ds-brand); }
+.hms-page-container .ds .ds-flow-dot { position: relative; z-index: 1; width: 18px; height: 18px; border-radius: 50%; border: 3px solid #d6e1da; background: #fff; }
+.hms-page-container .ds .ds-flow li[data-done] .ds-flow-dot { border-color: var(--ds-brand); background: var(--ds-brand); }
+.hms-page-container .ds .ds-flow li[data-current] .ds-flow-dot { border-color: #d48806; box-shadow: 0 0 0 4px #fdf3e2; }
+.hms-page-container .ds .ds-flow-title { margin-top: 4px; font-size: 12.5px; font-weight: 700; color: var(--ds-ink-2); }
+.hms-page-container .ds .ds-flow-when { font-size: 12px; color: var(--ds-ink-3); }
+@media (prefers-reduced-motion: reduce) { .hms-page-container .ds .ds-step { transition: none; } }
+
+/* Note 135: the patient card at the top of an appointment; the left edge carries the status colour. */
+.appt-patient { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--ds-line, #d6e1da); border-left: 5px solid #94a3b8; border-radius: 12px; background: #fff; }
+.appt-patient[data-status="requested"] { border-left-color: #d48806; background: #fffaf0; }
+.appt-patient[data-status="booked"], .appt-patient[data-status="rescheduled"] { border-left-color: #2563eb; }
+.appt-patient[data-status="confirmed"] { border-left-color: #0a5f8a; }
+.appt-patient[data-status="completed"] { border-left-color: #0b6b3a; }
+.appt-patient[data-status="cancelled"], .appt-patient[data-status="no_show"] { border-left-color: #b42332; background: #fdf6f7; }
+.appt-avatar { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border-radius: 50%; background: #e3f1e8; color: #0b4f2b; font-weight: 800; font-size: 16px; }
+
+/* Note 119: referral rows carry a coloured left edge (amber: waiting, blue: accepted, green: done, red: urgent). */
+.referral-row { position: relative; border-left: 5px solid #cbd5e1; }
+.referral-row[data-status="requested"] { border-left-color: #d48806; }
+.referral-row[data-status="accepted"] { border-left-color: #2563eb; }
+.referral-row[data-status="completed"] { border-left-color: #0b6b3a; }
+.referral-row[data-status="declined"], .referral-row[data-status="cancelled"] { border-left-color: #94a3b8; }
+.referral-row[data-urgent][data-status="requested"] { border-left-color: #b42332; }
+.referral-row[aria-current="true"] { background: #eff6ff; box-shadow: inset 0 0 0 2px #93c5fd; }
+
+/* Note 122: stores and pharmacy tables: calm header, row hover, even digits. */
+.inv-table thead th { font-weight: 650; color: #3f5449; border-bottom: 1px solid #d6e1da; }
+.inv-table tbody tr:hover { background: #f5f9f7; }
+.inv-table td { font-variant-numeric: tabular-nums; vertical-align: top; }

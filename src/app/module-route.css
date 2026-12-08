@@ -576,3 +576,17 @@
 .patient-dialog>header h2{font-size:24px;font-weight:800;color:#0f172a}
 .patient-dialog form>footer>span{font-size:13px}
 .patient-dialog .patient-primary-button,.patient-dialog .patient-secondary-button{min-height:46px;padding:0 20px;font-size:15px}
+
+/* Note 136: patient page. The section bar shows where you are; appointment rows carry the status colour. */
+.patients-profile .patient-jump[aria-current="location"] { background: #0b6b3a; color: #fff; }
+.patients-profile .patient-appt { position: relative; padding-left: 14px; border-radius: 8px; }
+.patients-profile .patient-appt::before { content: ""; position: absolute; inset: 10px auto 10px 0; width: 4px; border-radius: 3px; background: #94a3b8; }
+.patients-profile .patient-appt-status { background: #f1f5f9; color: #334155; }
+.patients-profile .patient-appt[data-status="requested"]::before { background: #d48806; }
+.patients-profile .patient-appt[data-status="requested"] .patient-appt-status { background: #fde68a; color: #451a03; }
+.patients-profile .patient-appt[data-status="booked"]::before, .patients-profile .patient-appt[data-status="rescheduled"]::before, .patients-profile .patient-appt[data-status="confirmed"]::before { background: #2563eb; }
+.patients-profile .patient-appt[data-status="booked"] .patient-appt-status, .patients-profile .patient-appt[data-status="confirmed"] .patient-appt-status { background: #dbeafe; color: #1e3a8a; }
+.patients-profile .patient-appt[data-status="completed"]::before { background: #0b6b3a; }
+.patients-profile .patient-appt[data-status="completed"] .patient-appt-status { background: #dcfce7; color: #14532d; }
+.patients-profile .patient-appt[data-status="cancelled"]::before, .patients-profile .patient-appt[data-status="no_show"]::before { background: #b42332; }
+.patients-profile .patient-appt[data-status="cancelled"] .patient-appt-status, .patients-profile .patient-appt[data-status="no_show"] .patient-appt-status { background: #ffe4e6; color: #881337; }

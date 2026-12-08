@@ -139,3 +139,40 @@ export function DsDrawer({ title, subtitle, onClose, children, label }: { title:
 export function initialsOf(name: string) {
   return name.split(/\s+/).filter(Boolean).map((p) => p.replace(/^TEST-/i, '')).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?';
 }
+
+/** Day 3 design (notes 113, 135, 119, 122, 144, 147): one case card for every work item. The rail on the left
+ *  carries the meaning (red: emergency or overdue, amber: urgent or waiting, green: done, grey: routine). */
+export type DsRail = 'bad' | 'warn' | 'good' | 'info' | 'neutral';
+export function DsCaseCard({ rail = 'neutral', title, subtitle, badges, meta, children, actions, onOpen, label }: {
+  rail?: DsRail; title: ReactNode; subtitle?: ReactNode; badges?: ReactNode; meta?: ReactNode; children?: ReactNode; actions?: ReactNode; onOpen?: () => void; label?: string;
+}) {
+  return <article className="ds-case" data-rail={rail} aria-label={label}>
+    <div className="ds-case-head">
+      <div className="min-w-0">
+        {onOpen ? <button type="button" className="ds-case-title ds-case-open" onClick={onOpen}>{title}</button> : <p className="ds-case-title">{title}</p>}
+        {subtitle && <p className="ds-case-sub">{subtitle}</p>}
+      </div>
+      {badges && <div className="ds-case-badges">{badges}</div>}
+    </div>
+    {meta && <p className="ds-case-meta">{meta}</p>}
+    {children}
+    {actions && <div className="ds-case-actions">{actions}</div>}
+  </article>;
+}
+
+/** A process shown as steps that can be opened (note 143): each step is a real button with its state. */
+export function DsSteps<T extends string>({ steps, value, onChange, label }: { steps: { value: T; title: string; detail: string; state: 'done' | 'next' | 'todo' | 'locked' }[]; value: T; onChange: (value: T) => void; label: string }) {
+  return <section aria-label={label} className="ds-steps">{steps.map((s, i) => <button key={s.value} type="button" className="ds-step" data-state={s.state} aria-current={value === s.value ? 'step' : undefined} onClick={() => onChange(s.value)}>
+    <span className="ds-step-no" aria-hidden="true">{s.state === 'done' ? '✓' : i + 1}</span>
+    <span className="min-w-0"><span className="ds-step-title">{s.title}</span><span className="ds-step-detail">{s.detail}</span>
+      <span className="ds-step-state">{s.state === 'done' ? 'Done' : s.state === 'next' ? 'Next step' : s.state === 'locked' ? 'Needs the step before' : 'Not started'}</span></span>
+    <span className="ds-step-open" aria-hidden="true">Open ›</span>
+  </button>)}</section>;
+}
+
+/** Where a piece of work is in its flow (note 113: request → crew → departed → arrived → handed over). */
+export function DsFlow({ steps, label }: { steps: { title: string; when?: string | null; done: boolean; current?: boolean }[]; label: string }) {
+  return <ol aria-label={label} className="ds-flow">{steps.map((s) => <li key={s.title} data-done={s.done ? '' : undefined} data-current={s.current ? '' : undefined}>
+    <span className="ds-flow-dot" aria-hidden="true" /><span className="ds-flow-title">{s.title}</span>{s.when && <span className="ds-flow-when">{s.when}</span>}
+  </li>)}</ol>;
+}

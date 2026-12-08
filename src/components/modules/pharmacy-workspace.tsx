@@ -226,6 +226,15 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     return () => { current = false; };
   }, [activeTab, detailRefreshKey, permissions, selectedId, selectedTab, token]);
 
+  // Note 123: search while typing (a short pause), like the other pages; no Apply filters button.
+  useEffect(() => {
+    if (JSON.stringify(filters) === JSON.stringify(appliedFilters)) return;
+    const timer = window.setTimeout(() => { setAppliedFilters(filters); setPage(0); setRefreshKey((current) => current + 1); }, 350);
+    return () => window.clearTimeout(timer);
+  }, [filters, appliedFilters]);
+
+  // Note 125: show whether the prescription is paid, so it is clear why "Allow without payment" appears.
+  const [payState, setPayState] = useState<{ id: string; state: string } | null>(null);
   function applyFilters(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setList({ status: 'loading', rows: [], total: 0, message: '' });
@@ -352,6 +361,14 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
   }
 
   const record = detail.row ?? selectedRow;
+  const recordId = record && activeTab === 'orders' ? text(record, 'id') : '';
+  useEffect(() => {
+    if (!recordId || !token) return;
+    let live = true;
+    apiRequest<{ state: string }>(`/api/v1/billing/prescriptions/${encodeURIComponent(recordId)}/pay-status`, token).then((s) => { if (live) setPayState({ id: recordId, state: s.state }); }, () => { if (live) setPayState({ id: recordId, state: 'unknown' }); });
+    return () => { live = false; };
+  }, [recordId, token]);
+  const notPaid = payState?.id === recordId && payState.state === 'not_paid';
   const recordPatientId = text(record, 'patientId', 'patient_id');
   const recordEncounterId = text(record, 'encounterId', 'encounter_id');
   const status = text(record, 'status');
@@ -418,24 +435,24 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     {!token ? <section className="rounded-xl border border-amber-200 bg-amber-50 p-5" role="status"><h2 className="font-semibold text-amber-950">Sign in to use Pharmacy</h2><p className="mt-1 text-sm text-amber-900">Your session is not available. Sign in again to load medication records.</p></section> : !canRead ? <section className="rounded-xl border border-amber-200 bg-amber-50 p-5" role="status"><h2 className="font-semibold text-amber-950">Read access is unavailable</h2><p className="mt-1 text-sm text-amber-900">Your account does not have permission to view this medication section.</p></section> : <>
       <form onSubmit={applyFilters} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-end">
         <div className="min-w-0 flex-1">
-          <label htmlFor="pharmacy-search" className="text-xs font-semibold uppercase tracking-wide text-slate-600">{activeTab === 'catalog' ? 'Search generic name' : activeTab === 'orders' ? 'Prescription number or patient' : activeTab === 'dispenses' ? 'Lot number or patient' : 'Route'}</label>
+          <label htmlFor="pharmacy-search" className="text-sm font-semibold text-slate-700">{activeTab === 'catalog' ? 'Search generic name' : activeTab === 'orders' ? 'Prescription number or patient' : activeTab === 'dispenses' ? 'Lot number or patient' : 'Route'}</label>
           <input id="pharmacy-search" value={filters.term} onChange={(event) => setFilters((current) => ({ ...current, term: event.target.value }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" placeholder={activeTab === 'catalog' ? 'Search the medication catalog' : activeTab === 'orders' || activeTab === 'dispenses' ? 'Patient name, phone digits, MRN or number' : 'Filter records'} />
         </div>
         {activeTab === 'catalog' ? <>
           <div className="min-w-0 flex-1">
-            <label htmlFor="pharmacy-code" className="text-xs font-semibold uppercase tracking-wide text-slate-600">Catalog code</label>
+            <label htmlFor="pharmacy-code" className="text-sm font-semibold text-slate-700">Catalog code</label>
             <input id="pharmacy-code" value={filters.code} onChange={(event) => setFilters((current) => ({ ...current, code: event.target.value }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" placeholder="Code contains" />
           </div>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">Availability
-            <select value={filters.active} onChange={(event) => setFilters((current) => ({ ...current, active: event.target.value }))} className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal normal-case tracking-normal text-slate-900">
+          <label className="block text-sm font-semibold text-slate-700">Availability
+            <select value={filters.active} onChange={(event) => setFilters((current) => ({ ...current, active: event.target.value }))} className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900">
               <option value="">All catalog items</option><option value="true">Active</option><option value="false">Inactive</option>
             </select>
           </label>
         </> : <div className="min-w-0 flex-1">
-          <label htmlFor="pharmacy-status" className="text-xs font-semibold uppercase tracking-wide text-slate-600">Status</label>
+          <label htmlFor="pharmacy-status" className="text-sm font-semibold text-slate-700">Status</label>
           <input id="pharmacy-status" value={filters.status} onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" placeholder="Exact stored status" />
         </div>}
-        <button type="submit" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 btn-tone btn-secondary"><Icon name="search" size={16}/>Apply filters</button>
+
         {patientId && <button type="button" onClick={() => { setPatientId(''); setPage(0); setList({ status: 'loading', rows: [], total: 0, message: '' }); }} className="min-h-10 rounded-lg px-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 btn-tone btn-secondary">Clear patient filter</button>}
       </form>
 
@@ -465,22 +482,23 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
             : detail.status === 'loading' ? <div className="space-y-3 py-5" aria-label="Loading medication details"><div className="h-5 w-2/3 animate-pulse rounded bg-slate-100"/><div className="h-4 w-full animate-pulse rounded bg-slate-50"/><div className="h-4 w-3/4 animate-pulse rounded bg-slate-50"/></div>
               : detail.status === 'error' ? <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4"><p className="text-sm text-rose-900">{detail.message}</p><button type="button" onClick={() => { setDetail({ status: 'loading', row: null, message: '' }); setDetailRefreshKey((current) => current + 1); }} className="mt-2 text-sm font-semibold text-rose-900 underline">Retry</button></div>
                 : record ? <>
-                  <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-blue-800">{tabMeta[activeTab].label}</p><h2 className="mt-1 break-words text-lg font-semibold text-slate-950">{recordTitle(activeTab, record)}</h2></div>
+                  <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4"><div className="min-w-0"><p className="text-xs font-semibold text-blue-800">{tabMeta[activeTab].label}</p><h2 className="mt-1 break-words text-lg font-semibold text-slate-950">{recordTitle(activeTab, record)}</h2></div>
                     {activeTab === 'catalog' && permissions.has('medications.update') && <button type="button" onClick={() => setCatalogDialog({ mode: 'edit', row: record })} className="min-h-9 shrink-0 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 btn-tone btn-view">Edit</button>}
                   </div>
                   <dl className="mt-4 grid gap-x-4 gap-y-3 sm:grid-cols-2">{detailFields[activeTab].map(([label, keys]) => {
                     const raw = value(record, ...keys);
                     if (raw === undefined) return null;
                     const shown = typeof raw === 'boolean' ? (raw ? 'Yes' : 'No') : keys.some((key) => /At$|_at$/.test(key)) ? formatDate(raw) : label === 'Status' || label === 'Intent' || label === 'Priority' ? formatLabel(String(raw)) : String(raw);
-                    return <div key={label} className="min-w-0"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-1 break-words text-sm text-slate-800">{shown}</dd></div>;
+                    return <div key={label} className="min-w-0"><dt className="text-sm font-semibold text-slate-700">{label}</dt><dd className="mt-1 break-words text-sm text-slate-800">{shown}</dd></div>;
                   })}</dl>
                   {recordPatientId && <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                     {permissions.has('patients.read') && <Link href={`/patients/${encodeURIComponent(recordPatientId)}`} className="min-h-9 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Patient profile</Link>}
                     {permissions.has('patients.read') && <Link href={`/clinical/${encodeURIComponent(recordPatientId)}`} className="min-h-9 rounded-lg border border-blue-300 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50">Clinical record</Link>}
                     {recordEncounterId && permissions.has('admissions.read') && <Link href={`/admissions?encounterId=${encodeURIComponent(recordEncounterId)}`} className="min-h-9 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Admissions</Link>}
                   </div>}
+                  {activeTab === 'orders' && <div className="mt-4 flex flex-wrap gap-2">{value(record, 'status') === 'completed' && <span className="rounded-full bg-emerald-700 px-3 py-1 text-xs font-bold text-white">Fully dispensed</span>}{notPaid && value(record, 'status') !== 'completed' && <span className="rounded-full bg-amber-200 px-3 py-1 text-xs font-bold text-amber-950">Not paid</span>}</div>}
                   {activeTab === 'orders' && permissions.has('medication_dispenses.create') && isMedicationRequestEligibleForDispense({ status: value(record, 'status'), intent: value(record, 'intent') }) && <div className="mt-4 border-t border-slate-100 pt-4"><button type="button" onClick={() => void openDispenseDialog(record)} className="min-h-9 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">Record dispense</button></div>}
-                  {activeTab === 'orders' && isMedicationRequestEligibleForDispense({ status: value(record, 'status'), intent: value(record, 'intent') }) && <div className="mt-2"><button type="button" onClick={() => setAllowFor(record)} className="min-h-9 rounded-lg px-3 text-xs btn-tone btn-warn">Allow without payment</button></div>}
+                  {activeTab === 'orders' && notPaid && isMedicationRequestEligibleForDispense({ status: value(record, 'status'), intent: value(record, 'intent') }) && <div className="mt-2"><button type="button" onClick={() => setAllowFor(record)} className="min-h-9 rounded-lg px-3 text-xs btn-tone btn-warn">Allow without payment</button></div>}
                   {activeTab === 'orders' && canEndOrder && (permissions.has('medication_requests.cancel') || permissions.has('medication_requests.discontinue')) && <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                     {permissions.has('medication_requests.cancel') && <button type="button" onClick={() => setTransitionDialog({ status: 'cancelled', row: record })} className="min-h-9 rounded-lg border border-amber-300 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-50 btn-tone btn-danger">Cancel order</button>}
                     {permissions.has('medication_requests.discontinue') && <button type="button" onClick={() => setTransitionDialog({ status: 'stopped', row: record })} className="min-h-9 rounded-lg border border-rose-300 px-3 text-xs font-semibold text-rose-800 hover:bg-rose-50 btn-tone btn-danger">Discontinue order</button>}

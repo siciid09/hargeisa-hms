@@ -8,6 +8,8 @@ export type Ambulance = {
   status: string; version: number; isActive: boolean; oxygenAvailable: boolean; ventilatorAvailable: boolean;
   cardiacMonitorAvailable: boolean; defibrillatorAvailable: boolean; notes: string | null;
   currentDispatchId: string | null; currentRequestNumber: string | null; currentTripStatus: string | null; currentPatientName: string | null;
+  /** Note 110: active crew members on this ambulance. */
+  activeCrewCount?: number;
 };
 export type TransportRequest = {
   id: string; facilityId: string; requestNumber: string; requestedAt: string; requestSource: string | null; transportType: string | null;

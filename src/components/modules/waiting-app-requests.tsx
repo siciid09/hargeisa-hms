@@ -42,13 +42,14 @@ export function WaitingAppRequests({ apiFetch, facilityId, reload, onOpen }: {
     </div>
     <ul className="mt-3 grid gap-2" aria-label="Waiting app requests">
       {items.map((a) => <li key={a.id}>
-        <button type="button" onClick={() => onOpen(a.id)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-amber-200 bg-white px-4 py-3 text-left text-sm hover:border-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600">
+        <button type="button" onClick={() => onOpen(a.id)} className={`flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-l-[5px] border-amber-200 bg-white px-4 py-3 text-left text-sm hover:border-amber-400 ${a.escalatedAt ? 'border-l-rose-700' : a.waitedWorkingMinutes >= 120 ? 'border-l-amber-500' : 'border-l-slate-300'} focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600`}>
           <span className="min-w-48 font-bold text-slate-950">{a.patientName}{a.medicalRecordNumber ? <span className="ml-2 font-normal text-slate-600">{a.medicalRecordNumber}</span> : null}</span>
           <span className="text-slate-800">{formatDateTime(a.start)}</span>
           <span className="text-slate-700">{[a.clinic, a.doctor].filter(Boolean).join(' · ')}</span>
           <span className={`ml-auto whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${a.escalatedAt ? 'bg-rose-100 text-rose-900' : a.waitedWorkingMinutes >= 120 ? 'bg-amber-200 text-amber-950' : 'bg-slate-100 text-slate-800'}`}>
-            Waiting {waited(a.waitedWorkingMinutes)}{a.escalatedAt ? ' · head of department told' : a.remindedAt ? ' · reminder sent' : ''}
+            Waiting {waited(a.waitedWorkingMinutes)}{a.escalatedAt ? ', head of department told' : a.remindedAt ? ', reminder sent' : ''}
           </span>
+          <span aria-hidden="true" className="text-sm font-bold text-amber-900">Open ›</span>
         </button>
       </li>)}
     </ul>

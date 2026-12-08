@@ -83,3 +83,20 @@ test('140: an unusual blood amount for a baby needs a reason; 141: short dispatc
   expect(made.requestNumber).toMatch(/^BR-\d{4}-\d{5}$/);
   expect((await doctor('POST', `/blood-workflow/requests?${q}`, { ...body, quantityUnits: 1 })).requestNumber).toMatch(/^BR-/);
 });
+
+test('105: a baby registered as a patient gets its own open visit', async () => {
+  test.skip(!['MIDWIFE', 'RECEPTION'].every(hasCredentials), 'TEST- logins not configured');
+  test.setTimeout(180_000);
+  const midwife = await apiAs('MIDWIFE');
+  const { testPatientWithVisit } = await import('./roles-lib.mjs');
+  const { patient } = await testPatientWithVisit('TEST-NBV10', 'female', 'inpatient');
+  const preg = await midwife('POST', '/maternity/pregnancies', { patientId: patient.id, lmpDate: new Date(Date.now() - 39 * 7 * 86_400_000).toISOString().slice(0, 10), gravida: 1, para: 0 });
+  await midwife('POST', `/maternity/pregnancies/${preg.id}/actions/admit_labour`, { onsetType: 'spontaneous', systolic: 118, diastolic: 74 });
+  await midwife('POST', `/maternity/pregnancies/${preg.id}/actions/record_delivery`, { deliveryAt: new Date(Date.now() - 600_000).toISOString(), deliveryMode: 'spontaneous_vaginal', estimatedBloodLossMl: 250, placentaComplete: true, maternalCondition: 'Stable', newborns: [{ sexAtBirth: 'female', birthWeightG: 3200, apgar1: 8, apgar5: 9 }] });
+  const newborn = (await midwife('GET', `/maternity/pregnancies/${preg.id}`)).newborns[0];
+  const reg = await midwife('POST', `/newborns/${newborn.id}/register-patient`, {});
+  expect(reg.visitNumber).toMatch(/^ENC-\d{6}$/);
+  const visits = await (await apiAs('RECEPTION'))('GET', `/encounters?patientId=${reg.patientId}&limit=5`);
+  const list = visits.items ?? visits;
+  expect(list.some((v) => (v.status ?? v.encounter_status) === 'in_progress' && /inpatient/.test(v.encounterType ?? v.encounter_type))).toBe(true);
+});

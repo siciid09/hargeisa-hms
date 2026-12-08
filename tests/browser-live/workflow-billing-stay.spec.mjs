@@ -35,7 +35,7 @@ test('admitted TEST- patient: bed day charged, stay shown, deposit kept as credi
   await page.goto(`/admissions/${admission.id}`); await settle(page);
   await page.getByRole('button', { name: 'Record discharge' }).click();
   const panel = page.getByRole('region', { name: 'Stay bill' });
-  await expect(panel).toContainText(/Balance owed|need a price/);
+  await expect(panel).toContainText(/Balance owed|need a price|has no price yet/);
   await panel.getByRole('button', { name: 'Approve discharge with balance' }).click();
   await panel.getByLabel('Reason').fill('TEST- family will pay next week');
   await panel.getByRole('button', { name: 'Approve', exact: true }).click();
