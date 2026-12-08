@@ -38,7 +38,7 @@ test('a panel already in view is not scrolled (no jump), but still highlighted',
 });
 
 test('every in-page detail panel uses the reveal marker', async () => {
-  const files = ['nursing/nursing-workspace', 'care-plans-workspace', 'clinical-handovers-workspace', 'housekeeping/housekeeping-workspace', 'incidents-workspace',
+  const files = ['nursing/nursing-workspace', 'clinical-handovers-workspace', 'housekeeping/housekeeping-workspace', 'incidents-workspace',
     'maternity-workspace', 'patient-transfers-workspace', 'procedures-workspace', 'referrals-workspace', 'hospital-locations-management',
     'queue-management-workspace', 'icu/icu-workspace', 'equipment-maintenance/equipment-workspace', 'suppliers/suppliers-workspace', 'procurement/procurement-workspace',];
   for (const f of files) assert.match(await readFile(`src/components/modules/${f}.tsx`, 'utf8'), /<RevealMarker openKey=\{/, f);

@@ -1,13 +1,13 @@
 'use client';
 import { formatMrn } from '@/lib/mrn';
-import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { DsBadge, DsButton, DsDrawer, DsEmpty, DsFilterBar, DsListRow, DsPage, DsPageHeader } from '@/components/ui/ds';
+import { planTitleProblem } from '@/lib/real-text';
 import { DateField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { humanizeLabel } from '@/lib/labels';
-import { RevealMarker } from '@/components/ui/use-reveal';
 import { useOpenFromUrl, RecordLink } from '@/components/ui/record-link';
 
 type CarePlan = {
@@ -49,11 +49,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <label className="block min-w-0"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</span>{children}</label>;
 }
 function StatusBadge({ status }: { status: string }) {
-  const tone: Record<string, string> = {
-    draft: 'border-slate-200 bg-slate-100 text-slate-700', active: 'border-blue-200 bg-blue-50 text-blue-900',
-    completed: 'border-emerald-200 bg-emerald-50 text-emerald-900', discontinued: 'border-rose-200 bg-rose-50 text-rose-900',
-  };
-  return <span className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${tone[status] ?? tone.draft}`}>{human(status)}</span>;
+  return <DsBadge tone={status === 'draft' ? 'warn' : status === 'active' ? 'good' : 'neutral'}>{human(status)}</DsBadge>;
 }
 function ReviewBadge({ plan }: { plan: CarePlan }) {
   if (plan.reviewState === 'overdue') return <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-800">Review overdue · {when(plan.reviewDueAt)}</span>;
@@ -76,7 +72,6 @@ export function CarePlansWorkspace() {
 
   const [tab, setTab] = useState(0);
   const [q, setQ] = useState('');
-  const [appliedQ, setAppliedQ] = useState('');
   const [page, setPage] = useState(1);
   const [rows, setRows] = useState<CarePlan[]>([]);
   const [meta, setMeta] = useState({ total: 0, totalPages: 0 });
@@ -94,7 +89,7 @@ export function CarePlansWorkspace() {
     return read<T>(await fetch(path, { ...init, headers, cache: 'no-store' }), fallback);
   }, [token]);
 
-  const requestKey = `${tab}|${appliedQ}|${page}|${reload}`;
+  const requestKey = `${tab}|${q}|${page}|${reload}`;
   const loading = loadedKey !== requestKey;
   useEffect(() => {
     if (!token || !canRead) return;
@@ -103,13 +98,13 @@ export function CarePlansWorkspace() {
     const current = TABS[tab];
     if (current.status) params.set('status', current.status);
     if (current.review) params.set('review', current.review);
-    if (appliedQ) params.set('q', appliedQ);
+    if (q.trim()) params.set('q', q.trim());
     api<CarePlan[]>(`/api/v1/care-plans?${params}`, { signal: controller.signal })
       .then((result) => { setRows(result.data ?? []); setMeta({ total: result.meta?.total ?? 0, totalPages: result.meta?.totalPages ?? 0 }); setError(''); })
       .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Care plans could not be loaded.'); })
       .finally(() => { if (!controller.signal.aborted) setLoadedKey(requestKey); });
     return () => controller.abort();
-  }, [api, token, canRead, tab, appliedQ, page, reload, requestKey]);
+  }, [api, token, canRead, tab, q, page, reload, requestKey]);
 
   // Deep link from another page (?open=<id>): open that record even if it is not on this page of the list.
   const [opened, setOpened] = useState<CarePlan | null>(null);
@@ -131,34 +126,28 @@ export function CarePlansWorkspace() {
         onClick={() => { setTab(index); setPage(1); setSelectedId(null); }}
         className={`whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold transition ${tab === index ? 'bg-blue-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{item.label}</button>)}
     </div>
-    <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_auto]" onSubmit={(event) => { event.preventDefault(); setAppliedQ(q.trim()); setPage(1); }}>
-      <Field label="Search"><input className={inputClass} value={q} onChange={(event) => setQ(event.target.value)} placeholder="Patient, MRN or plan title" /></Field>
-      <div className="flex items-end"><button type="submit" className={`${buttonClass} w-full border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 btn-tone btn-view`}>Search</button></div>
-    </form>
+    <DsFilterBar search={q} onSearch={(value) => { setQ(value); setPage(1); }} searchLabel="Search" placeholder="Patient, MRN or plan title" count={loading ? undefined : meta.total} onClear={() => { setQ(''); setTab(0); setPage(1); }} />
 
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
-      <section aria-label="Care plan list" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {loading ? <p className="p-6 text-sm text-slate-500">Loading care plans…</p>
-          : error ? <div className="p-6"><p role="alert" className="text-sm text-rose-800">{error}</p><button type="button" onClick={() => setReload((value) => value + 1)} className="mt-3 text-sm font-semibold text-blue-700">Try again</button></div>
-          : rows.length === 0 ? <p className="p-6 text-sm text-slate-500">No care plans match these filters.</p>
-          : <ul className="divide-y divide-slate-100">{rows.map((row) => <li key={row.id}>
-              <button type="button" onClick={() => setSelectedId(row.id)} className={`flex w-full flex-col gap-1.5 px-5 py-4 text-left transition hover:bg-slate-50 ${row.id === selectedId ? 'bg-blue-50/60' : ''}`}>
-                <span className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-950">{row.title}</span><StatusBadge status={row.status} /></span>
-                <span className="text-sm text-slate-700">{row.patientName || 'Patient name not recorded'} <span className="text-xs text-slate-500">{formatMrn(row.patientMrn)}</span></span>
-                <span className="flex flex-wrap items-center gap-2 text-xs text-slate-500"><ReviewBadge plan={row} /><span>· Goals {row.openGoalCount}/{row.goalCount} open</span>{row.ownerName && <span>· Owner {row.ownerName}</span>}</span>
-              </button>
-            </li>)}</ul>}
-        {meta.totalPages > 1 && <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm">
-          <span className="text-slate-500">{meta.total} plans · page {page} of {meta.totalPages}</span>
-          <span className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Previous</button><button type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)} className={`${buttonClass} border border-slate-300 bg-white btn-tone btn-secondary`}>Next</button></span>
-        </div>}
-      </section>
-      <aside aria-label="Care plan details" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:self-start"><RevealMarker openKey={selectedId}/>
-        {selected
-          ? <PlanDetail key={`${selected.id}:${selected.updatedAt}`} plan={selected} api={api} canUpdate={canUpdate} canRevise={canRevise} canReadGoals={canReadGoals} canAddGoal={canAddGoal} onChanged={refresh} />
-          : <p className="text-sm text-slate-500">Select a care plan to see goals and actions.</p>}
-      </aside>
-    </div>
+    <section aria-label="Care plan list" className="grid gap-2">
+      {loading ? <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Loading care plans…</p>
+        : error ? <div className="rounded-xl border border-slate-200 bg-white p-6"><p role="alert" className="text-sm text-rose-800">{error}</p><button type="button" onClick={() => setReload((value) => value + 1)} className="mt-3 text-sm font-semibold text-blue-700">Try again</button></div>
+        : rows.length === 0 ? <div className="rounded-xl border border-slate-200 bg-white"><DsEmpty title="No care plans">No care plans match these filters.</DsEmpty></div>
+        : rows.map((row) => {
+          const overdue = row.reviewState === 'overdue';
+          return <DsListRow key={row.id} tone={overdue ? 'bad' : row.status === 'draft' ? 'warn' : row.status === 'active' ? 'good' : 'neutral'} onOpen={() => setSelectedId(row.id)} title={row.title} badge={<StatusBadge status={row.status} />}
+            meta={[<span key="lines">
+              <span className="block">{row.patientName || 'Patient name not recorded'} · {formatMrn(row.patientMrn)}</span>
+              <span className="block">{overdue ? <strong className="text-rose-700">Review overdue · {when(row.reviewDueAt)}</strong> : row.reviewDueAt ? `Review: ${when(row.reviewDueAt)}` : 'No review date'} · Goals {row.openGoalCount}/{row.goalCount} open{row.ownerName ? ` · Owner ${row.ownerName}` : ''}</span>
+            </span>]} />;
+        })}
+      {meta.totalPages > 1 && <div className="flex items-center justify-between py-2 text-sm">
+        <span className="text-slate-600">Page {page} of {meta.totalPages}</span>
+        <span className="flex gap-2"><DsButton size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</DsButton><DsButton size="sm" variant="secondary" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)}>Next</DsButton></span>
+      </div>}
+    </section>
+    {selected && <DsDrawer title="Care plan" label="Care plan details" onClose={() => setSelectedId(null)}>
+      <PlanDetail key={`${selected.id}:${selected.updatedAt}`} plan={selected} api={api} canUpdate={canUpdate} canRevise={canRevise} canReadGoals={canReadGoals} canAddGoal={canAddGoal} onChanged={refresh} />
+    </DsDrawer>}
     {createOpen && <CreatePlanDialog api={api} onClose={() => setCreateOpen(false)} onCreated={(plan) => { setCreateOpen(false); setTab(0); setSelectedId(plan.id); refresh('Care plan created.'); }} />}
   </DsPage>;
 }
@@ -289,7 +278,8 @@ function CreatePlanDialog({ api, onClose, onCreated }: { api: Api; onClose: () =
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!patient) { setError('Select a patient.'); return; }
-    if (!form.title.trim()) { setError('Enter a plan title.'); return; }
+    const titleProblem = planTitleProblem(form.title);
+    if (titleProblem) { setError(titleProblem); return; }
     setSaving(true); setError('');
     try {
       const result = await api<{ id: string }>('/api/v1/nursing/care-plans', { method: 'POST', body: JSON.stringify({ patientId: patient.id, title: form.title.trim(), description: form.description.trim() || null, status: form.status }) }, 'The care plan could not be created.');

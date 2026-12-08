@@ -202,7 +202,7 @@ export async function createNursingCarePlan(organizationId: string, authUserId: 
       ...(forceNursingIntent ? { intent: 'nursing' } : {}),
       authorStaffId: actor.staffId,
     });
-    if (!parsed.success) throw new ValidationError('Invalid care plan.',parsed.error.issues);
+    if (!parsed.success) throw new ValidationError(parsed.error.issues.find((issue) => issue.path[0] === 'title')?.message ?? 'Invalid care plan.',parsed.error.issues);
     const data = parsed.data;
     if (!['draft','active'].includes(data.status)) throw new ValidationError('A care plan must start as draft or active.');
     await requireNursingPatientEncounter(client,organizationId,data.patientId,data.encounterId,null);

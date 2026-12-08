@@ -1,3 +1,4 @@
+import { planTitleProblem } from '@/lib/real-text';
 import { z } from 'zod';
 
 const uuidSchema = z.uuid();
@@ -55,8 +56,11 @@ export const createCarePlanSchema = z
         .string()
         .trim()
         .min(1)
-        .max(255),
-
+        .max(255)
+        .superRefine((value, context) => {
+          const problem = planTitleProblem(value);
+          if (problem) context.addIssue({ code: 'custom', message: problem });
+        }),
     description:
       nullableText2000,
 
