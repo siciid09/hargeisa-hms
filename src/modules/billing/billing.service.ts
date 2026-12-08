@@ -154,8 +154,16 @@ export async function billingOverview(auth: AuthContext) {
       FROM hms.invoices i WHERE i.organization_id=$1 AND i.status IN ('issued','partially_paid','paid')
       GROUP BY i.currency ORDER BY i.currency
     `, [auth.organizationId]);
-    const recent = await client.query(`SELECT id,invoice_number,patient_id,invoice_date,status,currency,total_amount,balance_amount FROM hms.invoices WHERE organization_id=$1 ORDER BY invoice_date DESC,id DESC LIMIT 8`, [auth.organizationId]);
-    return { currencies: result.rows, recentInvoices: recent.rows };
+    const recent = await client.query(`SELECT i.id,i.invoice_number,i.patient_id,i.invoice_date,i.status,i.currency,i.total_amount,i.balance_amount,NULLIF(concat_ws(' ',pn.first_name,pn.middle_name,pn.last_name),'') AS patient_name,pn.medical_record_number FROM hms.invoices i LEFT JOIN hms.patients pn ON pn.id=i.patient_id AND pn.organization_id=i.organization_id WHERE i.organization_id=$1 ORDER BY i.invoice_date DESC,i.id DESC LIMIT 8`, [auth.organizationId]);
+    // Overview tiles. "Today" is the Hargeisa day.
+    const tiles = await client.query(`
+      SELECT
+        (SELECT coalesce(sum(amount),0)::text FROM hms.payments WHERE organization_id=$1 AND status='completed' AND currency='USD'
+          AND paid_at >= date_trunc('day', now() AT TIME ZONE 'Africa/Mogadishu') AT TIME ZONE 'Africa/Mogadishu') AS paid_today,
+        (SELECT count(*)::int FROM hms.invoices WHERE organization_id=$1 AND status='draft') AS draft_invoices,
+        (SELECT count(*)::int FROM hms.encounter_charges WHERE organization_id=$1 AND needs_price AND status<>'reversed') AS charges_without_price
+    `, [auth.organizationId]);
+    return { currencies: result.rows, recentInvoices: recent.rows, tiles: tiles.rows[0] };
   });
 }
 
@@ -349,8 +357,11 @@ async function sourceBelongs(client: PoolClient, organizationId: string, sourceT
 export async function listCharges(auth: AuthContext, query: URLSearchParams) {
   const p = page(query);
   return run(auth, async (client) => {
-    const rows=await client.query(`SELECT ec.id,ec.patient_id,ec.encounter_id,ec.admission_id,ec.source_type,ec.source_id,ec.description,ec.quantity::text,ec.unit_price::text,ec.total_amount::text,ec.currency,ec.status,ec.created_at,c.code,c.name AS service_name,NULLIF(concat_ws(' ',pn.first_name,pn.middle_name,pn.last_name),'') AS patient_name,pn.medical_record_number FROM hms.encounter_charges ec JOIN hms.charge_catalog c ON c.id=ec.charge_id AND c.organization_id=ec.organization_id LEFT JOIN hms.patients pn ON pn.id=ec.patient_id AND pn.organization_id=ec.organization_id WHERE ec.organization_id=$1 AND ($2::text IS NULL OR ec.status=$2) AND ($3::text IS NULL OR ec.description ILIKE '%'||$3||'%' OR c.name ILIKE '%'||$3||'%' OR ec.source_type ILIKE '%'||$3||'%' OR (pn.id IS NOT NULL AND ${patientSearchSql('pn', '$3')})) ORDER BY ec.created_at DESC,ec.id DESC LIMIT $4 OFFSET $5`,[auth.organizationId,p.status??null,p.search??null,p.limit,p.offset]);
-    const total=await client.query(`SELECT count(*)::int AS total FROM hms.encounter_charges WHERE organization_id=$1 AND ($2::text IS NULL OR status=$2)`,[auth.organizationId,p.status??null]);
+    const where=`ec.organization_id=$1 AND ($2::text IS NULL OR ec.status=$2) AND ($3::text IS NULL OR ec.description ILIKE '%'||$3||'%' OR c.name ILIKE '%'||$3||'%' OR ec.source_type ILIKE '%'||$3||'%' OR (pn.id IS NOT NULL AND ${patientSearchSql('pn', '$3')}))${query.get('noPrice')==='true'?" AND ec.needs_price AND ec.status<>'reversed'":''}`;
+    const from=`hms.encounter_charges ec JOIN hms.charge_catalog c ON c.id=ec.charge_id AND c.organization_id=ec.organization_id LEFT JOIN hms.patients pn ON pn.id=ec.patient_id AND pn.organization_id=ec.organization_id`;
+    const values=[auth.organizationId,p.status??null,p.search??null];
+    const rows=await client.query(`SELECT ec.id,ec.patient_id,ec.encounter_id,ec.admission_id,ec.source_type,ec.source_id,ec.description,ec.quantity::text,ec.unit_price::text,ec.total_amount::text,ec.currency,ec.status,ec.needs_price,ec.created_at,c.code,c.name AS service_name,NULLIF(concat_ws(' ',pn.first_name,pn.middle_name,pn.last_name),'') AS patient_name,pn.medical_record_number,inv.status AS invoice_status,inv.invoice_number FROM ${from} LEFT JOIN hms.invoices inv ON inv.id=ec.reserved_invoice_id AND inv.organization_id=ec.organization_id WHERE ${where} ORDER BY ec.created_at DESC,ec.id DESC LIMIT $4 OFFSET $5`,[...values,p.limit,p.offset]);
+    const total=await client.query(`SELECT count(*)::int AS total FROM ${from} WHERE ${where}`,values);
     return {items:rows.rows,total:total.rows[0].total,limit:p.limit,offset:p.offset};
   });
 }
@@ -382,7 +393,7 @@ export async function reverseCharge(auth: AuthContext, chargeInput: string, inpu
 }
 
 export async function listInvoices(auth: AuthContext, query: URLSearchParams) {
-  const p=page(query);return run(auth,async(client)=>{const r=await client.query(`SELECT i.id,i.invoice_number,i.patient_id,i.patient_account_id,i.encounter_id,i.invoice_date,i.due_date,i.currency,i.subtotal::text,i.discount_amount::text,i.tax_amount::text,i.total_amount::text,i.paid_amount::text,i.balance_amount::text,i.status,i.notes,NULLIF(concat_ws(' ',pn.first_name,pn.middle_name,pn.last_name),'') AS patient_name,pn.medical_record_number FROM hms.invoices i LEFT JOIN hms.patients pn ON pn.id=i.patient_id AND pn.organization_id=i.organization_id WHERE i.organization_id=$1 AND ($2::text IS NULL OR i.status=$2) AND ($3::text IS NULL OR i.invoice_number ILIKE '%'||$3||'%' OR i.notes ILIKE '%'||$3||'%' OR (pn.id IS NOT NULL AND ${patientSearchSql('pn', '$3')})) ORDER BY i.invoice_date DESC,i.id DESC LIMIT $4 OFFSET $5`,[auth.organizationId,p.status??null,p.search??null,p.limit,p.offset]);const c=await client.query(`SELECT count(*)::int AS total FROM hms.invoices WHERE organization_id=$1 AND ($2::text IS NULL OR status=$2)`,[auth.organizationId,p.status??null]);return{items:r.rows,total:c.rows[0].total,limit:p.limit,offset:p.offset};});
+  const p=page(query);return run(auth,async(client)=>{const r=await client.query(`SELECT i.id,i.invoice_number,i.patient_id,i.patient_account_id,i.encounter_id,i.invoice_date,i.due_date,i.currency,i.subtotal::text,i.discount_amount::text,i.tax_amount::text,i.total_amount::text,i.paid_amount::text,i.balance_amount::text,i.status,i.notes,NULLIF(concat_ws(' ',pn.first_name,pn.middle_name,pn.last_name),'') AS patient_name,pn.medical_record_number FROM hms.invoices i LEFT JOIN hms.patients pn ON pn.id=i.patient_id AND pn.organization_id=i.organization_id WHERE i.organization_id=$1 AND ($2::text IS NULL OR i.status=$2) AND ($3::text IS NULL OR i.invoice_number ILIKE '%'||$3||'%' OR i.notes ILIKE '%'||$3||'%' OR (pn.id IS NOT NULL AND ${patientSearchSql('pn', '$3')})) ORDER BY i.invoice_date DESC,i.id DESC LIMIT $4 OFFSET $5`,[auth.organizationId,p.status??null,p.search??null,p.limit,p.offset]);const c=await client.query(`SELECT count(*)::int AS total FROM hms.invoices i LEFT JOIN hms.patients pn ON pn.id=i.patient_id AND pn.organization_id=i.organization_id WHERE i.organization_id=$1 AND ($2::text IS NULL OR i.status=$2) AND ($3::text IS NULL OR i.invoice_number ILIKE '%'||$3||'%' OR i.notes ILIKE '%'||$3||'%' OR (pn.id IS NOT NULL AND ${patientSearchSql('pn', '$3')}))`,[auth.organizationId,p.status??null,p.search??null]);return{items:r.rows,total:c.rows[0].total,limit:p.limit,offset:p.offset};});
 }
 
 export async function createInvoice(auth: AuthContext,input:Input,idempotencyKey:unknown) {
