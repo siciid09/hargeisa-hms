@@ -4,7 +4,7 @@ import { shortNumber } from '@/lib/short-number';
 // Note 142: plain counts instead of "Loaded 1 of 1 dispatches."
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** Note 114: minutes a request may wait for dispatch before it is shown in red. */
-const WAIT_LIMIT_MIN: Record<string, number> = { emergency: 10, urgent: 30, routine: 120 };
+const WAIT_LIMIT_MIN: Record<string, number> = { emergency: 5, urgent: 15, routine: 60 }; // owner 8 Dec
 const hospitalDay = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(new Date(iso));
 const waitText = (min: number) => (min < 60 ? `${min} min` : min < 2880 ? `${Math.floor(min / 60)} h` : `${Math.floor(min / 1440)} days`);
 
