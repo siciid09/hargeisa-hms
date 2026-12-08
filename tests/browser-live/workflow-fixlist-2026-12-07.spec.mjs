@@ -82,6 +82,7 @@ test('2: administrators add, rename, switch off and on a gas type', async ({ pag
   await panel.getByRole('form', { name: `Edit TEST-Nitrous ${t}` }).getByRole('button', { name: 'Save' }).click();
   await expect(item).toContainText(`TEST-Nitrous oxide ${t}`, { timeout: 30_000 });
   await item.getByRole('button', { name: 'Switch off' }).click();
+  await panel.getByRole('button', { name: /^Show switched off/ }).click(); // switched-off gases are hidden by default
   await expect(item).toContainText('Switched off', { timeout: 30_000 });
   await expect(page.getByRole('form', { name: 'Add a service' }).getByRole('combobox', { name: 'Gas', exact: true }).locator('option', { hasText: `TEST-Nitrous oxide ${t}` })).toHaveCount(0);
   await item.getByRole('button', { name: 'Switch on' }).click();

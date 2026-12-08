@@ -1,5 +1,5 @@
 // Hand test 2026-11-30, notes 35 and 36: Billing → Pricing as BILLING. Nothing is cut off at common
-// screen sizes, the price list keeps its header in view, and dates come from a calendar.
+// screen sizes, prices are listed as rows, and dates come from a calendar.
 // Read-only: the save is answered by the test itself, so no price is created or ended.
 import { test, expect } from '@playwright/test';
 import { hasCredentials, login, settle, watch } from './roles-lib.mjs';
@@ -12,7 +12,8 @@ test('pricing page fits the screen and uses date pickers', async ({ page }) => {
   await login(page, 'BILLING');
   await page.goto('/billing'); await settle(page);
   await page.getByRole('button', { name: 'Pricing', exact: true }).or(page.getByRole('tab', { name: 'Pricing', exact: true })).first().click();
-  const form = page.getByRole('region', { name: 'Set a price' });
+  await page.getByRole('button', { name: 'Set a price', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'Set a price' });
   await expect(form).toBeVisible({ timeout: 30_000 });
   await settle(page);
 
@@ -24,17 +25,10 @@ test('pricing page fits the screen and uses date pickers', async ({ page }) => {
     });
     // Polled: right after the screen size changes the page is still laying itself out.
     await expect.poll(cutOff, { message: `cut off at ${width}px` }).toEqual([]);
-    const squashed = await page.locator('[data-price-list] tbody button').evaluateAll((all) => all.filter((b) => { const r = document.createRange(); r.selectNodeContents(b); return r.getClientRects().length > 1; }).length);
+    const squashed = await page.getByRole('region', { name: 'Price history' }).getByRole('button', { name: /^End price of/ }).evaluateAll((all) => all.filter((b) => { const r = document.createRange(); r.selectNodeContents(b); return r.getClientRects().length > 1; }).length);
     expect(squashed, `End price on two lines at ${width}px`).toBe(0);
   }
   await page.setViewportSize({ width: 1366, height: 768 });
-
-  // The header stays visible while the list scrolls.
-  const list = page.getByRole('region', { name: 'Price list' });
-  await list.scrollIntoViewIfNeeded();
-  await list.evaluate((e) => { e.scrollTop = 400; });
-  const gap = await list.evaluate((e) => e.querySelector('th').getBoundingClientRect().top - e.getBoundingClientRect().top);
-  expect(Math.abs(gap)).toBeLessThan(3);
 
   // Effective from is today; clicking a date box opens the calendar and a click picks the day.
   const today = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Mogadishu', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date());
@@ -63,7 +57,8 @@ test('pricing page fits the screen and uses date pickers', async ({ page }) => {
   expect(sent.effectiveTo).toMatch(/^\d{4}-\d\d-15$/);
 
   // Ending a price: a popup with a calendar, not a typed date.
-  await page.locator('[data-price-list] tbody button').first().click();
+  await page.keyboard.press('Escape'); // close the Set a price drawer
+  await page.getByRole('button', { name: /^End price of/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'End price', exact: true });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('textbox', { name: 'Last day of this price' }).click();

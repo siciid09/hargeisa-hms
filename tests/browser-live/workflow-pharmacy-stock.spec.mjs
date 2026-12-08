@@ -83,7 +83,7 @@ test('partial dispensing: part now, never more than what is left, completed when
   // The screen suggests the 6 that are left and says what was given.
   await login(page, 'PHARMACY');
   await page.goto(`/pharmacy?${new URLSearchParams({ tab: 'orders', patientId: patient.id, recordId: rx.id })}`); await settle(page);
-  await page.getByRole('button', { name: 'Record dispense' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Record dispense' }).click(); // in the order drawer
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Already dispensed: 4 of 10; 6 left.');
   await expect(dialog.getByLabel('Quantity dispensed')).toHaveValue('6');

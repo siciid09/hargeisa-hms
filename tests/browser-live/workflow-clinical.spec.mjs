@@ -73,7 +73,7 @@ test('pharmacist: dispenses a prescription', async ({ page }) => {
   await page.goto('/pharmacy'); await settle(page);
   await page.getByRole('button', { name: 'Medication orders' }).first().click(); await settle(page);
   await page.getByRole('button', { name: new RegExp(rx.prescriptionNumber) }).click();
-  await page.getByRole('button', { name: 'Record dispense' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Record dispense' }).click(); // in the order drawer
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Quantity dispensed').fill('15');
   await dialog.getByLabel('Unit').selectOption('tablet');

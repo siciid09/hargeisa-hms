@@ -20,6 +20,7 @@ test('billing officer: finds the patient, charges the visit, invoices it and iss
   await page.goto('/billing'); await settle(page);
 
   await page.getByRole('button', { name: 'Charges', exact: true }).first().click(); await settle(page);
+  await page.getByRole('button', { name: 'Record charge', exact: true }).click(); // opens the drawer
   const chargeForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Record charge' }) });
   await expect(chargeForm.getByText(/Patient ID|Encounter ID|source ID/)).toHaveCount(0);
   await pickPatient(chargeForm, name);
@@ -35,10 +36,11 @@ test('billing officer: finds the patient, charges the visit, invoices it and iss
   await settle(page);
 
   await page.getByRole('button', { name: 'Invoices', exact: true }).first().click(); await settle(page);
+  await page.getByRole('button', { name: 'New invoice', exact: true }).click(); // opens the drawer
   const invoiceForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Create draft' }) });
   await pickPatient(invoiceForm, name);
   await invoiceForm.getByRole('button', { name: 'Create draft' }).click();
-  await expect(page.getByText(/Invoice INV-/)).toBeVisible();
+  await expect(page.getByText(/Invoice INV-/).first()).toBeVisible();
   await settle(page);
   await page.getByRole('button', { name: /^Add .+ · / }).first().click();
   await settle(page);

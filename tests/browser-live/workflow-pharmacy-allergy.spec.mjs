@@ -18,7 +18,7 @@ test('dispense dialog warns about a matching allergy and needs confirmation', as
   // Same link as the pharmacy queue's "Prescriptions" button.
   await page.goto(`/pharmacy?tab=orders&patientId=${patient.id}`); await settle(page);
   await page.getByRole('button', { name: new RegExp(rx.prescriptionNumber) }).click();
-  await page.getByRole('button', { name: 'Record dispense' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Record dispense' }).click(); // in the order drawer
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('alert')).toContainText('ALLERGY WARNING');
   await expect(dialog.getByRole('alert')).toContainText('HIGH RISK');
