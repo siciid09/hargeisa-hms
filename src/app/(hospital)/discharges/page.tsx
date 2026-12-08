@@ -1,5 +1,5 @@
-import { AdmissionsWorkspace } from '@/components/modules/admissions-workspace';
+import { DischargeBoard } from '@/components/modules/discharge-board';
 
 export default function DischargesPage() {
-  return <AdmissionsWorkspace mode="discharges" />;
+  return <DischargeBoard />;
 }

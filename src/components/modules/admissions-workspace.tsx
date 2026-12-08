@@ -52,13 +52,11 @@ function dateInputToIso(value: string, end = false) { return value ? new Date(`$
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block min-w-0"><span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</span>{children}</label>; }
 const inputClass = 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
 
-export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admissions' | 'discharges' }) {
-  const isDischargeView = mode === 'discharges';
-  const viewFilters = { ...initialFilters, status: isDischargeView ? 'admitted' : '' };
+export function AdmissionsWorkspace() {
   const shell = useHospitalContext();
   const token = shell?.token;
   const permissions = useMemo(() => new Set(shell?.context.permissions ?? []), [shell?.context.permissions]);
-  const [filters, setFilters] = useState<Filters>(viewFilters as Filters);
+  const [filters, setFilters] = useState<Filters>(initialFilters);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const latest = useRef(0);
   const [rows, setRows] = useState<Admission[]>([]);
@@ -292,7 +290,7 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
   }
 
   return <DsPage area="clinical" className="space-y-5">
-    <DsPageHeader title={isDischargeView ? 'Discharge management' : 'Admissions'} description={isDischargeView ? 'Review admitted patients and open an admission record to complete its discharge workflow.' : 'Manage inpatient stays, bed assignments, transfers and discharge records linked to each patient encounter.'} icon={isDischargeView ? 'door-exit' : 'bed'} actions={<>{!isDischargeView && canCreate && <button type="button" onClick={() => { resetCreate(); setCreateOpen(true); }} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 btn-tone btn-confirm"><Icon name="plus"/>New admission</button>}</>} />
+    <DsPageHeader title="Admissions" description="Manage inpatient stays, bed assignments, transfers and discharge records linked to each patient encounter." icon="bed" actions={<>{canCreate && <button type="button" onClick={() => { resetCreate(); setCreateOpen(true); }} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 btn-tone btn-confirm"><Icon name="plus"/>New admission</button>}</>} />
 
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}
 
@@ -303,7 +301,7 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
       { label: 'Admitted today', value: counts.admittedToday ?? '—', tone: 'neutral', onClick: () => showOnly({ admittedFrom: localDay(), admittedTo: localDay() }), active: filters.admittedFrom === localDay() && filters.admittedTo === localDay() },
     ]} />
 
-    <DsFilterBar search={filters.q} onSearch={(q) => updateFilter('q', q)} searchLabel="Search patient, MRN or location" placeholder="Name, MRN, bed…" count={loading ? undefined : total} onClear={() => showOnly(viewFilters as Filters)}>
+    <DsFilterBar search={filters.q} onSearch={(q) => updateFilter('q', q)} searchLabel="Search patient, MRN or location" placeholder="Name, MRN, bed…" count={loading ? undefined : total} onClear={() => showOnly(initialFilters)}>
       <Field label="Status"><select className={inputClass} value={filters.status} onChange={(event) => updateFilters({ status: event.target.value, view: '' })}><option value="">All statuses</option><option value="admitted">Admitted</option><option value="discharged">Discharged</option></select></Field>
       <Field label="Admission type"><ChoiceSelect className={inputClass} options={ADMISSION_TYPES} value={filters.admissionType} emptyLabel="Any" onChange={(value) => updateFilter('admissionType', value)} /></Field>
       <Field label="Admission source"><ChoiceSelect className={inputClass} options={ADMISSION_SOURCES} value={filters.admissionSource} emptyLabel="Any" onChange={(value) => updateFilter('admissionSource', value)} /></Field>
@@ -317,7 +315,7 @@ export function AdmissionsWorkspace({ mode = 'admissions' }: { mode?: 'admission
     <section className="grid gap-2" aria-label="Admission records">
       {loading ? <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5" aria-label="Loading admission records">{Array.from({ length: 6 }, (_, index) => <div key={index} className="h-14 animate-pulse rounded-xl bg-slate-100" />)}</div>
         : error ? <div className="p-8 text-center"><p role="alert" className="text-sm text-rose-800">{error}</p><button type="button" onClick={() => setRetry((value) => value + 1)} className="mt-4 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 btn-tone btn-secondary">Try again</button></div>
-          : rows.length === 0 ? <div className="rounded-xl border border-slate-200 bg-white"><DsEmpty icon="hospital" title={isDischargeView ? 'No admitted patients found' : 'No admissions found'} action={!isDischargeView && canCreate && permissions.has('patients.read') ? <button type="button" onClick={() => setCreateOpen(true)} className="text-sm font-semibold text-blue-700 hover:text-blue-900">Create an admission</button> : undefined}>{Object.values(filters).every((value) => !value) ? 'Admissions will appear here when an existing patient encounter is admitted.' : 'Try changing the filters or search terms.'}</DsEmpty></div>
+          : rows.length === 0 ? <div className="rounded-xl border border-slate-200 bg-white"><DsEmpty icon="hospital" title="No admissions found" action={canCreate && permissions.has('patients.read') ? <button type="button" onClick={() => setCreateOpen(true)} className="text-sm font-semibold text-blue-700 hover:text-blue-900">Create an admission</button> : undefined}>{Object.values(filters).every((value) => !value) ? 'Admissions will appear here when an existing patient encounter is admitted.' : 'Try changing the filters or search terms.'}</DsEmpty></div>
             : <>
               {rows.map((row) => {
                 const admitted = row.status === 'admitted';

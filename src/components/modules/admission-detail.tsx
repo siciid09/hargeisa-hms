@@ -5,7 +5,7 @@ import { nowLocalInput } from '@/lib/dates';
 import { DateTimeField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { Icon } from '@/components/ui/icon';
 import { DsPage, DsPageHeader, DsSubHeader } from '@/components/ui/ds';
@@ -254,6 +254,15 @@ export function AdmissionDetail({ admissionId }: { admissionId: string }) {
     catch (cause) { setOperationError(cause instanceof Error ? cause.message : 'The transfer could not be updated.'); }
     finally { setBusy(''); }
   }
+
+  // The discharge board's "Record discharge" button opens the form here, once.
+  const dischargeFromLink = useRef(false);
+  const mayDischarge = permissions.has('discharges.create') && admission?.status === 'admitted';
+  useEffect(() => {
+    if (!mayDischarge || dischargeFromLink.current || new URLSearchParams(window.location.search).get('discharge') !== '1') return;
+    const timer = window.setTimeout(() => { dischargeFromLink.current = true; setDischargeForm(true); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [mayDischarge]);
 
   if (loading) return <DsPage area="clinical" aria-busy="true" label="Loading admission"><div className="h-36 animate-pulse rounded-2xl bg-slate-100"/><div className="grid gap-4 lg:grid-cols-2"><div className="h-64 animate-pulse rounded-2xl bg-slate-100"/><div className="h-64 animate-pulse rounded-2xl bg-slate-100"/></div></DsPage>;
   if (error || !admission) return <DsPage area="clinical"><DsSubHeader crumbs={[{ label: 'Admissions', href: '/admissions' }, { label: 'Admission' }]} />{notice && <p role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">{notice}</p>}<div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 p-5"><p role="alert" className="text-sm text-rose-800">{error || 'Admission not found.'}</p><button onClick={() => setRetry((value) => value + 1)} className="mt-3 rounded-lg border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-900 btn-tone btn-secondary">Try again</button></div></DsPage>;
