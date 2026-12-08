@@ -150,17 +150,22 @@ export async function listBalances(organizationId: string, input: InventorySearc
   if (input.itemId) { params.push(input.itemId); conditions.push(`sb.item_id = $${params.length}`); }
   if (input.locationId) { params.push(input.locationId); conditions.push(`sb.inventory_location_id = $${params.length}`); }
   if (input.batchId) { params.push(input.batchId); conditions.push(`sb.batch_id = $${params.length}`); }
+  if (input.q) {
+    params.push(`%${input.q}%`); const p = `$${params.length}`;
+    conditions.push(`(i.name ILIKE ${p} OR i.code ILIKE ${p} OR il.name ILIKE ${p} OR COALESCE(b.batch_number,'') ILIKE ${p} OR COALESCE(b.lot_number,'') ILIKE ${p})`);
+  }
   const where = conditions.join(' AND ');
   const count = await query<{ total: string } & InventoryDbRow>(`
     SELECT COUNT(*)::text AS total FROM hms.stock_balances sb
     JOIN hms.inventory_items i ON i.id = sb.item_id
     JOIN hms.inventory_locations il ON il.id = sb.inventory_location_id
-    JOIN hms.facilities f ON f.id = il.facility_id WHERE ${where}
+    JOIN hms.facilities f ON f.id = il.facility_id
+    LEFT JOIN hms.inventory_batches b ON b.id = sb.batch_id AND b.item_id = i.id WHERE ${where}
   `, params);
   const [limit, offset] = pagination(input);
   const rows = await query<InventoryDbRow>(`
     SELECT sb.*, sb.quantity_on_hand - sb.quantity_reserved AS available_quantity,
-      i.code AS item_code, i.name AS item_name, i.unit_of_measure,
+      i.code AS item_code, i.name AS item_name, i.unit_of_measure, i.reorder_level,
       il.name AS inventory_location_name, f.name AS facility_name,
       b.batch_number, b.lot_number, b.expiry_date
     FROM hms.stock_balances sb

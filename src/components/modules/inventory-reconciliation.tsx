@@ -47,7 +47,7 @@ export function InventoryReconciliation() {
     <thead className="text-xs uppercase text-slate-500"><tr>{headings.map((h) => <th key={h} className="px-2 py-1.5">{h}</th>)}</tr></thead>
     <tbody className="divide-y divide-slate-100">{rows.map((cells, i) => <tr key={i}>{cells.map((c, j) => <td key={j} className="px-2 py-1.5">{c}</td>)}</tr>)}</tbody></table></div>;
 
-  return <section aria-labelledby="stock-reconciliation-title" className="mx-auto mt-6 max-w-7xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+  return <section aria-labelledby="stock-reconciliation-title" className="mx-auto mt-6 w-[calc(100%-2rem)] max-w-[1552px] rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h2 id="stock-reconciliation-title" className="text-lg font-semibold text-slate-950">Stock reconciliation</h2>
         <p className="text-sm text-slate-600">Checks every stock balance against the movement ledger, and lists expired stock, stock expiring soon and items at or below reorder level.</p></div>

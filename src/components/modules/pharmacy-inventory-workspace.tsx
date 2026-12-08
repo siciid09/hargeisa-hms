@@ -1,9 +1,9 @@
 'use client';
-import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { DsBadge, DsButton, DsDetailGrid, DsDrawer, DsEmpty, DsFilterBar, DsFlow, DsListRow, DsPage, DsPageHeader, DsStatusBadge, type DsRail } from '@/components/ui/ds';
 import { DateField } from '@/components/ui/date-field';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHospitalContext } from '@/components/shell/hospital-shell';
 import { ClinicalFormDialog, type ClinicalField, type ClinicalOption } from '@/components/modules/clinical-form-dialog';
 import { humanizeLabel } from '@/lib/labels';
@@ -64,6 +64,70 @@ async function api<T>(path: string, token: string, init: RequestInit = {}): Prom
 const itemTypes = ['MEDICATION', 'MEDICAL_SUPPLY', 'CONSUMABLE', 'OTHER'];
 const locationTypes = ['STORE', 'PHARMACY', 'WARD', 'DEPARTMENT', 'OTHER'];
 
+const TZ = 'Africa/Mogadishu';
+const inFormat = new Set(['RECEIVE', 'ADJUSTMENT_IN']);
+const outFormat = new Set(['DISPENSE', 'ADJUSTMENT_OUT', 'REQUISITION_ISSUE', 'ISSUE']);
+function dayHeading(input: unknown) {
+  const parsed = new Date(String(input ?? ''));
+  return Number.isNaN(parsed.valueOf()) ? 'Date not recorded' : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ }).format(parsed);
+}
+function timeOf(input: unknown) {
+  const parsed = new Date(String(input ?? ''));
+  return Number.isNaN(parsed.valueOf()) ? '' : new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: TZ }).format(parsed);
+}
+
+/** +30 in green for stock that came in, −6 in red for stock that went out; a transfer has no sign. */
+function SignedQuantity({ row }: { row: Row }) {
+  const type = str(row, 'transactionType');
+  const sign = inFormat.has(type) ? '+' : outFormat.has(type) ? '−' : '';
+  return <span className={`min-w-16 text-right text-base font-bold tabular-nums ${sign === '+' ? 'text-emerald-700' : sign ? 'text-rose-700' : 'text-slate-700'}`}>{sign}{Math.abs(number(row, 'quantity'))}</span>;
+}
+const typeTone = (type: string) => inFormat.has(type) ? 'good' as const : outFormat.has(type) ? 'bad' as const : 'info' as const;
+
+/** Whole days until the expiry date (negative once it has passed); null when none is recorded. */
+function daysToExpiry(input: unknown): number | null {
+  if (!input) return null;
+  const expiry = new Date(String(input));
+  if (Number.isNaN(expiry.valueOf())) return null;
+  const day = (value: Date) => Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(value));
+  return Math.round((day(expiry) - day(new Date())) / 86_400_000);
+}
+
+/** Stock warnings of one balance or batch. Low needs a reorder level. */
+function stockWarnings(available: number, reorderLevel: unknown, expiry: unknown): { label: string; tone: 'bad' | 'warn' }[] {
+  const days = daysToExpiry(expiry);
+  const warnings: { label: string; tone: 'bad' | 'warn' }[] = [];
+  if (available <= 0) warnings.push({ label: 'Out of stock', tone: 'bad' });
+  else if (reorderLevel !== null && reorderLevel !== undefined && reorderLevel !== '' && available < Number(reorderLevel)) warnings.push({ label: 'Low', tone: 'warn' });
+  if (days !== null && days < 0) warnings.push({ label: 'Expired', tone: 'bad' });
+  else if (days !== null && days <= 90) warnings.push({ label: 'Expires soon', tone: 'warn' });
+  return warnings;
+}
+
+const REQUISITION_STEPS = ['Draft', 'Submitted', 'Approved', 'Fulfilled'];
+/** Index of the furthest step reached (rejected and cancelled stop where they were). */
+function requisitionStep(row: Row) {
+  const status = str(row, 'status');
+  if (status === 'FULFILLED') return 3;
+  if (status === 'APPROVED' || status === 'PARTIALLY_FULFILLED') return 2;
+  if (status === 'SUBMITTED' || status === 'REJECTED') return 1;
+  return get(row, 'approvedAt') ? 2 : 0;
+}
+function StatusLine({ row }: { row: Row }) {
+  const reached = requisitionStep(row);
+  return <span aria-label="Progress">{REQUISITION_STEPS.map((step, i) => <span key={step} className={i <= reached ? 'font-semibold text-slate-900' : 'text-slate-400'}>{i > 0 && ' → '}{step}</span>)}</span>;
+}
+function requisitionRail(status: string): DsRail {
+  if (status === 'FULFILLED') return 'good';
+  if (status === 'APPROVED' || status === 'PARTIALLY_FULFILLED') return 'info';
+  if (status === 'DRAFT' || status === 'SUBMITTED') return 'warn';
+  return 'neutral';
+}
+function Quantity({ label: name, value }: { label: string; value: number }) {
+  return <span className="block min-w-20 text-right tabular-nums"><span className="block text-xs text-slate-500">{name}</span><span className="text-base font-bold text-slate-900">{value}</span></span>;
+}
+const activeBadge = (row: Row) => get(row, 'active') === false ? <DsBadge tone="neutral">Switched off</DsBadge> : <DsBadge tone="good">Active</DsBadge>;
+
 export function PharmacyInventoryWorkspace() {
   const shell = useHospitalContext();
   const token = shell?.token ?? '';
@@ -81,10 +145,10 @@ export function PharmacyInventoryWorkspace() {
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const [refresh, setRefresh] = useState(0);
-  // Note 123: search while typing (a short pause); no Apply filters button.
+  // Note 123: filters apply at once; the category box waits for a short pause. No Apply filters button.
   useEffect(() => {
     if (JSON.stringify(filters) === JSON.stringify(appliedFilters)) return;
-    const timer = window.setTimeout(() => { setAppliedFilters(filters); setPage(0); }, 350);
+    const timer = window.setTimeout(() => { setAppliedFilters(filters); setPage(0); }, 300);
     return () => window.clearTimeout(timer);
   }, [filters, appliedFilters]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -113,7 +177,9 @@ export function PharmacyInventoryWorkspace() {
     setLookups({ ...data, inventoryItems: inventoryItems.items, inventoryBatches: inventoryBatches.items });
   }, [token, permissions]);
 
+  const latest = useRef(0);
   const loadRows = useCallback(async () => {
+    const request = ++latest.current;
     const params = new URLSearchParams({ limit: '20', offset: String(page * 20) });
     if (appliedFilters.q) params.set(activeTab === 'transactions' ? 'reference' : 'q', appliedFilters.q);
     if (activeTab === 'items') {
@@ -146,11 +212,13 @@ export function PharmacyInventoryWorkspace() {
     setLoading(true); setError('');
     try {
       const data = await api<PageData>(pathByTab[activeTab], token);
+      if (request !== latest.current) return;
       setRows(data.items);
       setTotal(data.total);
     } catch (cause) {
+      if (request !== latest.current) return;
       setRows([]); setTotal(0); setError(cause instanceof Error ? cause.message : 'Inventory could not be loaded.');
-    } finally { setLoading(false); }
+    } finally { if (request === latest.current) setLoading(false); }
   }, [activeTab, appliedFilters, page, token]);
 
   useEffect(() => {
@@ -350,84 +418,175 @@ export function PharmacyInventoryWorkspace() {
   const canAdjust = permissions.has('stock_transactions.adjust');
   const canTransfer = permissions.has('stock_transactions.transfer');
 
-  return <DsPage area="auto" className="mx-auto max-w-7xl space-y-5 p-4 pb-12 sm:p-6 lg:p-8">
-    {reqCreate && editingReqId && <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-3 sm:p-6"><section role="dialog" aria-modal="true" className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl"><header className="border-b border-slate-200 px-5 py-4"><h2 className="text-lg font-semibold">Edit requisition</h2><p className="mt-1 text-sm text-slate-600">Update priority, notes, or requested quantities while the requisition is {label(str(selectedReq, 'status')).toLowerCase()}.</p></header><form onSubmit={(event) => void createRequisition(event)} className="space-y-4 p-5"><p className="text-sm text-slate-700">{str(selectedReq, 'requestingDepartmentName')} · Source: {str(selectedReq, 'sourceLocationName')}</p><div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium">Priority<select value={reqPriority} onChange={(event) => setReqPriority(event.target.value)} className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3">{['LOW', 'NORMAL', 'HIGH'].map((value) => <option key={value} value={value}>{label(value)}</option>)}</select></label><label className="text-sm font-medium sm:col-span-2">Notes<textarea value={reqNotes} onChange={(event) => setReqNotes(event.target.value)} rows={2} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" /></label></div><div className="rounded-lg border border-slate-200 p-3"><p className="text-sm font-semibold">Requested items</p><div className="mt-2 grid gap-2 sm:grid-cols-[1fr_140px_auto]"><select value={reqLineItem} onChange={(event) => setReqLineItem(event.target.value)} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3"><option value="">Select item</option>{itemOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><input type="number" min="0.000001" step="any" value={reqLineQuantity} onChange={(event) => setReqLineQuantity(event.target.value)} className="min-h-10 rounded-lg border border-slate-300 px-3" /><button type="button" onClick={addReqLine} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-semibold btn-tone btn-confirm">Add item</button></div>{reqLines.length > 0 && <ul className="mt-3 divide-y divide-slate-100">{reqLines.map((line, index) => <li key={`${line.itemId}-${index}`} className="flex justify-between py-2 text-sm"><span>{itemOptions.find((option) => option.value === line.itemId)?.label}</span><span>{line.quantityRequested} <button type="button" onClick={() => setReqLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="ml-2 text-rose-700">Remove</button></span></li>)}</ul>}</div>{error && <p role="alert" className="text-sm text-rose-800">{error}</p>}<footer className="flex justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" onClick={() => { setReqCreate(false); setEditingReqId(''); }} className="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold btn-tone btn-secondary">Close</button><button disabled={busy || reqLines.length === 0} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white disabled:opacity-50 btn-tone btn-confirm">{busy ? 'Saving…' : 'Save changes'}</button></footer></form></section></div>}
-    <DsPageHeader title="Inventory & requisitions" description="Organization stock, item and location records, traceable movements, and department requisitions." icon="auto" actions={<Link href="/pharmacy">Back to Pharmacy</Link>} />
+  const update = (patch: Partial<typeof filters>) => {
+    setFilters((current) => ({ ...current, ...patch }));
+    setAppliedFilters((current) => ({ ...current, ...patch }));
+    setPage(0);
+  };
+  const clearFilters = () => update({ q: '', itemType: '', category: '', active: '', medicationLinked: '', transactionType: '', itemId: '', locationId: '', batchId: '', dateFrom: '', dateTo: '', expiringBefore: '', status: '', priority: '' });
+  const choose = (name: string, key: keyof typeof filters, list: ClinicalOption[]) => <label className="ds-field"><span>{name}</span><select className="ds-select" value={filters[key]} onChange={(event) => update({ [key]: event.target.value })}><option value="">All</option>{list.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>;
+  const named = (values: string[]) => values.map((value) => ({ value, label: label(value) }));
+  const chooseDate = (name: string, key: 'expiringBefore' | 'dateFrom' | 'dateTo') => <div className="ds-field"><span>{name}</span><DateField aria-label={name} value={filters[key]} onChange={(next) => update({ [key]: next })} /></div>;
+  const secondary = (name: string, onClick: () => void) => <DsButton size="sm" variant="secondary" onClick={onClick}>{name}</DsButton>;
+  const bannerButton = (name: string, onClick: () => void) => <button type="button" onClick={onClick}>{name}</button>;
+
+  function listRow(row: Row, index: number) {
+    const id = str(row, 'id') || String(index);
+    if (activeTab === 'items') {
+      const available = number(row, 'totalAvailable');
+      const warnings = stockWarnings(available, get(row, 'reorderLevel'), null);
+      return <DsListRow key={id} tone={get(row, 'active') === false ? 'neutral' : warnings[0]?.tone ?? 'good'} onOpen={() => void chooseItem(row)} title={str(row, 'name')}
+        badge={<>{activeBadge(row)}{warnings.map((w) => <DsBadge key={w.label} tone={w.tone}>{w.label}</DsBadge>)}</>}
+        meta={[str(row, 'code'), str(row, 'category'), label(str(row, 'itemType')), str(row, 'unitOfMeasure'), `On hand ${number(row, 'totalOnHand')}`, `Reserved ${number(row, 'totalReserved')}`]}
+        action={<div className="flex items-center gap-3"><Quantity label="Available" value={available} />{permissions.has('inventory_items.update') && secondary('Edit', () => setDialog({ kind: 'item', row }))}</div>} />;
+    }
+    if (activeTab === 'locations') return <DsListRow key={id} tone={get(row, 'active') === false ? 'neutral' : 'good'} title={str(row, 'name')} badge={activeBadge(row)}
+      meta={[str(row, 'code'), str(row, 'facilityName'), str(row, 'departmentName'), label(str(row, 'inventoryLocationType')), str(row, 'locationName') && `Hospital location: ${str(row, 'locationName')}`]}
+      action={permissions.has('inventory_locations.update') ? secondary('Edit', () => setDialog({ kind: 'location', row })) : null} />;
+    if (activeTab === 'batches') {
+      const onHand = number(row, 'totalOnHand');
+      const warnings = stockWarnings(onHand, null, get(row, 'expiryDate'));
+      return <DsListRow key={id} tone={warnings.some((w) => w.tone === 'bad') ? 'bad' : warnings.length ? 'warn' : 'good'} title={str(row, 'itemName')}
+        badge={warnings.map((w) => <DsBadge key={w.label} tone={w.tone}>{w.label}</DsBadge>)}
+        meta={[str(row, 'itemCode'), `Batch ${str(row, 'batchNumber') || '—'}`, `Lot ${str(row, 'lotNumber') || '—'}`, `Expiry ${date(get(row, 'expiryDate'))}`, str(row, 'supplierName')]}
+        action={<div className="flex items-center gap-3"><Quantity label="On hand" value={onHand} />{permissions.has('inventory_batches.update') && secondary('Edit', () => setDialog({ kind: 'batch', row }))}</div>} />;
+    }
+    if (activeTab === 'balances') {
+      const available = number(row, 'availableQuantity');
+      const warnings = stockWarnings(available, get(row, 'reorderLevel'), get(row, 'expiryDate'));
+      return <DsListRow key={id} tone={warnings.some((w) => w.tone === 'bad') ? 'bad' : warnings.length ? 'warn' : 'good'} title={str(row, 'itemName')}
+        badge={warnings.map((w) => <DsBadge key={w.label} tone={w.tone}>{w.label}</DsBadge>)}
+        meta={[str(row, 'itemCode'), str(row, 'inventoryLocationName'), (str(row, 'batchNumber') || str(row, 'lotNumber')) && `Batch ${str(row, 'batchNumber') || str(row, 'lotNumber')}`, get(row, 'expiryDate') ? `Expiry ${date(get(row, 'expiryDate'))}` : '', `On hand ${number(row, 'quantityOnHand')}`, `Reserved ${number(row, 'quantityReserved')}`]}
+        action={<Quantity label="Available" value={available} />} />;
+    }
+    if (activeTab === 'requisitions') return <DsListRow key={id} tone={requisitionRail(str(row, 'status'))} onOpen={() => void chooseRequisition(row)} title={str(row, 'requestingDepartmentName')}
+      badge={<><DsStatusBadge status={str(row, 'status')} />{str(row, 'priority') === 'HIGH' && <DsBadge tone="bad">High priority</DsBadge>}</>}
+      meta={[`${number(row, 'itemCount')} item${number(row, 'itemCount') === 1 ? '' : 's'}`, `Requested ${date(get(row, 'requestedAt'))}`, <StatusLine key="line" row={row} />]}
+      action={secondary('Open', () => void chooseRequisition(row))} />;
+    const from = str(row, 'fromLocationName');
+    const to = str(row, 'toLocationName');
+    return <DsListRow key={id} tone={typeTone(str(row, 'transactionType'))} title={str(row, 'itemName')} badge={<DsBadge tone={typeTone(str(row, 'transactionType'))}>{label(str(row, 'transactionType'))}</DsBadge>}
+      meta={[timeOf(get(row, 'performedAt')), from && to ? `${from} → ${to}` : from ? `From ${from}` : to ? `To ${to}` : '', str(row, 'performedByName') || str(row, 'performedByUsername')]}
+      action={<SignedQuantity row={row} />} />;
+  }
+
+  // Stock history is grouped by day, newest first (the server already sorts it).
+  const days = activeTab === 'transactions' ? [...new Set(rows.map((row) => dayHeading(get(row, 'performedAt'))))] : [];
+  const closeRequisitionForm = () => {
+    if (editingReqId) { setEditingReqId(''); setReqDepartmentId(''); setReqLocationId(''); setReqPriority('NORMAL'); setReqNotes(''); setReqLines([]); }
+    setReqCreate(false);
+  };
+  const drawerError = error ? <p role="alert" className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-900">{error}</p> : null;
+  const reqStatus = str(selectedReq, 'status');
+  const subRows = (title: string, empty: string, list: React.ReactNode[]) => <section aria-label={title} className="space-y-2"><h3 className="text-sm font-semibold text-slate-900">{title}</h3>{list.length ? list : <p className="text-sm text-slate-500">{empty}</p>}</section>;
+
+  return <DsPage area="auto" className="space-y-5">
+    <DsPageHeader title="Inventory & requisitions" description="Organization stock, item and location records, traceable movements, and department requisitions." icon="auto" actions={<>
+      {activeTab === 'items' && canCreateItem && bannerButton('Add item', () => setDialog({ kind: 'item' }))}
+      {activeTab === 'locations' && canCreateLocation && bannerButton('Add location', () => setDialog({ kind: 'location' }))}
+      {activeTab === 'batches' && canCreateBatch && bannerButton('Add batch', () => setDialog({ kind: 'batch' }))}
+      {activeTab === 'balances' && canReceive && bannerButton('Receive stock', () => setDialog({ kind: 'stock', operation: 'receive' }))}
+      {activeTab === 'balances' && canAdjust && bannerButton('Adjust stock', () => setDialog({ kind: 'stock', operation: 'adjust' }))}
+      {activeTab === 'balances' && canTransfer && bannerButton('Transfer stock', () => setDialog({ kind: 'stock', operation: 'transfer' }))}
+      {activeTab === 'requisitions' && permissions.has('stock_requisitions.create') && permissions.has('stock_requisition_items.create') && bannerButton('New requisition', () => setReqCreate(true))}
+      <Link href="/pharmacy">Back to Pharmacy</Link>
+    </>} />
     {!token ? <section className="rounded-xl border border-amber-200 bg-amber-50 p-5"><h2 className="font-semibold text-amber-950">Sign in to use inventory</h2></section> : visibleTabs.length === 0 ? <section className="rounded-xl border border-amber-200 bg-amber-50 p-5"><h2 className="font-semibold text-amber-950">Inventory access is unavailable</h2><p className="mt-1 text-sm text-amber-900">You cannot see stock. Ask an administrator.</p></section> : <>
-      <nav aria-label="Inventory sections" className="flex gap-2 overflow-x-auto border-b border-slate-200 pb-2">{visibleTabs.map((tab) => <button key={tab.id} type="button" onClick={() => { setActiveTab(tab.id); setSelectedReq(null); setSelectedItem(null); setError(''); }} aria-current={activeTab === tab.id ? 'page' : undefined} className={`shrink-0 rounded-lg px-3.5 py-2.5 text-sm font-semibold ${activeTab === tab.id ? 'bg-blue-50 text-blue-900 ring-1 ring-blue-200' : 'text-slate-600 hover:bg-slate-100'}`}>{tab.label}</button>)}</nav>
+      <nav aria-label="Inventory sections" className="flex gap-2 overflow-x-auto border-b border-slate-200 pb-2">{visibleTabs.map((tab) => <button key={tab.id} type="button" onClick={() => { setActiveTab(tab.id); setSelectedReq(null); setSelectedItem(null); setError(''); setRows([]); setLoading(true); clearFilters(); }} aria-current={activeTab === tab.id ? 'page' : undefined} className={`shrink-0 rounded-lg px-3.5 py-2.5 text-sm font-semibold ${activeTab === tab.id ? 'bg-blue-50 text-blue-900 ring-1 ring-blue-200' : 'text-slate-600 hover:bg-slate-100'}`}>{tab.label}</button>)}</nav>
       {toast && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900">{toast}</p>}
       {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-900">{error}</p>}
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3.5 sm:px-5"><div><h2 className="font-semibold text-slate-950">{tabs.find((tab) => tab.id === activeTab)?.label}</h2><p className="mt-0.5 text-xs text-slate-500">{total} matching records</p></div><div className="flex flex-wrap gap-2">
-          {activeTab === 'items' && canCreateItem && <button onClick={() => setDialog({ kind: 'item' })} className="min-h-9 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white btn-tone btn-confirm">Add item</button>}
-          {activeTab === 'locations' && canCreateLocation && <button onClick={() => setDialog({ kind: 'location' })} className="min-h-9 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white btn-tone btn-confirm">Add location</button>}
-          {activeTab === 'batches' && canCreateBatch && <button onClick={() => setDialog({ kind: 'batch' })} className="min-h-9 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white btn-tone btn-confirm">Add batch</button>}
-          {activeTab === 'balances' && <>{canReceive && <button onClick={() => setDialog({ kind: 'stock', operation: 'receive' })} className="min-h-9 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white btn-tone btn-confirm">Receive stock</button>}{canAdjust && <button onClick={() => setDialog({ kind: 'stock', operation: 'adjust' })} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700">Adjust stock</button>}{canTransfer && <button onClick={() => setDialog({ kind: 'stock', operation: 'transfer' })} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 btn-tone btn-warn">Transfer stock</button>}</>}
-          {activeTab === 'requisitions' && permissions.has('stock_requisitions.create') && permissions.has('stock_requisition_items.create') && <button onClick={() => setReqCreate(true)} className="min-h-9 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white btn-tone btn-confirm">New requisition</button>}
-        </div></header>
-        <form onSubmit={(event) => { event.preventDefault(); setPage(0); setAppliedFilters(filters); }} className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/60 p-4 lg:flex-row lg:flex-wrap lg:items-end">
-          <label className="min-w-48 flex-1 text-sm font-semibold text-slate-700">{activeTab === 'transactions' ? 'Reference / reason' : activeTab === 'requisitions' ? 'Search requisitions' : 'Search'}
-            <input value={filters.q} onChange={(event) => setFilters((current) => ({ ...current, q: event.target.value }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900" placeholder={activeTab === 'items' ? 'Name, code, category, medication' : 'Search records'} />
-          </label>
-          {activeTab === 'items' && <>
-            <label className="min-w-40 text-sm font-semibold text-slate-700">Item type<select value={filters.itemType} onChange={(event) => setFilters((current) => ({ ...current, itemType: event.target.value }))} className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"><option value="">All types</option>{itemTypes.map((value) => <option key={value} value={value}>{label(value)}</option>)}</select></label>
-            <label className="min-w-40 text-sm font-semibold text-slate-700">Category<input value={filters.category} onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))} className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900" placeholder="Category contains" /></label>
-            <label className="min-w-36 text-sm font-semibold text-slate-700">Active<select value={filters.active} onChange={(event) => setFilters((current) => ({ ...current, active: event.target.value }))} className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"><option value="">All</option><option value="true">Active</option><option value="false">Inactive</option></select></label>
-            <label className="min-w-40 text-sm font-semibold text-slate-700">Medication link<select value={filters.medicationLinked} onChange={(event) => setFilters((current) => ({ ...current, medicationLinked: event.target.value }))} className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"><option value="">All items</option><option value="true">Linked</option><option value="false">Not linked</option></select></label>
-          </>}
-          {activeTab === 'batches' && <label className="min-w-40 text-sm font-semibold text-slate-700">Expiring by<DateField value={filters.expiringBefore} onChange={(nextDate) => setFilters((current) => ({ ...current, expiringBefore: nextDate }))} /></label>}
-          {activeTab === 'transactions' && <>
-            <label className="min-w-40 text-sm font-semibold text-slate-700">Transaction type<select value={filters.transactionType} onChange={(event) => setFilters((current) => ({ ...current, transactionType: event.target.value }))} className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"><option value="">All types</option>{['RECEIVE','ADJUSTMENT_IN','ADJUSTMENT_OUT','TRANSFER','REQUISITION_ISSUE','DISPENSE'].map((value) => <option key={value} value={value}>{label(value)}</option>)}</select></label>
-            <label className="min-w-44 text-sm font-semibold text-slate-700">Item<select value={filters.itemId} onChange={(event) => setFilters((current) => ({ ...current, itemId: event.target.value }))} className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"><option value="">All items</option>{itemOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-            <label className="min-w-44 text-sm font-semibold text-slate-700">Location<select value={filters.locationId} onChange={(event) => setFilters((current) => ({ ...current, locationId: event.target.value }))} className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"><option value="">All locations</option>{locOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-            <label className="min-w-44 text-sm font-semibold text-slate-700">Batch<select value={filters.batchId} onChange={(event) => setFilters((current) => ({ ...current, batchId: event.target.value }))} className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"><option value="">All batches</option>{batchOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-            <label className="min-w-36 text-sm font-semibold text-slate-700">From date<DateField value={filters.dateFrom} onChange={(nextDate) => setFilters((current) => ({ ...current, dateFrom: nextDate }))} /></label>
-            <label className="min-w-36 text-sm font-semibold text-slate-700">To date<DateField value={filters.dateTo} onChange={(nextDate) => setFilters((current) => ({ ...current, dateTo: nextDate }))} /></label>
-          </>}
-          {activeTab === 'requisitions' && <><label className="min-w-40 text-sm font-semibold text-slate-700">Status<select value={filters.status} onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value }))} className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"><option value="">All statuses</option>{['DRAFT','SUBMITTED','APPROVED','PARTIALLY_FULFILLED','FULFILLED','REJECTED','CANCELLED'].map((value) => <option key={value} value={value}>{label(value)}</option>)}</select></label><label className="min-w-32 text-sm font-semibold text-slate-700">Priority<select value={filters.priority} onChange={(event) => setFilters((current) => ({ ...current, priority: event.target.value }))} className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900"><option value="">All</option>{['LOW','NORMAL','HIGH'].map((value) => <option key={value} value={value}>{label(value)}</option>)}</select></label></>}
-        </form>
-        {loading ? <div className="p-8 text-sm text-slate-500">Loading inventory…</div> : rows.length === 0 ? <div className="px-5 py-12 text-center"><p className="text-base font-semibold text-slate-800">Nothing matches</p><p className="mt-1 text-sm text-slate-600">Change the search or the filters, or add a new record.</p></div> : <div className="overflow-x-auto"><table className="inv-table w-full min-w-[740px] text-left text-sm"><thead className="bg-slate-50 text-sm text-slate-600"><tr>{(activeTab === 'items' ? ['Item', 'Type', 'Unit', 'On hand', 'Reserved', 'Available', 'Status', ''] : activeTab === 'locations' ? ['Location', 'Facility', 'Department', 'Type', 'Status', ''] : activeTab === 'batches' ? ['Item', 'Batch / lot', 'Expiry', 'On hand', 'Supplier', ''] : activeTab === 'balances' ? ['Item', 'Location', 'Batch', 'On hand', 'Reserved', 'Available', 'Expiry'] : activeTab === 'requisitions' ? ['Department', 'Status', 'Priority', 'Items', 'Requested', ''] : ['Transaction', 'Item', 'Quantity', 'From', 'To', 'Performed']).map((heading) => <th key={heading} className="px-4 py-3 font-semibold">{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows.map((row, index) => {
-          const rowId = str(row, 'id') || String(index);
-          if (activeTab === 'items') return <tr key={rowId} className={str(selectedItem, 'id') === rowId ? 'bg-blue-50' : ''}><td className="px-4 py-3"><span className="font-semibold text-slate-900">{str(row, 'name')}</span><span className="block text-xs text-slate-500">{str(row, 'code')} · {str(row, 'category')}</span></td><td className="px-4 py-3">{label(str(row, 'itemType'))}</td><td className="px-4 py-3">{str(row, 'unitOfMeasure')}</td><td className="px-4 py-3">{number(row, 'totalOnHand')}</td><td className="px-4 py-3">{number(row, 'totalReserved')}</td><td className="px-4 py-3">{Number(get(row, 'totalAvailable') ?? 0) <= 0 ? <span className="inline-flex rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-900">Out of stock</span> : <span className="font-semibold tabular-nums text-slate-900">{number(row, 'totalAvailable')}</span>}</td><td className="px-4 py-3">{get(row, 'active') === false ? <span className="inline-flex rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-700">Switched off</span> : <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-900">Active</span>}</td><td className="px-4 py-3"><div className="flex gap-3">{permissions.has('inventory_items.read') && <button onClick={() => void chooseItem(row)} className="text-xs font-semibold text-blue-800">Details</button>}{permissions.has('inventory_items.update') && <button onClick={() => setDialog({ kind: 'item', row })} className="text-xs font-semibold text-slate-700">Edit</button>}</div></td></tr>;
-          if (activeTab === 'locations') return <tr key={rowId}><td className="px-4 py-3 font-semibold text-slate-900">{str(row, 'name')}<span className="block text-xs font-normal text-slate-500">{str(row, 'code')}</span></td><td className="px-4 py-3">{str(row, 'facilityName')}<span className="block text-xs text-slate-500">Hospital location: {str(row, 'locationName') || '—'}</span></td><td className="px-4 py-3">{str(row, 'departmentName') || '—'}</td><td className="px-4 py-3">{label(str(row, 'inventoryLocationType'))}</td><td className="px-4 py-3">{get(row, 'active') === false ? <span className="inline-flex rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-700">Switched off</span> : <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-900">Active</span>}</td><td className="px-4 py-3">{permissions.has('inventory_locations.update') && <button onClick={() => setDialog({ kind: 'location', row })} className="text-xs font-semibold text-blue-800">Edit</button>}</td></tr>;
-          if (activeTab === 'batches') return <tr key={rowId}><td className="px-4 py-3 font-semibold">{str(row, 'itemName')}<span className="block text-xs font-normal text-slate-500">{str(row, 'itemCode')}</span></td><td className="px-4 py-3">{str(row, 'batchNumber') || '—'} / {str(row, 'lotNumber') || '—'}</td><td className="px-4 py-3">{date(get(row, 'expiryDate'))}</td><td className="px-4 py-3">{number(row, 'totalOnHand')}</td><td className="px-4 py-3">{str(row, 'supplierName') || '—'}</td><td className="px-4 py-3">{permissions.has('inventory_batches.update') && <button onClick={() => setDialog({ kind: 'batch', row })} className="text-xs font-semibold text-blue-800">Edit</button>}</td></tr>;
-          if (activeTab === 'balances') return <tr key={rowId}><td className="px-4 py-3 font-semibold">{str(row, 'itemName')}<span className="block text-xs font-normal text-slate-500">{str(row, 'itemCode')}</span></td><td className="px-4 py-3">{str(row, 'inventoryLocationName')}</td><td className="px-4 py-3">{str(row, 'batchNumber') || str(row, 'lotNumber') || '—'}</td><td className="px-4 py-3">{number(row, 'quantityOnHand')}</td><td className="px-4 py-3">{number(row, 'quantityReserved')}</td><td className="px-4 py-3 font-semibold">{number(row, 'availableQuantity')}</td><td className="px-4 py-3">{date(get(row, 'expiryDate'))}</td></tr>;
-          if (activeTab === 'requisitions') return <tr key={rowId} className={str(selectedReq, 'id') === rowId ? 'bg-blue-50' : ''}><td className="px-4 py-3 font-semibold">{str(row, 'requestingDepartmentName')}</td><td className="px-4 py-3">{label(str(row, 'status'))}</td><td className="px-4 py-3">{label(str(row, 'priority'))}</td><td className="px-4 py-3">{number(row, 'itemCount')}</td><td className="px-4 py-3">{date(get(row, 'requestedAt'))}</td><td className="px-4 py-3"><button onClick={() => void chooseRequisition(row)} className="text-xs font-semibold text-blue-800">Open</button></td></tr>;
-          return <tr key={rowId}><td className="px-4 py-3 font-semibold">{label(str(row, 'transactionType'))}</td><td className="px-4 py-3">{str(row, 'itemName')}</td><td className="px-4 py-3">{number(row, 'quantity')}</td><td className="px-4 py-3">{str(row, 'fromLocationName') || '—'}</td><td className="px-4 py-3">{str(row, 'toLocationName') || '—'}</td><td className="px-4 py-3">{str(row, 'performedByName') || date(get(row, 'performedAt'))}</td></tr>;
-        })}</tbody></table></div>}
-        {!loading && total > 20 && <footer className="flex items-center justify-between gap-3 border-t border-slate-200 px-4 py-3"><p className="text-xs text-slate-500">Showing {page * 20 + 1}–{Math.min((page + 1) * 20, total)} of {total}</p><div className="flex gap-2"><button type="button" disabled={page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold disabled:opacity-40 btn-tone btn-secondary">Previous</button><button type="button" disabled={(page + 1) * 20 >= total} onClick={() => setPage((current) => current + 1)} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold disabled:opacity-40 btn-tone btn-secondary">Next</button></div></footer>}
+      <DsFilterBar key={activeTab} search={filters.q} onSearch={(q) => update({ q })} searchLabel={activeTab === 'transactions' ? 'Reference / reason' : activeTab === 'requisitions' ? 'Search requisitions' : 'Search'}
+        placeholder={activeTab === 'items' ? 'Name, code, category, medication' : activeTab === 'balances' ? 'Item, code, location or batch' : 'Search records'} count={loading ? undefined : total} onClear={clearFilters}>
+        {activeTab === 'items' && <>
+          {choose('Item type', 'itemType', named(itemTypes))}
+          <label className="ds-field"><span>Category</span><input className="ds-input" value={filters.category} onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))} placeholder="Category contains" /></label>
+          {choose('Active', 'active', [{ value: 'true', label: 'Active' }, { value: 'false', label: 'Switched off' }])}
+          {choose('Medication link', 'medicationLinked', [{ value: 'true', label: 'Linked' }, { value: 'false', label: 'Not linked' }])}
+        </>}
+        {activeTab === 'batches' && chooseDate('Expiring by', 'expiringBefore')}
+        {activeTab === 'transactions' && <>
+          {choose('Transaction type', 'transactionType', named(['RECEIVE', 'ADJUSTMENT_IN', 'ADJUSTMENT_OUT', 'TRANSFER', 'REQUISITION_ISSUE', 'DISPENSE']))}
+          {choose('Item', 'itemId', itemOptions)}
+          {choose('Location', 'locationId', locOptions)}
+          {choose('Batch', 'batchId', batchOptions)}
+          {chooseDate('From date', 'dateFrom')}
+          {chooseDate('To date', 'dateTo')}
+        </>}
+        {activeTab === 'requisitions' && <>
+          {choose('Status', 'status', named(['DRAFT', 'SUBMITTED', 'APPROVED', 'PARTIALLY_FULFILLED', 'FULFILLED', 'REJECTED', 'CANCELLED']))}
+          {choose('Priority', 'priority', named(['LOW', 'NORMAL', 'HIGH']))}
+        </>}
+      </DsFilterBar>
+
+      <section aria-label={tabs.find((tab) => tab.id === activeTab)?.label} className="grid gap-2">
+        {loading ? <div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-500">Loading inventory…</div>
+          : rows.length === 0 ? <div className="rounded-xl border border-slate-200 bg-white"><DsEmpty title="Nothing matches">Change the search or the filters, or add a new record.</DsEmpty></div>
+            : activeTab === 'transactions' ? days.map((day) => <div key={day} className="grid gap-2"><h2 className="pt-2 text-sm font-semibold text-slate-600">{day}</h2>{rows.filter((row) => dayHeading(get(row, 'performedAt')) === day).map(listRow)}</div>)
+              : rows.map(listRow)}
+        {!loading && total > 20 && <div className="flex items-center justify-between gap-3 py-2"><p className="text-sm text-slate-600">Showing {page * 20 + 1}–{Math.min((page + 1) * 20, total)} of {total}</p><div className="flex gap-2"><DsButton size="sm" variant="secondary" disabled={page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>Previous</DsButton><DsButton size="sm" variant="secondary" disabled={(page + 1) * 20 >= total} onClick={() => setPage((current) => current + 1)}>Next</DsButton></div></div>}
       </section>
-
-      {activeTab === 'items' && itemDetailLoading && <section role="status" className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">Loading inventory item details…</section>}
-      {activeTab === 'items' && selectedItem && <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
-          <div><p className="text-xs font-semibold text-blue-800">Inventory item details</p><h2 className="mt-1 text-lg font-semibold text-slate-950">{str(selectedItem, 'name')} <span className="text-sm font-normal text-slate-500">{str(selectedItem, 'code')}</span></h2></div>
-          <div className="flex gap-2"><button type="button" onClick={viewItemTransactions} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 btn-tone btn-view">View transaction history</button>{permissions.has('inventory_items.update') && <button type="button" onClick={() => setDialog({ kind: 'item', row: selectedItem })} className="min-h-9 rounded-lg border border-blue-300 px-3 text-xs font-semibold text-blue-800 btn-tone btn-view">Edit item</button>}</div>
-        </header>
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[
-          ['Type / category', `${label(str(selectedItem, 'itemType'))}${str(selectedItem, 'category') ? ` · ${str(selectedItem, 'category')}` : ''}`],
-          ['Unit', str(selectedItem, 'unitOfMeasure') || '—'],
-          ['Linked medication', [str(selectedItem, 'medicationGenericName'), str(selectedItem, 'medicationBrandName')].filter(Boolean).join(' · ') || 'None'],
-          ['Tracking', `Batch ${get(selectedItem, 'trackBatch') === true ? 'on' : 'off'} · Expiry ${get(selectedItem, 'trackExpiry') === true ? 'on' : 'off'}`],
-          ['Reorder level', str(selectedItem, 'reorderLevel') || 'Not set'],
-          ['Minimum / maximum', `${str(selectedItem, 'minimumLevel') || '—'} / ${str(selectedItem, 'maximumLevel') || '—'}`],
-          ['Status', get(selectedItem, 'active') === false ? 'Inactive' : 'Active'],
-        ].map(([name, value]) => <div key={name}><dt className="text-sm font-semibold text-slate-700">{name}</dt><dd className="mt-1 text-sm text-slate-800">{value}</dd></div>)}</dl>
-        <div className="grid gap-3 sm:grid-cols-3">{[['Total on hand', 'totalOnHand'], ['Total reserved', 'totalReserved'], ['Total available', 'totalAvailable']].map(([name, key]) => <div key={key} className="rounded-lg border border-slate-200 px-4 py-3"><p className="text-sm font-semibold text-slate-700">{name}</p><p className="mt-1 text-lg font-semibold text-slate-950">{number(selectedItem, key)}</p></div>)}</div>
-        <div className="grid gap-5 xl:grid-cols-2">
-          <div><h3 className="text-sm font-semibold text-slate-900">Location balances</h3>{((selectedItem.locations as Row[] | undefined) ?? []).length === 0 ? <p className="mt-2 text-sm text-slate-500">No stock balances are recorded for this item.</p> : <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-xs"><thead className="text-slate-500"><tr>{['Location / facility', 'Batch', 'On hand', 'Reserved', 'Available'].map((name) => <th key={name} className="px-2 py-2 font-semibold">{name}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{((selectedItem.locations as Row[]) ?? []).map((balance) => <tr key={str(balance, 'id')}><td className="px-2 py-2">{str(balance, 'facilityName')} · {str(balance, 'inventoryLocationName')}</td><td className="px-2 py-2">{str(balance, 'batchNumber') || str(balance, 'lotNumber') || '—'}</td><td className="px-2 py-2">{number(balance, 'quantityOnHand')}</td><td className="px-2 py-2">{number(balance, 'quantityReserved')}</td><td className="px-2 py-2 font-semibold">{number(balance, 'availableQuantity')}</td></tr>)}</tbody></table></div>}</div>
-          <div><h3 className="text-sm font-semibold text-slate-900">Batches and expiry</h3>{((selectedItem.batches as Row[] | undefined) ?? []).length === 0 ? <p className="mt-2 text-sm text-slate-500">No batches are recorded for this item.</p> : <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[420px] text-left text-xs"><thead className="text-slate-500"><tr>{['Batch / lot', 'Expiry', 'Supplier', 'On hand'].map((name) => <th key={name} className="px-2 py-2 font-semibold">{name}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{((selectedItem.batches as Row[]) ?? []).map((batch) => <tr key={str(batch, 'id')}><td className="px-2 py-2">{str(batch, 'batchNumber') || '—'} / {str(batch, 'lotNumber') || '—'}</td><td className="px-2 py-2">{date(get(batch, 'expiryDate'))}</td><td className="px-2 py-2">{str(batch, 'supplierName') || '—'}</td><td className="px-2 py-2">{number(batch, 'totalOnHand')}</td></tr>)}</tbody></table></div>}</div>
-        </div>
-        <div><h3 className="text-sm font-semibold text-slate-900">Recent transactions</h3>{((selectedItem.recentTransactions as Row[] | undefined) ?? []).length === 0 ? <p className="mt-2 text-sm text-slate-500">No stock transactions are recorded for this item.</p> : <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[650px] text-left text-xs"><thead className="text-slate-500"><tr>{['Date', 'Type', 'Quantity', 'From', 'To', 'Performed by'].map((name) => <th key={name} className="px-2 py-2 font-semibold">{name}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{((selectedItem.recentTransactions as Row[]) ?? []).map((transaction) => <tr key={str(transaction, 'id')}><td className="px-2 py-2">{date(get(transaction, 'performedAt'))}</td><td className="px-2 py-2">{label(str(transaction, 'transactionType'))}</td><td className="px-2 py-2">{number(transaction, 'quantity')}</td><td className="px-2 py-2">{str(transaction, 'fromLocationName') || '—'}</td><td className="px-2 py-2">{str(transaction, 'toLocationName') || '—'}</td><td className="px-2 py-2">{str(transaction, 'performedByName') || str(transaction, 'performedByUsername') || '—'}</td></tr>)}</tbody></table></div>}</div>
-      </section>}
-
-      {activeTab === 'requisitions' && selectedReq && ['DRAFT', 'SUBMITTED'].includes(str(selectedReq, 'status')) && permissions.has('stock_requisitions.update') && permissions.has('stock_requisition_items.update') && <div className="flex justify-end"><button type="button" onClick={editRequisition} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 btn-tone btn-view">Edit requisition</button></div>}
-      {activeTab === 'requisitions' && selectedReq && <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4"><div><p className="text-xs font-semibold text-blue-800">Requisition details</p><h2 className="mt-1 text-lg font-semibold">{str(selectedReq, 'requestingDepartmentName')} · {label(str(selectedReq, 'status'))}</h2><p className="mt-1 text-xs text-slate-500">Source: {str(selectedReq, 'sourceLocationName')} · Priority: {label(str(selectedReq, 'priority'))}</p></div><div className="flex flex-wrap gap-2">{str(selectedReq, 'status') === 'DRAFT' && permissions.has('stock_requisitions.update') && <button onClick={() => void runRequisitionAction('submit')} className="min-h-9 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white btn-tone btn-confirm">Submit</button>}{str(selectedReq, 'status') === 'SUBMITTED' && permissions.has('stock_requisitions.approve') && permissions.has('stock_requisition_items.update') && <><button onClick={() => beginAction('approve')} className="min-h-9 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white btn-tone btn-confirm">Approve</button><button onClick={() => beginAction('reject')} className="min-h-9 rounded-lg border border-rose-300 px-3 text-xs font-semibold text-rose-800 btn-tone btn-danger">Reject</button></>}{['APPROVED', 'PARTIALLY_FULFILLED'].includes(str(selectedReq, 'status')) && permissions.has('stock_requisitions.fulfill') && permissions.has('stock_requisition_items.update') && <button onClick={() => beginAction('fulfill')} className="min-h-9 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white">Fulfill</button>}{['DRAFT', 'SUBMITTED', 'APPROVED'].includes(str(selectedReq, 'status')) && permissions.has('stock_requisitions.update') && <button onClick={() => beginAction('cancel')} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 btn-tone btn-danger">Cancel</button>}</div></div><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead className="text-sm text-slate-600"><tr><th className="py-2">Item</th><th className="py-2">Requested</th><th className="py-2">Approved</th><th className="py-2">Issued</th><th className="py-2">Source available</th></tr></thead><tbody className="divide-y divide-slate-100">{(selectedReq.items as Row[] ?? []).map((line) => <tr key={str(line, 'itemId', 'item_id')}><td className="py-2 font-medium">{str(line, 'itemName')} <span className="text-xs text-slate-500">{str(line, 'itemCode')}</span></td><td className="py-2">{number(line, 'quantityRequested', 'quantity_requested')} {str(line, 'unitOfMeasure')}</td><td className="py-2">{String(get(line, 'quantityApproved') ?? get(line, 'quantity_approved') ?? '—')}</td><td className="py-2">{number(line, 'quantityIssued', 'quantity_issued')}</td><td className="py-2">{number(line, 'sourceAvailable')}</td></tr>)}</tbody></table></div></section>}
+      {itemDetailLoading && <p role="status" className="text-sm text-slate-600">Loading inventory item details…</p>}
     </>}
 
-    {dialog && <ClinicalFormDialog title={dialog.kind === 'stock' ? `Record ${dialog.operation === 'receive' ? 'stock receipt' : dialog.operation === 'adjust' ? 'stock adjustment' : 'stock transfer'}` : `${dialog.row ? 'Update' : 'Create'} ${dialog.kind === 'item' ? 'inventory item' : dialog.kind === 'location' ? 'inventory location' : 'inventory batch'}`} description={dialog.kind === 'stock' ? 'Stock changes and audit history are committed together.' : ''} fields={fieldsForDialog()} initialValues={dialog.row ?? (dialog.kind === 'item' ? { itemType: 'OTHER', trackBatch: false, trackExpiry: false, active: true } : dialog.kind === 'location' ? { active: true } : {})} submitLabel="Save" busy={busy} onClose={() => setDialog(null)} onSubmit={saveDialog}/ >}
+    {activeTab === 'items' && selectedItem && !dialog && <DsDrawer title={str(selectedItem, 'name')} subtitle={str(selectedItem, 'code')} onClose={() => setSelectedItem(null)}
+      footer={<>{secondary('View transaction history', viewItemTransactions)}{permissions.has('inventory_items.update') && <DsButton size="sm" onClick={() => setDialog({ kind: 'item', row: selectedItem })}>Edit item</DsButton>}</>}>
+      <div className="space-y-5">
+        <DsDetailGrid items={[
+          { label: 'Type / category', value: `${label(str(selectedItem, 'itemType'))}${str(selectedItem, 'category') ? ` · ${str(selectedItem, 'category')}` : ''}` },
+          { label: 'Unit', value: str(selectedItem, 'unitOfMeasure') || '—' },
+          { label: 'Linked medication', value: [str(selectedItem, 'medicationGenericName'), str(selectedItem, 'medicationBrandName')].filter(Boolean).join(' · ') || 'None' },
+          { label: 'Tracking', value: `Batch ${get(selectedItem, 'trackBatch') === true ? 'on' : 'off'} · Expiry ${get(selectedItem, 'trackExpiry') === true ? 'on' : 'off'}` },
+          { label: 'Reorder level', value: str(selectedItem, 'reorderLevel') || 'Not set' },
+          { label: 'Minimum / maximum', value: `${str(selectedItem, 'minimumLevel') || '—'} / ${str(selectedItem, 'maximumLevel') || '—'}` },
+          { label: 'Status', value: activeBadge(selectedItem) },
+          { label: 'Total on hand', value: number(selectedItem, 'totalOnHand') },
+          { label: 'Total reserved', value: number(selectedItem, 'totalReserved') },
+          { label: 'Total available', value: <strong>{number(selectedItem, 'totalAvailable')}</strong> },
+        ]} />
+        {subRows('Location balances', 'No stock balances are recorded for this item.', ((selectedItem.locations as Row[] | undefined) ?? []).map((balance) => <DsListRow key={str(balance, 'id')} title={`${str(balance, 'facilityName')} · ${str(balance, 'inventoryLocationName')}`} meta={[(str(balance, 'batchNumber') || str(balance, 'lotNumber')) && `Batch ${str(balance, 'batchNumber') || str(balance, 'lotNumber')}`, `On hand ${number(balance, 'quantityOnHand')}`, `Reserved ${number(balance, 'quantityReserved')}`]} action={<Quantity label="Available" value={number(balance, 'availableQuantity')} />} />))}
+        {subRows('Batches and expiry', 'No batches are recorded for this item.', ((selectedItem.batches as Row[] | undefined) ?? []).map((batch) => <DsListRow key={str(batch, 'id')} title={`${str(batch, 'batchNumber') || '—'} / ${str(batch, 'lotNumber') || '—'}`} meta={[`Expiry ${date(get(batch, 'expiryDate'))}`, str(batch, 'supplierName')]} action={<Quantity label="On hand" value={number(batch, 'totalOnHand')} />} />))}
+        {subRows('Recent transactions', 'No stock transactions are recorded for this item.', ((selectedItem.recentTransactions as Row[] | undefined) ?? []).map((transaction) => <DsListRow key={str(transaction, 'id')} tone={typeTone(str(transaction, 'transactionType'))} title={dayHeading(get(transaction, 'performedAt'))} badge={<DsBadge tone={typeTone(str(transaction, 'transactionType'))}>{label(str(transaction, 'transactionType'))}</DsBadge>} meta={[str(transaction, 'fromLocationName') && `From ${str(transaction, 'fromLocationName')}`, str(transaction, 'toLocationName') && `To ${str(transaction, 'toLocationName')}`, str(transaction, 'performedByName') || str(transaction, 'performedByUsername')]} action={<SignedQuantity row={transaction} />} />))}
+      </div>
+    </DsDrawer>}
 
-    {reqCreate && !editingReqId && <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-3 sm:p-6"><section role="dialog" aria-modal="true" className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl"><header className="border-b border-slate-200 px-5 py-4"><h2 className="text-lg font-semibold">Create stock requisition</h2><p className="mt-1 text-sm text-slate-600">Creates a draft; submission and approval happen through the requisition lifecycle.</p></header><form onSubmit={(event) => void createRequisition(event)} className="space-y-4 p-5"><div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium">Requesting department<select required value={reqDepartmentId} onChange={(event) => setReqDepartmentId(event.target.value)} className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3">{[<option key="" value="">Select department</option>, ...departmentOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)]}</select></label><label className="text-sm font-medium">Source inventory location<select required value={reqLocationId} onChange={(event) => setReqLocationId(event.target.value)} className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3">{[<option key="" value="">Select location</option>, ...locOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)]}</select></label><label className="text-sm font-medium">Priority<select value={reqPriority} onChange={(event) => setReqPriority(event.target.value)} className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3">{['LOW', 'NORMAL', 'HIGH'].map((value) => <option key={value} value={value}>{label(value)}</option>)}</select></label><label className="text-sm font-medium sm:col-span-2">Notes<textarea value={reqNotes} onChange={(event) => setReqNotes(event.target.value)} rows={2} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2"/></label></div><div className="rounded-lg border border-slate-200 p-3"><p className="text-sm font-semibold">Requested items</p><div className="mt-2 grid gap-2 sm:grid-cols-[1fr_140px_auto]"><select value={reqLineItem} onChange={(event) => setReqLineItem(event.target.value)} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3"><option value="">Select item</option>{itemOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><input type="number" min="0.000001" step="any" value={reqLineQuantity} onChange={(event) => setReqLineQuantity(event.target.value)} className="min-h-10 rounded-lg border border-slate-300 px-3"/><button type="button" onClick={addReqLine} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-semibold btn-tone btn-confirm">Add item</button></div>{reqLines.length > 0 && <ul className="mt-3 divide-y divide-slate-100">{reqLines.map((line, index) => <li key={`${line.itemId}-${index}`} className="flex justify-between py-2 text-sm"><span>{itemOptions.find((option) => option.value === line.itemId)?.label}</span><span>{line.quantityRequested} <button type="button" onClick={() => setReqLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="ml-2 text-rose-700">Remove</button></span></li>)}</ul>}</div>{error && <p role="alert" className="text-sm text-rose-800">{error}</p>}<footer className="flex justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" onClick={() => setReqCreate(false)} className="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold btn-tone btn-secondary">Close</button><button disabled={busy || reqLines.length === 0} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white disabled:opacity-50 btn-tone btn-confirm">{busy ? 'Creating…' : 'Create draft'}</button></footer></form></section></div>}
+    {activeTab === 'requisitions' && selectedReq && !reqCreate && !action && <DsDrawer title={str(selectedReq, 'requestingDepartmentName') || 'Requisition'} subtitle={`Source: ${str(selectedReq, 'sourceLocationName')} · Priority: ${label(str(selectedReq, 'priority'))}`} onClose={() => setSelectedReq(null)}
+      footer={<>
+        {['DRAFT', 'SUBMITTED'].includes(reqStatus) && permissions.has('stock_requisitions.update') && permissions.has('stock_requisition_items.update') && secondary('Edit requisition', editRequisition)}
+        {['DRAFT', 'SUBMITTED', 'APPROVED'].includes(reqStatus) && permissions.has('stock_requisitions.update') && secondary('Cancel', () => beginAction('cancel'))}
+        {reqStatus === 'SUBMITTED' && permissions.has('stock_requisitions.approve') && permissions.has('stock_requisition_items.update') && <><DsButton size="sm" variant="danger" onClick={() => beginAction('reject')}>Reject</DsButton><DsButton size="sm" onClick={() => beginAction('approve')}>Approve</DsButton></>}
+        {reqStatus === 'DRAFT' && permissions.has('stock_requisitions.update') && <DsButton size="sm" disabled={busy} onClick={() => void runRequisitionAction('submit')}>Submit</DsButton>}
+        {['APPROVED', 'PARTIALLY_FULFILLED'].includes(reqStatus) && permissions.has('stock_requisitions.fulfill') && permissions.has('stock_requisition_items.update') && <DsButton size="sm" onClick={() => beginAction('fulfill')}>Fulfill</DsButton>}
+      </>}>
+      {drawerError}
+      <div className="space-y-5">
+        <DsStatusBadge status={reqStatus} />
+        <DsFlow label="Requisition progress" steps={REQUISITION_STEPS.map((title, i) => ({ title, done: i <= requisitionStep(selectedReq), current: i === requisitionStep(selectedReq) + 1 && !['REJECTED', 'CANCELLED'].includes(reqStatus) }))} />
+        {subRows('Requested items', 'No items.', ((selectedReq.items as Row[] | undefined) ?? []).map((line) => <DsListRow key={str(line, 'itemId', 'item_id')} title={str(line, 'itemName')}
+          meta={[str(line, 'itemCode'), `Requested ${number(line, 'quantityRequested', 'quantity_requested')} ${str(line, 'unitOfMeasure')}`, `Approved ${String(get(line, 'quantityApproved') ?? get(line, 'quantity_approved') ?? '—')}`, `Issued ${number(line, 'quantityIssued', 'quantity_issued')}`]}
+          action={<Quantity label="Source available" value={number(line, 'sourceAvailable')} />} />))}
+      </div>
+    </DsDrawer>}
+
+    {reqCreate && <DsDrawer title={editingReqId ? 'Edit requisition' : 'Create stock requisition'} subtitle={editingReqId ? `Update priority, notes, or requested quantities while the requisition is ${label(reqStatus).toLowerCase()}.` : 'Creates a draft. Submit it afterwards for approval.'} onClose={closeRequisitionForm}>
+      {drawerError}
+      <form onSubmit={(event) => void createRequisition(event)} className="space-y-4">
+        {editingReqId ? <p className="text-sm text-slate-700">{str(selectedReq, 'requestingDepartmentName')} · Source: {str(selectedReq, 'sourceLocationName')}</p> : <>
+          <label className="ds-field"><span>Requesting department</span><select required value={reqDepartmentId} onChange={(event) => setReqDepartmentId(event.target.value)} className="ds-select"><option value="">Select department</option>{departmentOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+          <label className="ds-field"><span>Source inventory location</span><select required value={reqLocationId} onChange={(event) => setReqLocationId(event.target.value)} className="ds-select"><option value="">Select location</option>{locOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+        </>}
+        <label className="ds-field"><span>Priority</span><select value={reqPriority} onChange={(event) => setReqPriority(event.target.value)} className="ds-select">{['LOW', 'NORMAL', 'HIGH'].map((value) => <option key={value} value={value}>{label(value)}</option>)}</select></label>
+        <label className="ds-field"><span>Notes</span><textarea value={reqNotes} onChange={(event) => setReqNotes(event.target.value)} rows={2} className="ds-input" /></label>
+        <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+          <p className="text-sm font-semibold">Requested items</p>
+          <select aria-label="Item" value={reqLineItem} onChange={(event) => setReqLineItem(event.target.value)} className="ds-select"><option value="">Select item</option>{itemOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+          <div className="flex gap-2"><input aria-label="Quantity" type="number" min="0.000001" step="any" value={reqLineQuantity} onChange={(event) => setReqLineQuantity(event.target.value)} className="ds-input" />{secondary('Add item', addReqLine)}</div>
+          {reqLines.length > 0 && <ul className="divide-y divide-slate-100">{reqLines.map((line, index) => <li key={`${line.itemId}-${index}`} className="flex justify-between gap-2 py-2 text-sm"><span>{itemOptions.find((option) => option.value === line.itemId)?.label}</span><span>{line.quantityRequested} <button type="button" onClick={() => setReqLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="ml-2 text-rose-700">Remove</button></span></li>)}</ul>}
+        </div>
+        <DsButton type="submit" disabled={busy || reqLines.length === 0}>{busy ? 'Saving…' : editingReqId ? 'Save changes' : 'Create draft'}</DsButton>
+      </form>
+    </DsDrawer>}
+
+    {dialog && <ClinicalFormDialog drawer title={dialog.kind === 'stock' ? `Record ${dialog.operation === 'receive' ? 'stock receipt' : dialog.operation === 'adjust' ? 'stock adjustment' : 'stock transfer'}` : `${dialog.row ? 'Update' : 'Create'} ${dialog.kind === 'item' ? 'inventory item' : dialog.kind === 'location' ? 'inventory location' : 'inventory batch'}`} description={dialog.kind === 'stock' ? 'Stock changes and audit history are committed together.' : ''} fields={fieldsForDialog()} initialValues={dialog.row ?? (dialog.kind === 'item' ? { itemType: 'OTHER', trackBatch: false, trackExpiry: false, active: true } : dialog.kind === 'location' ? { active: true } : {})} submitLabel="Save" busy={busy} onClose={() => setDialog(null)} onSubmit={saveDialog} />}
 
     {action && selectedReq && action !== 'reject' && action !== 'cancel' && <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-3 sm:p-6"><section role="dialog" aria-modal="true" className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl"><header className="border-b border-slate-200 px-5 py-4"><h2 className="text-lg font-semibold">{action === 'approve' ? 'Approve requisition quantities' : 'Fulfill requisition'}</h2><p className="mt-1 text-sm text-slate-600">{action === 'fulfill' ? 'Issued quantities are transferred from the source to the department inventory location.' : 'Set an approved quantity for each requested item.'}</p></header><div className="space-y-3 p-5">{actionLines.map((line, index) => { const item = (selectedReq.items as Row[] ?? []).find((row) => str(row, 'itemId', 'item_id') === line.itemId); const choices = (lookups.inventoryItems ?? []).find((row) => str(row, 'id') === line.itemId); const canSelectBatch = get(choices ?? {}, 'trackBatch') === true || get(choices ?? {}, 'trackExpiry') === true; return <div key={line.itemId} className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-[1fr_130px_1fr]"><div><p className="text-sm font-semibold">{str(item, 'itemName')} <span className="font-normal text-slate-500">{str(item, 'unitOfMeasure')}</span></p><p className="mt-1 text-xs text-slate-500">Requested {number(item, 'quantityRequested', 'quantity_requested')} · Approved {number(item, 'quantityApproved', 'quantity_approved')} · Issued {number(item, 'quantityIssued', 'quantity_issued')}</p></div><label className="text-xs font-semibold text-slate-600">{action === 'approve' ? 'Approved quantity' : 'Issue quantity'}<input type="number" min="0" step="any" value={line.quantity} onChange={(event) => setActionLines((current) => current.map((row, i) => i === index ? { ...row, quantity: Number(event.target.value) } : row))} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm"/></label>{action === 'fulfill' && <div className="space-y-2"><label className="block text-xs font-semibold text-slate-600">Batch {canSelectBatch ? '(required)' : '(if applicable)'}<select value={line.batchId} onChange={(event) => setActionLines((current) => current.map((row, i) => i === index ? { ...row, batchId: event.target.value } : row))} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm"><option value="">Select batch</option>{batchRows.filter((batch) => str(batch, 'itemId', 'item_id') === line.itemId).map((batch) => <option key={str(batch, 'id')} value={str(batch, 'id')}>{str(batch, 'batchNumber') || str(batch, 'lotNumber')} · exp {date(get(batch, 'expiryDate'))}</option>)}</select></label><input aria-label="Why not the oldest expiry first?" placeholder="Why not the oldest expiry first? (only if you chose a later batch)" value={line.reason} onChange={(event) => setActionLines((current) => current.map((row, i) => i === index ? { ...row, reason: event.target.value } : row))} className="min-h-10 w-full rounded-lg border border-slate-300 px-2 text-sm"/></div>}</div>; })}</div><footer className="flex justify-end gap-2 border-t border-slate-100 px-5 py-4"><button type="button" disabled={busy} onClick={() => setAction(null)} className="min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold btn-tone btn-danger">Cancel</button><button type="button" disabled={busy} onClick={() => void runRequisitionAction(action)} className="min-h-10 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white disabled:opacity-50 btn-tone btn-confirm">{busy ? 'Saving…' : action === 'approve' ? 'Approve' : 'Issue selected quantities'}</button></footer></section></div>}
     {(action === 'reject' || action === 'cancel') && <ClinicalFormDialog title={`${label(action)} requisition`} description="A reason is optional and will be included in the audit record." fields={[{ name: 'reason', label: 'Reason', type: 'textarea' }]} submitLabel={label(action)} busy={busy} onClose={() => setAction(null)} onSubmit={(values) => runRequisitionAction(action, values)}/>}
