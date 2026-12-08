@@ -1,5 +1,5 @@
 'use client';
-import { DsPage, DsPageHeader } from '@/components/ui/ds';
+import { DsBadge, DsButton, DsDetailGrid, DsDrawer, DsEmpty, DsFilterBar, DsListRow, DsPage, DsPageHeader, DsStatusBadge, type DsRail } from '@/components/ui/ds';
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -9,7 +9,7 @@ import { isActiveAllergy, matchingAllergies, type AllergyRecord } from '@/lib/al
 import { Icon } from '@/components/ui/icon';
 import { isMedicationRequestEligibleForDispense } from '@/modules/medication-dispenses/medication-dispense.rules';
 import { humanizeLabel } from '@/lib/labels';
-import { RevealMarker } from '@/components/ui/use-reveal';
+import { formatMrn } from '@/lib/mrn';
 import { useOpenFromUrl } from '@/components/ui/record-link';
 import { ROUTES, DISPENSE_UNITS, optionsFor } from '@/lib/form-options';
 
@@ -103,20 +103,36 @@ function recordTitle(tab: PharmacyTab, row: Row) {
   return medication || text(row, 'prescriptionNumber', 'prescription_number') || 'Medication administration';
 }
 
-function recordSummary(tab: PharmacyTab, row: Row) {
-  if (tab === 'catalog') return [text(row, 'code'), text(row, 'brandName', 'brand_name'), text(row, 'dosageForm', 'dosage_form'), getActive(row) ? 'Active' : 'Inactive'].filter(Boolean).join(' · ');
-  const patient = text(row, 'patientName', 'patient_name') || 'Patient details unavailable';
-  const status = text(row, 'status');
-  const time = tab === 'orders'
-    ? formatDate(value(row, 'authoredAt', 'authored_at'))
-    : tab === 'dispenses'
-      ? formatDate(value(row, 'dispensedAt', 'dispensed_at'))
-      : formatDate(value(row, 'administeredAt', 'administered_at'));
-  return [patient, status ? formatLabel(status) : '', time].filter(Boolean).join(' · ');
-}
-
 function getActive(row: Row) {
   return row.active !== false;
+}
+
+// Stored values differ per list, so each tab offers the statuses it really has.
+const statusOptions: Record<Exclude<PharmacyTab, 'catalog'>, [string, string][]> = {
+  orders: [['active', 'Active'], ['completed', 'Completed'], ['cancelled', 'Cancelled'], ['on-hold', 'On hold']],
+  dispenses: [['active', 'Active'], ['completed', 'Completed'], ['cancelled', 'Cancelled'], ['on-hold', 'On hold']],
+  administrations: [['completed', 'Completed'], ['cancelled', 'Cancelled'], ['held', 'On hold'], ['partial', 'Partial'], ['not_given', 'Not given'], ['refused', 'Refused']],
+};
+
+const medicineName = (row: Row) => [text(row, 'medicationGenericName', 'medication_generic_name'), text(row, 'medicationStrength', 'medication_strength')].filter(Boolean).join(' ') || 'Medication';
+const patientNameOf = (row: Row) => text(row, 'patientName', 'patient_name') || 'Patient details unavailable';
+const amount = (row: Row, quantity: string[], unit: string[]) => [text(row, ...quantity), text(row, ...unit)].filter(Boolean).join(' ');
+const canDispense = (row: Row) => isMedicationRequestEligibleForDispense({ status: value(row, 'status'), intent: value(row, 'intent') });
+
+function rail(row: Row, notPaid: boolean): DsRail {
+  const status = text(row, 'status');
+  if (status === 'completed') return 'good';
+  if (notPaid || status === 'on-hold' || status === 'held' || status === 'partial') return 'warn';
+  if (status === 'refused' || status === 'not_given') return 'bad';
+  return status === 'active' ? 'info' : 'neutral';
+}
+
+/** "6 of 10 given" with a small bar. Nothing when no quantity was prescribed. */
+function GivenProgress({ row }: { row: Row }) {
+  const prescribed = Number(value(row, 'quantityPrescribed', 'quantity_prescribed'));
+  if (!(prescribed > 0)) return null;
+  const given = Number(value(row, 'dispensedQuantity', 'dispensed_quantity') ?? 0) || 0;
+  return <span className="inline-flex items-center gap-2 align-middle">{Number(given.toFixed(3))} of {Number(prescribed.toFixed(3))} given<progress className="h-1.5 w-20 accent-emerald-700" max={prescribed} value={Math.min(given, prescribed)} aria-label="Quantity given" /></span>;
 }
 
 const detailFields: Record<PharmacyTab, [string, string[]][]> = {
@@ -166,7 +182,7 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
   const [page, setPage] = useState(0);
   const [patientId, setPatientId] = useState(initialPatientId);
   const [filters, setFilters] = useState({ term: '', code: '', status: '', active: '' });
-  const [appliedFilters, setAppliedFilters] = useState(filters);
+  const [codeText, setCodeText] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [list, setList] = useState<LoadState>({ status: 'loading', rows: [], total: 0, message: '' });
   const [selectedId, setSelectedId] = useState(initialRecordId);
@@ -186,18 +202,18 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
   const listPath = useMemo(() => {
     const params = new URLSearchParams({ limit: String(pageSize), offset: String(page * pageSize) });
     if (activeTab === 'catalog') {
-      if (appliedFilters.term) params.set('genericName', appliedFilters.term);
-      if (appliedFilters.code) params.set('code', appliedFilters.code);
-      if (appliedFilters.active) params.set('active', appliedFilters.active);
+      if (filters.term) params.set('genericName', filters.term);
+      if (filters.code) params.set('code', filters.code);
+      if (filters.active) params.set('active', filters.active);
     } else {
       if (patientId) params.set('patientId', patientId);
-      if (appliedFilters.status) params.set('status', appliedFilters.status);
-      if (activeTab === 'orders' && appliedFilters.term) params.set('prescriptionNumber', appliedFilters.term);
-      if (activeTab === 'dispenses' && appliedFilters.term) params.set('lotNumber', appliedFilters.term);
-      if (activeTab === 'administrations' && appliedFilters.term) params.set('route', appliedFilters.term);
+      if (filters.status) params.set('status', filters.status);
+      if (activeTab === 'orders' && filters.term) params.set('prescriptionNumber', filters.term);
+      if (activeTab === 'dispenses' && filters.term) params.set('lotNumber', filters.term);
+      if (activeTab === 'administrations' && filters.term) params.set('route', filters.term);
     }
     return `${endpoints[activeTab]}?${params.toString()}`;
-  }, [activeTab, appliedFilters, page, patientId]);
+  }, [activeTab, filters, page, patientId]);
 
   useEffect(() => {
     if (!canRead || !token) return;
@@ -226,26 +242,43 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     return () => { current = false; };
   }, [activeTab, detailRefreshKey, permissions, selectedId, selectedTab, token]);
 
-  // Note 123: search while typing (a short pause), like the other pages; no Apply filters button.
-  useEffect(() => {
-    if (JSON.stringify(filters) === JSON.stringify(appliedFilters)) return;
-    const timer = window.setTimeout(() => { setAppliedFilters(filters); setPage(0); setRefreshKey((current) => current + 1); }, 350);
-    return () => window.clearTimeout(timer);
-  }, [filters, appliedFilters]);
-
   // Note 125: show whether the prescription is paid, so it is clear why "Allow without payment" appears.
-  const [payState, setPayState] = useState<{ id: string; state: string } | null>(null);
-  function applyFilters(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const [payStates, setPayStates] = useState<Record<string, string>>({});
+  function updateFilters(patch: Partial<typeof filters>) {
     setList({ status: 'loading', rows: [], total: 0, message: '' });
-    setAppliedFilters(filters);
+    setFilters((current) => ({ ...current, ...patch }));
     setPage(0);
     setRefreshKey((current) => current + 1);
+  }
+
+  function clearFilters() {
+    setCodeText('');
+    setPatientId('');
+    updateFilters({ term: '', code: '', status: '', active: '' });
+  }
+
+  // The catalog code box also filters while typing.
+  useEffect(() => {
+    if (codeText === filters.code) return;
+    const timer = window.setTimeout(() => {
+      setList({ status: 'loading', rows: [], total: 0, message: '' });
+      setFilters((current) => ({ ...current, code: codeText }));
+      setPage(0);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [codeText, filters.code]);
+
+  function closeRecord() {
+    setSelectedId('');
+    setSelectedRow(null);
+    setDetail({ status: 'idle', row: null, message: '' });
   }
 
   function changeTab(tab: PharmacyTab) {
     setActiveTab(tab);
     setPage(0);
+    setCodeText('');
+    setFilters({ term: '', code: '', status: '', active: '' });
     setSelectedId('');
     setSelectedRow(null);
     setDetail({ status: 'idle', row: null, message: '' });
@@ -361,14 +394,25 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
   }
 
   const record = detail.row ?? selectedRow;
-  const recordId = record && activeTab === 'orders' ? text(record, 'id') : '';
+  // Pay status of every order that can still be dispensed (rows on screen and the open one).
+  const payIds = activeTab === 'orders' && permissions.has('medication_dispenses.read')
+    ? [...new Set([...list.rows, ...(record && selectedTab === 'orders' ? [record] : [])].filter(canDispense).map((row) => text(row, 'id')).filter(Boolean))].join(',')
+    : '';
   useEffect(() => {
-    if (!recordId || !token) return;
+    if (!payIds || !token) return;
     let live = true;
-    apiRequest<{ state: string }>(`/api/v1/billing/prescriptions/${encodeURIComponent(recordId)}/pay-status`, token).then((s) => { if (live) setPayState({ id: recordId, state: s.state }); }, () => { if (live) setPayState({ id: recordId, state: 'unknown' }); });
+    const queue = payIds.split(',');
+    // Four at a time: each check also refreshes the patient's charges.
+    const next = async () => {
+      for (let id = queue.shift(); id && live; id = queue.shift()) {
+        const state = await apiRequest<{ state: string }>(`/api/v1/billing/prescriptions/${encodeURIComponent(id)}/pay-status`, token).then((r) => r.state, () => 'unknown');
+        if (live) setPayStates((current) => ({ ...current, [id as string]: state }));
+      }
+    };
+    void Promise.all([next(), next(), next(), next()]);
     return () => { live = false; };
-  }, [recordId, token]);
-  const notPaid = payState?.id === recordId && payState.state === 'not_paid';
+  }, [payIds, token]);
+  const isNotPaid = (row: Row) => canDispense(row) && payStates[text(row, 'id')] === 'not_paid';
   const recordPatientId = text(record, 'patientId', 'patient_id');
   const recordEncounterId = text(record, 'encounterId', 'encounter_id');
   const status = text(record, 'status');
@@ -413,12 +457,42 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     if (!allowFor) return;
     try {
       await apiRequest('/api/v1/billing/clearances', token, { method: 'POST', body: JSON.stringify({ entityType: 'medication_request', entityId: text(allowFor, 'id'), reason: reason.trim() }) });
+      setPayStates((current) => ({ ...current, [text(allowFor, 'id')]: 'ok' }));
       setToast('This prescription may be dispensed without payment. The reason is recorded.'); setAllowFor(null);
     } catch (error) { setToast(error instanceof Error ? error.message : 'Could not allow dispensing without payment.'); }
   }
 
-  return <DsPage area="clinical" className="mx-auto max-w-7xl space-y-5 p-4 pb-12 sm:p-6 lg:p-8">
+  const mayDispense = permissions.has('medication_dispenses.create');
+  const dialogOpen = Boolean(catalogDialog || transitionDialog || dispenseDialog || allowFor);
+  const drawerOpen = Boolean(selectedId) && selectedTab === activeTab && canRead && Boolean(token) && !dialogOpen;
+  const orderActions = (row: Row) => activeTab === 'orders' && canDispense(row) && (mayDispense || isNotPaid(row)) ? <div className="flex flex-wrap justify-end gap-2">
+    {mayDispense && <DsButton size="sm" onClick={() => void openDispenseDialog(row)}>Record dispense</DsButton>}
+    {isNotPaid(row) && <DsButton size="sm" variant="secondary" onClick={() => setAllowFor(row)}>Allow without payment</DsButton>}
+  </div> : null;
+
+  function listRow(row: Row, index: number) {
+    const id = text(row, 'id') || String(index);
+    const open = () => openRecord(row);
+    if (activeTab === 'catalog') return <DsListRow key={id} tone={getActive(row) ? 'good' : 'neutral'} onOpen={open} title={recordTitle('catalog', row)}
+      badge={<DsBadge tone={getActive(row) ? 'good' : 'neutral'}>{getActive(row) ? 'Active' : 'Switched off'}</DsBadge>}
+      meta={[text(row, 'code'), text(row, 'dosageForm', 'dosage_form'), text(row, 'strength')]} />;
+    if (activeTab === 'orders') return <DsListRow key={id} tone={rail(row, isNotPaid(row))} onOpen={open}
+      title={[text(row, 'prescriptionNumber', 'prescription_number') || 'Medication order', patientNameOf(row), formatMrn(value(row, 'medicalRecordNumber', 'medical_record_number'))].join(' · ')}
+      badge={<><DsStatusBadge status={text(row, 'status')} />{(text(row, 'status') === 'completed' || remainingToDispense(row) === 0) && <DsBadge tone="good">Fully dispensed</DsBadge>}{isNotPaid(row) && <DsBadge tone="warn">Not paid</DsBadge>}</>}
+      meta={[medicineName(row), text(row, 'doseText', 'dose_text') || amount(row, ['doseQuantity', 'dose_quantity'], ['doseUnit', 'dose_unit']), Number(value(row, 'quantityPrescribed', 'quantity_prescribed')) > 0 ? <GivenProgress row={row} /> : null]}
+      action={orderActions(row)} />;
+    const dispensed = activeTab === 'dispenses';
+    return <DsListRow key={id} tone={rail(row, false)} onOpen={open} title={`${medicineName(row)} · ${patientNameOf(row)}`}
+      badge={text(row, 'status') ? <DsStatusBadge status={text(row, 'status')} /> : null}
+      meta={[dispensed ? amount(row, ['quantity'], ['unit']) : amount(row, ['doseQuantity', 'dose_quantity'], ['doseUnit', 'dose_unit']),
+        formatDate(dispensed ? value(row, 'dispensedAt', 'dispensed_at') : value(row, 'administeredAt', 'administered_at')),
+        dispensed ? text(row, 'dispensedByStaffName', 'dispensed_by_staff_name') : text(row, 'administeredByStaffName', 'administered_by_staff_name')]} />;
+  }
+
+  const linkClass = 'ds-btn ds-btn-secondary ds-btn-sm';
+  return <DsPage area="clinical" className="space-y-5">
     <DsPageHeader title="Pharmacy & Medication Management" description="Manage the organization medication catalog and review patient orders, dispenses, and administrations from the existing clinical records." icon="medication" actions={<><div className="flex flex-wrap gap-2">
+        {activeTab === 'catalog' && permissions.has('medications.create') && <button type="button" onClick={() => setCatalogDialog({ mode: 'create' })} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-blue-700 px-3.5 text-sm font-semibold text-white"><Icon name="plus" size={16}/>Add medication</button>}
         {permissions.has('medication_requests.create') && permissions.has('patients.read') && <Link href="/clinical" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-blue-700 px-3.5 text-sm font-semibold text-white hover:bg-blue-800"><Icon name="plus" size={16}/>New medication order</Link>}
         {permissions.has('patients.read') && <Link href="/patients" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Find a patient</Link>}
         {permissions.has('inventory_items.read') && <Link href="/pharmacy?tab=inventory" className="inline-flex min-h-10 items-center rounded-lg border border-blue-300 px-3.5 text-sm font-semibold text-blue-800 hover:bg-blue-50">Inventory &amp; requisitions</Link>}
@@ -433,81 +507,50 @@ export function PharmacyWorkspace({ initialTab, initialPatientId = '', initialRe
     {toast && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900">{toast}</p>}
 
     {!token ? <section className="rounded-xl border border-amber-200 bg-amber-50 p-5" role="status"><h2 className="font-semibold text-amber-950">Sign in to use Pharmacy</h2><p className="mt-1 text-sm text-amber-900">Your session is not available. Sign in again to load medication records.</p></section> : !canRead ? <section className="rounded-xl border border-amber-200 bg-amber-50 p-5" role="status"><h2 className="font-semibold text-amber-950">Read access is unavailable</h2><p className="mt-1 text-sm text-amber-900">Your account does not have permission to view this medication section.</p></section> : <>
-      <form onSubmit={applyFilters} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-end">
-        <div className="min-w-0 flex-1">
-          <label htmlFor="pharmacy-search" className="text-sm font-semibold text-slate-700">{activeTab === 'catalog' ? 'Search generic name' : activeTab === 'orders' ? 'Prescription number or patient' : activeTab === 'dispenses' ? 'Lot number or patient' : 'Route'}</label>
-          <input id="pharmacy-search" value={filters.term} onChange={(event) => setFilters((current) => ({ ...current, term: event.target.value }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" placeholder={activeTab === 'catalog' ? 'Search the medication catalog' : activeTab === 'orders' || activeTab === 'dispenses' ? 'Patient name, phone digits, MRN or number' : 'Filter records'} />
-        </div>
+      <DsFilterBar key={activeTab} search={filters.term} onSearch={(term) => updateFilters({ term })}
+        searchLabel={activeTab === 'catalog' ? 'Search generic name' : activeTab === 'orders' ? 'Prescription number or patient' : activeTab === 'dispenses' ? 'Lot number or patient' : 'Route'}
+        placeholder={activeTab === 'catalog' ? 'Search the medication catalog' : activeTab === 'administrations' ? 'Filter by route' : 'Patient name, phone digits, MRN or number'}
+        count={list.status === 'ready' ? list.total : undefined} onClear={clearFilters}>
         {activeTab === 'catalog' ? <>
-          <div className="min-w-0 flex-1">
-            <label htmlFor="pharmacy-code" className="text-sm font-semibold text-slate-700">Catalog code</label>
-            <input id="pharmacy-code" value={filters.code} onChange={(event) => setFilters((current) => ({ ...current, code: event.target.value }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" placeholder="Code contains" />
-          </div>
-          <label className="block text-sm font-semibold text-slate-700">Availability
-            <select value={filters.active} onChange={(event) => setFilters((current) => ({ ...current, active: event.target.value }))} className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900">
-              <option value="">All catalog items</option><option value="true">Active</option><option value="false">Inactive</option>
-            </select>
-          </label>
-        </> : <div className="min-w-0 flex-1">
-          <label htmlFor="pharmacy-status" className="text-sm font-semibold text-slate-700">Status</label>
-          <input id="pharmacy-status" value={filters.status} onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value }))} className="mt-1.5 min-h-10 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" placeholder="Exact stored status" />
-        </div>}
+          <label className="ds-field"><span>Catalog code</span><input className="ds-input" value={codeText} onChange={(event) => setCodeText(event.target.value)} placeholder="Code contains" /></label>
+          <label className="ds-field"><span>Availability</span><select className="ds-select" value={filters.active} onChange={(event) => updateFilters({ active: event.target.value })}><option value="">All catalog items</option><option value="true">Active</option><option value="false">Switched off</option></select></label>
+        </> : <label className="ds-field"><span>Status</span><select className="ds-select" value={filters.status} onChange={(event) => updateFilters({ status: event.target.value })}><option value="">All statuses</option>{statusOptions[activeTab].map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>}
+      </DsFilterBar>
 
-        {patientId && <button type="button" onClick={() => { setPatientId(''); setPage(0); setList({ status: 'loading', rows: [], total: 0, message: '' }); }} className="min-h-10 rounded-lg px-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 btn-tone btn-secondary">Clear patient filter</button>}
-      </form>
-
-      <section className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.8fr)]">
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3.5 sm:px-5">
-            <div><h2 className="font-semibold text-slate-950">{tabMeta[activeTab].label}</h2><p className="mt-0.5 text-xs text-slate-500">{tabMeta[activeTab].description}</p></div>
-            {activeTab === 'catalog' && permissions.has('medications.create') && <button type="button" onClick={() => setCatalogDialog({ mode: 'create' })} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm"><Icon name="plus" size={15}/>Add medication</button>}
-            {activeTab === 'orders' && permissions.has('medication_requests.create') && permissions.has('patients.read') && <Link href="/clinical" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-blue-300 px-3 text-xs font-semibold text-blue-800 hover:bg-blue-50"><Icon name="plus" size={15}/>New order</Link>}
-          </div>
-          {list.status === 'loading' ? <div className="space-y-3 p-5" aria-label={`Loading ${tabMeta[activeTab].label}`}><div className="h-4 w-2/3 animate-pulse rounded bg-slate-100"/><div className="h-12 rounded bg-slate-50"/><div className="h-12 rounded bg-slate-50"/><div className="h-12 rounded bg-slate-50"/></div>
-            : list.status === 'error' ? <div className="m-4 rounded-lg border border-rose-200 bg-rose-50 p-4" role="alert"><p className="text-sm text-rose-900">{list.message}</p><button type="button" onClick={() => { setList({ status: 'loading', rows: [], total: 0, message: '' }); setRefreshKey((current) => current + 1); }} className="mt-2 text-sm font-semibold text-rose-900 underline">Try again</button></div>
-              : list.rows.length === 0 ? <div className="px-5 py-12 text-center"><p className="text-sm font-semibold text-slate-800">No {tabMeta[activeTab].label.toLowerCase()} found</p><p className="mt-1 text-sm text-slate-500">Try another filter or check again after records are added.</p></div>
-                : <ul className="divide-y divide-slate-100">{list.rows.map((row, index) => {
-                  const id = text(row, 'id') || String(index);
-                  const selected = selectedId === id && selectedTab === activeTab;
-                  return <li key={id}><button type="button" onClick={() => openRecord(row)} aria-pressed={selected} className={`flex min-h-[76px] w-full items-start justify-between gap-4 px-4 py-3 text-left transition-colors sm:px-5 ${selected ? 'bg-blue-50' : 'hover:bg-slate-50'}`}>
-                    <span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-900">{recordTitle(activeTab, row)}</span><span className="mt-1 block truncate text-xs leading-5 text-slate-600">{recordSummary(activeTab, row)}</span></span>
-                    <span className="mt-1 shrink-0 text-slate-400" aria-hidden="true"><Icon name="chevron" size={16}/></span>
-                  </button></li>;
-                })}</ul>}
-          {list.status === 'ready' && list.total > pageSize && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 sm:px-5"><p className="text-xs text-slate-500">Showing {currentStart}–{currentEnd} of {list.total}</p><div className="flex gap-2"><button type="button" disabled={page === 0} onClick={() => { setPage((current) => Math.max(0, current - 1)); setList({ status: 'loading', rows: [], total: 0, message: '' }); }} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 disabled:opacity-40 btn-tone btn-secondary">Previous</button><button type="button" disabled={currentEnd >= list.total} onClick={() => { setPage((current) => current + 1); setList({ status: 'loading', rows: [], total: 0, message: '' }); }} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 disabled:opacity-40 btn-tone btn-secondary">Next</button></div></div>}
-        </div>
-
-        <aside className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-live="polite">
-          <RevealMarker openKey={selectedId}/>{!selectedId || selectedTab !== activeTab ? <div className="flex min-h-48 flex-col items-start justify-center"><p className="text-sm font-semibold text-slate-800">Select a record</p><p className="mt-1 text-sm text-slate-500">The selected record’s clinical details and available actions will appear here.</p></div>
-            : detail.status === 'loading' ? <div className="space-y-3 py-5" aria-label="Loading medication details"><div className="h-5 w-2/3 animate-pulse rounded bg-slate-100"/><div className="h-4 w-full animate-pulse rounded bg-slate-50"/><div className="h-4 w-3/4 animate-pulse rounded bg-slate-50"/></div>
-              : detail.status === 'error' ? <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4"><p className="text-sm text-rose-900">{detail.message}</p><button type="button" onClick={() => { setDetail({ status: 'loading', row: null, message: '' }); setDetailRefreshKey((current) => current + 1); }} className="mt-2 text-sm font-semibold text-rose-900 underline">Retry</button></div>
-                : record ? <>
-                  <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4"><div className="min-w-0"><p className="text-xs font-semibold text-blue-800">{tabMeta[activeTab].label}</p><h2 className="mt-1 break-words text-lg font-semibold text-slate-950">{recordTitle(activeTab, record)}</h2></div>
-                    {activeTab === 'catalog' && permissions.has('medications.update') && <button type="button" onClick={() => setCatalogDialog({ mode: 'edit', row: record })} className="min-h-9 shrink-0 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 btn-tone btn-view">Edit</button>}
-                  </div>
-                  <dl className="mt-4 grid gap-x-4 gap-y-3 sm:grid-cols-2">{detailFields[activeTab].map(([label, keys]) => {
-                    const raw = value(record, ...keys);
-                    if (raw === undefined) return null;
-                    const shown = typeof raw === 'boolean' ? (raw ? 'Yes' : 'No') : keys.some((key) => /At$|_at$/.test(key)) ? formatDate(raw) : label === 'Status' || label === 'Intent' || label === 'Priority' ? formatLabel(String(raw)) : String(raw);
-                    return <div key={label} className="min-w-0"><dt className="text-sm font-semibold text-slate-700">{label}</dt><dd className="mt-1 break-words text-sm text-slate-800">{shown}</dd></div>;
-                  })}</dl>
-                  {recordPatientId && <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-                    {permissions.has('patients.read') && <Link href={`/patients/${encodeURIComponent(recordPatientId)}`} className="min-h-9 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Patient profile</Link>}
-                    {permissions.has('patients.read') && <Link href={`/clinical/${encodeURIComponent(recordPatientId)}`} className="min-h-9 rounded-lg border border-blue-300 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50">Clinical record</Link>}
-                    {recordEncounterId && permissions.has('admissions.read') && <Link href={`/admissions?encounterId=${encodeURIComponent(recordEncounterId)}`} className="min-h-9 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Admissions</Link>}
-                  </div>}
-                  {activeTab === 'orders' && <div className="mt-4 flex flex-wrap gap-2">{value(record, 'status') === 'completed' && <span className="rounded-full bg-emerald-700 px-3 py-1 text-xs font-bold text-white">Fully dispensed</span>}{notPaid && value(record, 'status') !== 'completed' && <span className="rounded-full bg-amber-200 px-3 py-1 text-xs font-bold text-amber-950">Not paid</span>}</div>}
-                  {activeTab === 'orders' && permissions.has('medication_dispenses.create') && isMedicationRequestEligibleForDispense({ status: value(record, 'status'), intent: value(record, 'intent') }) && <div className="mt-4 border-t border-slate-100 pt-4"><button type="button" onClick={() => void openDispenseDialog(record)} className="min-h-9 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white hover:bg-blue-800 btn-tone btn-confirm">Record dispense</button></div>}
-                  {activeTab === 'orders' && notPaid && isMedicationRequestEligibleForDispense({ status: value(record, 'status'), intent: value(record, 'intent') }) && <div className="mt-2"><button type="button" onClick={() => setAllowFor(record)} className="min-h-9 rounded-lg px-3 text-xs btn-tone btn-warn">Allow without payment</button></div>}
-                  {activeTab === 'orders' && canEndOrder && (permissions.has('medication_requests.cancel') || permissions.has('medication_requests.discontinue')) && <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-                    {permissions.has('medication_requests.cancel') && <button type="button" onClick={() => setTransitionDialog({ status: 'cancelled', row: record })} className="min-h-9 rounded-lg border border-amber-300 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-50 btn-tone btn-danger">Cancel order</button>}
-                    {permissions.has('medication_requests.discontinue') && <button type="button" onClick={() => setTransitionDialog({ status: 'stopped', row: record })} className="min-h-9 rounded-lg border border-rose-300 px-3 text-xs font-semibold text-rose-800 hover:bg-rose-50 btn-tone btn-danger">Discontinue order</button>}
-                  </div>}
-                  {permissions.has('audit.read') && <div className="mt-4 border-t border-slate-100 pt-3"><Link href={`/audit?entityType=${encodeURIComponent(activeTab === 'catalog' ? 'medications' : activeTab === 'orders' ? 'medication_requests' : activeTab === 'dispenses' ? 'medication_dispenses' : 'medication_administrations')}&q=${encodeURIComponent(text(record, 'id'))}`} className="text-xs font-semibold text-blue-800 hover:underline">View related audit activity</Link></div>}
-                </> : <p className="py-8 text-sm text-slate-500">Select a record to view details.</p>}
-        </aside>
+      <section aria-label={tabMeta[activeTab].label} className="grid gap-2">
+        {list.status === 'loading' ? <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5" aria-label={`Loading ${tabMeta[activeTab].label}`}><div className="h-4 w-2/3 animate-pulse rounded bg-slate-100"/><div className="h-12 rounded bg-slate-50"/><div className="h-12 rounded bg-slate-50"/></div>
+          : list.status === 'error' ? <div className="rounded-lg border border-rose-200 bg-rose-50 p-4" role="alert"><p className="text-sm text-rose-900">{list.message}</p><button type="button" onClick={() => { setList({ status: 'loading', rows: [], total: 0, message: '' }); setRefreshKey((current) => current + 1); }} className="mt-2 text-sm font-semibold text-rose-900 underline">Try again</button></div>
+            : list.rows.length === 0 ? <div className="rounded-xl border border-slate-200 bg-white"><DsEmpty title={`No ${tabMeta[activeTab].label.toLowerCase()} found`}>Try another filter or check again after records are added.</DsEmpty></div>
+              : list.rows.map(listRow)}
+        {list.status === 'ready' && list.total > pageSize && <div className="flex flex-wrap items-center justify-between gap-3 py-2"><p className="text-sm text-slate-600">Showing {currentStart}–{currentEnd} of {list.total}</p><div className="flex gap-2"><DsButton size="sm" variant="secondary" disabled={page === 0} onClick={() => { setPage((current) => Math.max(0, current - 1)); setList({ status: 'loading', rows: [], total: 0, message: '' }); }}>Previous</DsButton><DsButton size="sm" variant="secondary" disabled={currentEnd >= list.total} onClick={() => { setPage((current) => current + 1); setList({ status: 'loading', rows: [], total: 0, message: '' }); }}>Next</DsButton></div></div>}
       </section>
     </>}
+
+    {drawerOpen && <DsDrawer title={record ? recordTitle(activeTab, record) : tabMeta[activeTab].label} subtitle={tabMeta[activeTab].label} onClose={closeRecord}
+      footer={detail.status === 'ready' && record ? <>
+        {activeTab === 'catalog' && permissions.has('medications.update') && <DsButton size="sm" onClick={() => setCatalogDialog({ mode: 'edit', row: record })}>Edit</DsButton>}
+        {activeTab === 'orders' && canEndOrder && permissions.has('medication_requests.cancel') && <DsButton size="sm" variant="secondary" onClick={() => setTransitionDialog({ status: 'cancelled', row: record })}>Cancel order</DsButton>}
+        {activeTab === 'orders' && canEndOrder && permissions.has('medication_requests.discontinue') && <DsButton size="sm" variant="danger" onClick={() => setTransitionDialog({ status: 'stopped', row: record })}>Discontinue order</DsButton>}
+        {orderActions(record)}
+      </> : undefined}>
+      {detail.status === 'loading' ? <div className="space-y-3" aria-label="Loading medication details"><div className="h-5 w-2/3 animate-pulse rounded bg-slate-100"/><div className="h-4 w-full animate-pulse rounded bg-slate-50"/></div>
+        : detail.status === 'error' ? <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4"><p className="text-sm text-rose-900">{detail.message}</p><button type="button" onClick={() => { setDetail({ status: 'loading', row: null, message: '' }); setDetailRefreshKey((current) => current + 1); }} className="mt-2 text-sm font-semibold text-rose-900 underline">Retry</button></div>
+          : record && <div className="space-y-5">
+            {activeTab === 'orders' && <div className="flex flex-wrap gap-2">{text(record, 'status') === 'completed' && <DsBadge tone="good">Fully dispensed</DsBadge>}{isNotPaid(record) && <DsBadge tone="warn">Not paid</DsBadge>}</div>}
+            <DsDetailGrid items={detailFields[activeTab].flatMap(([label, keys]) => {
+              const raw = value(record, ...keys);
+              if (raw === undefined) return [];
+              const shown = label === 'Medical record number' ? formatMrn(raw) : typeof raw === 'boolean' ? (raw ? 'Yes' : 'No') : keys.some((key) => /At$|_at$/.test(key)) ? formatDate(raw) : label === 'Status' || label === 'Intent' || label === 'Priority' ? formatLabel(String(raw)) : String(raw);
+              return [{ label, value: shown }];
+            })} />
+            {recordPatientId && <div className="flex flex-wrap gap-2">
+              {permissions.has('patients.read') && <Link href={`/patients/${encodeURIComponent(recordPatientId)}`} className={linkClass}>Patient profile</Link>}
+              {permissions.has('patients.read') && <Link href={`/clinical/${encodeURIComponent(recordPatientId)}`} className={linkClass}>Clinical record</Link>}
+              {recordEncounterId && permissions.has('admissions.read') && <Link href={`/admissions?encounterId=${encodeURIComponent(recordEncounterId)}`} className={linkClass}>Admissions</Link>}
+            </div>}
+            {permissions.has('audit.read') && <Link href={`/audit?entityType=${encodeURIComponent(activeTab === 'catalog' ? 'medications' : activeTab === 'orders' ? 'medication_requests' : activeTab === 'dispenses' ? 'medication_dispenses' : 'medication_administrations')}&q=${encodeURIComponent(text(record, 'id'))}`} className="text-sm font-semibold text-blue-800 hover:underline">View related audit activity</Link>}
+          </div>}
+    </DsDrawer>}
 
     {catalogDialog && <ClinicalFormDialog
       title={catalogDialog.mode === 'create' ? 'Add medication to catalog' : 'Update medication catalog item'}

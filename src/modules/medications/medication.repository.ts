@@ -410,6 +410,8 @@ export async function searchMedications(
     FROM hms.medications m
     WHERE ${whereClause}
     ORDER BY
+      -- Real medicines first, then DEMO- and TEST- items.
+      (m.code ~* '^(DEMO|TEST)-' OR m.generic_name ~* '^(DEMO|TEST)-') ASC,
       m.generic_name ASC,
       m.code ASC
     LIMIT $${index}

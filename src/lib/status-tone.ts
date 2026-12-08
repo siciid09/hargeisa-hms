@@ -3,8 +3,8 @@ export type StatusTone = 'good' | 'warn' | 'bad' | 'info' | 'neutral';
 
 const TONES: Record<Exclude<StatusTone, 'neutral'>, string[]> = {
   good: ['done', 'paid', 'active', 'completed', 'admitted'],
-  warn: ['requested', 'draft', 'waiting', 'not paid', 'unpaid', 'pending'],
-  bad: ['emergency', 'overdue', 'cancelled', 'rejected'],
+  warn: ['requested', 'draft', 'waiting', 'not paid', 'unpaid', 'pending', 'on hold', 'held', 'partial'],
+  bad: ['emergency', 'overdue', 'cancelled', 'rejected', 'refused', 'not given'],
   info: ['in progress', 'issued', 'in transit', 'departed', 'accepted'],
 };
 

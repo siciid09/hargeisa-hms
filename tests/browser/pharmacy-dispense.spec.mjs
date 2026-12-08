@@ -167,9 +167,9 @@ test('Pharmacy records a synthetic dispense and refreshes the Dispenses tab', as
   await expect(page.getByRole('heading', { name: 'Pharmacy & Medication Management' })).toBeVisible();
 
   await page.getByRole('button', { name: /SYN-UI-REQUEST-INELIGIBLE/ }).click();
-  await expect(page.getByRole('button', { name: 'Record dispense' })).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Record dispense' })).toHaveCount(0);
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
 
-  await page.getByRole('button', { name: /SYN-UI-REQUEST-ELIGIBLE/ }).click();
   await page.getByRole('button', { name: 'Record dispense' }).click();
 
   const dialog = page.getByRole('dialog');
