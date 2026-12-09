@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-const { DEFAULT_CONNECT_TIMEOUT_MS, resolveConnectTimeoutMs } = await import('../src/lib/database-config.ts');
+const { DEFAULT_CONNECT_TIMEOUT_MS, resolveConnectTimeoutMs, resolveDatabaseCa } = await import('../src/lib/database-config.ts');
 
 test('defaults to 10 seconds when unset, empty or invalid', () => {
   assert.equal(DEFAULT_CONNECT_TIMEOUT_MS, 10_000);
@@ -86,4 +86,40 @@ test('pool size is configurable, default 10, clamped 1-50', () => {
   assert.equal(resolvePoolMax('25'), 25);
   assert.equal(resolvePoolMax('0'), 1);
   assert.equal(resolvePoolMax('500'), 50);
+});
+
+const PEM = '-----BEGIN CERTIFICATE-----\nMIIBtest\n-----END CERTIFICATE-----';
+const noFiles = { exists: () => false, read: () => { throw new Error('no file'); } };
+
+test('the CA comes from DATABASE_CA_CERT as PEM, PEM with backslash-n, or base64', () => {
+  assert.equal(resolveDatabaseCa({ DATABASE_CA_CERT: PEM }, noFiles, 'x'), PEM);
+  assert.equal(resolveDatabaseCa({ DATABASE_CA_CERT: PEM.replaceAll('\n', '\\n') }, noFiles, 'x'), PEM);
+  assert.equal(resolveDatabaseCa({ DATABASE_CA_CERT: Buffer.from(PEM).toString('base64') }, noFiles, 'x'), PEM);
+});
+
+test('a DATABASE_CA_CERT that is not a certificate is refused, never ignored', () => {
+  assert.throws(() => resolveDatabaseCa({ DATABASE_CA_CERT: 'not a certificate' }, noFiles, 'x'), /not a PEM certificate/);
+});
+
+test('without DATABASE_CA_CERT the file settings still work', () => {
+  const files = { exists: (p) => p === 'bundled' || p === 'custom', read: (p) => `file:${p}` };
+  assert.equal(resolveDatabaseCa({}, files, 'bundled'), 'file:bundled');
+  assert.equal(resolveDatabaseCa({ DATABASE_CA_FILE: 'custom' }, files, 'bundled'), 'file:custom');
+  assert.equal(resolveDatabaseCa({}, noFiles, 'bundled'), undefined);
+  assert.throws(() => resolveDatabaseCa({ DATABASE_CA_FILE: 'missing' }, files, 'bundled'), /cannot be read/);
+  assert.equal(resolveDatabaseCa({ DATABASE_CA_CERT: PEM, DATABASE_CA_FILE: 'custom' }, files, 'bundled'), PEM);
+});
+
+test('the pool is small on Vercel unless DATABASE_POOL_MAX says otherwise', () => {
+  assert.equal(resolvePoolMax(undefined), 10);
+  assert.equal(resolvePoolMax(undefined, true), 3);
+  assert.equal(resolvePoolMax('8', true), 8);
+  assert.equal(resolvePoolMax('x', true), 3);
+});
+
+test('database.ts verifies the certificate and has no way to turn checking off', async () => {
+  const source = await readFile('src/lib/database.ts', 'utf8');
+  assert.match(source, /rejectUnauthorized: true/);
+  assert.doesNotMatch(source, /rejectUnauthorized: false|NODE_TLS_REJECT_UNAUTHORIZED/);
+  assert.match(source, /resolvePoolMax\(process\.env\.DATABASE_POOL_MAX, Boolean\(process\.env\.VERCEL\)\)/);
 });

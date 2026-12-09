@@ -10,7 +10,7 @@ types.setTypeParser(types.builtins.DATE, parseDateOnly);
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { connectWithRetry, resolveAppDatabaseUrl, resolveConnectTimeoutMs, resolvePoolMax } from './database-config';
+import { connectWithRetry, resolveAppDatabaseUrl, resolveConnectTimeoutMs, resolveDatabaseCa, resolvePoolMax } from './database-config';
 
 const appDatabaseUrl = resolveAppDatabaseUrl(process.env);
 
@@ -18,12 +18,8 @@ const bundledCaPath = path.resolve(
   process.cwd(),
   '.local-certs/prod-ca-2021.crt'
 );
-const configuredCaPath = process.env.DATABASE_CA_FILE;
-const caPath = configuredCaPath ?? (existsSync(bundledCaPath) ? bundledCaPath : undefined);
-if (configuredCaPath && !existsSync(configuredCaPath)) {
-  throw new Error('DATABASE_CA_FILE is configured but the CA file cannot be read.');
-}
-const databaseCa = caPath ? readFileSync(caPath, 'utf8') : undefined;
+// DATABASE_CA_CERT (Vercel) > DATABASE_CA_FILE > the local .local-certs file. Verification is always on.
+const databaseCa = resolveDatabaseCa(process.env, { exists: existsSync, read: (file) => readFileSync(file, 'utf8') }, bundledCaPath);
 
 function isVerifiedLocalDisposableDatabase(connectionString: string | undefined): boolean {
   const verifiedTarget = process.env.HMS_DISPOSABLE_POSTGRES_TARGET;
@@ -52,7 +48,7 @@ export const pool =
   globalForPg.pgPool ||
   withIdleErrorHandler(new Pool({
     connectionString: appDatabaseUrl,
-    max: resolvePoolMax(process.env.DATABASE_POOL_MAX),
+    max: resolvePoolMax(process.env.DATABASE_POOL_MAX, Boolean(process.env.VERCEL)),
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: resolveConnectTimeoutMs(process.env.DATABASE_CONNECT_TIMEOUT_MS),
     // Keep idle TCP connections alive through NAT so warm connections are reused

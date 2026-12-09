@@ -58,8 +58,36 @@ export function resolveAppDatabaseUrl(env: Record<string, string | undefined>): 
 }
 
 export const DEFAULT_POOL_MAX = 10;
-/** DATABASE_POOL_MAX: most connections the app opens at once (default 10, clamped 1-50). */
-export function resolvePoolMax(raw: string | undefined): number {
-  if (raw === undefined || !/^\d+$/.test(raw.trim())) return DEFAULT_POOL_MAX;
+/** On Vercel every warm function instance opens its own pool, so the default there is small. */
+export const DEFAULT_VERCEL_POOL_MAX = 3;
+/** DATABASE_POOL_MAX: most connections the app opens at once (default 10, or 3 when VERCEL is set; clamped 1-50). */
+export function resolvePoolMax(raw: string | undefined, onVercel = false): number {
+  if (raw === undefined || !/^\d+$/.test(raw.trim())) return onVercel ? DEFAULT_VERCEL_POOL_MAX : DEFAULT_POOL_MAX;
   return Math.min(50, Math.max(1, Number(raw.trim())));
+}
+
+/**
+ * The CA certificate the database connection is verified against (never disabled; rejectUnauthorized stays true).
+ * Order: DATABASE_CA_CERT (the PEM text, or the same text in base64; for hosts with no file such as Vercel),
+ * then the file named by DATABASE_CA_FILE, then the bundled local file. Returns undefined when none is set,
+ * so Node's own trusted roots are used. A DATABASE_CA_CERT that is not a certificate is an error, not ignored.
+ */
+export function resolveDatabaseCa(
+  env: Record<string, string | undefined>,
+  files: { exists: (path: string) => boolean; read: (path: string) => string },
+  bundledPath: string,
+): string | undefined {
+  const inline = env.DATABASE_CA_CERT?.trim();
+  if (inline) {
+    // A pasted PEM often has its line breaks written as the two characters backslash and n.
+    const pem = inline.includes('-----BEGIN') ? inline.replace(/\\n/g, '\n') : Buffer.from(inline, 'base64').toString('utf8').trim();
+    if (!/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(pem)) {
+      throw new Error('DATABASE_CA_CERT is set but is not a PEM certificate (paste the PEM text, or the PEM as base64).');
+    }
+    return pem;
+  }
+  const configured = env.DATABASE_CA_FILE;
+  if (configured && !files.exists(configured)) throw new Error('DATABASE_CA_FILE is configured but the CA file cannot be read.');
+  const path = configured ?? (files.exists(bundledPath) ? bundledPath : undefined);
+  return path ? files.read(path) : undefined;
 }
